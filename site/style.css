@@ -403,9 +403,11 @@ kbd {
   .tour.is-live .tour-menu:is([data-menu="special"], [data-menu="order"]) { right: auto; left: var(--special-x); }
   .tour.is-live .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--special-x) + 34cqw); }
   .tour.is-live .tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--special-x) + 38cqw); }
-  /* The keys sit over the window here, clear of the message it shows above its search box. */
-  .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 24cqw; gap: 2cqw; }
-  .tour.is-live .tour-key kbd { min-width: 15cqw; height: 14cqw; padding: 0 4cqw; border-radius: 2.4cqw; border-bottom-width: 1cqw; font-size: 5.4cqw; }
+  /* The keys sit on the window's title bar here, in the middle. That is clear of whichever
+     thumb is scrolling the page, which rests over the lower corners, and it hides nothing
+     that changes: the title bar stays as it is. */
+  .tour.is-live .tour-key { left: 50%; right: auto; top: -0.75rem; bottom: auto; gap: 2cqw; translate: -50% calc(var(--down, 0) * 0.8cqw); }
+  .tour.is-live .tour-key kbd { min-width: 13cqw; height: 12cqw; padding: 0 3.2cqw; border-radius: 2.2cqw; border-bottom-width: 1cqw; font-size: 4.8cqw; }
 }
 
 /* On a wide screen every step is listed beside the scene, with the current one open, and a
