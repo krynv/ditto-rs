@@ -16,15 +16,16 @@
   // Copy is ⌘C on a Mac. (The Ditto-RS hot key is Ctrl + ` everywhere.)
   if (isMac) document.querySelectorAll('.mod-key').forEach((key) => { key.textContent = '⌘'; });
 
-  // The note under the main buttons is set one sentence per line. A line is text, or a list
-  // of text and elements.
-  function heroNote(...lines) {
-    $('hero-note').replaceChildren(...lines.map((parts) => {
+  // Short blurbs are set one sentence per line (p.lines in style.css). A line is text, or a
+  // list of text and elements.
+  function setLines(paragraph, ...lines) {
+    paragraph.replaceChildren(...lines.map((parts) => {
       const line = document.createElement('span');
       line.append(...[parts].flat());
       return line;
     }));
   }
+  const heroNote = (...lines) => setLines($('hero-note'), ...lines);
 
   if (os) {
     const card = document.querySelector(`.os[data-os="${os}"]`);
@@ -65,7 +66,7 @@
       return link;
     };
     const date = new Date(release.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-    $('download-version').replaceChildren(versionLink(), `, released ${date}. Free, for as long as you like.`);
+    setLines($('download-version'), [versionLink(), `, released ${date}.`], 'Free, for as long as you like.');
     const mine = os && found[PRIMARY[os]];
     if (mine) {
       for (const id of ['hero-download', 'final-download']) $(id).href = mine.browser_download_url;
