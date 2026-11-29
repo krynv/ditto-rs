@@ -78,6 +78,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 | <kbd>Enter</kbd> / double-click | Paste the selected clip(s) |
 | <kbd>Shift</kbd> + <kbd>Enter</kbd> | Paste as plain text |
 | <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd> | Paste clip 1–10 |
+| <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy the selected clip(s) without pasting; in the preview, copy the text you have selected |
 | <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click | Select several clips |
 | <kbd>F3</kbd> | View the whole clip (text, HTML, RTF, image, files, info) |
 | <kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd> | Edit the clip |

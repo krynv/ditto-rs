@@ -509,13 +509,14 @@
     shown() {
       emit('popup-shown', { has_target: true, target_app: 'Notes' });
     },
-    /** Something was copied in the sample note: it joins the history, like any copy. */
-    copied(text) {
+    /** Something was copied, in the sample note or in this window: it joins the history. */
+    copied(text, app = 'Notes') {
       if (capturePaused || !text.trim()) return false;
       const existing = clips.find((c) => c.text === text && !c.image && !c.files.length);
-      const c = existing || clip({ text, source_app: 'Notes' });
+      const c = existing || clip({ text, source_app: app });
       c.created_at = c.last_used_at = Date.now();
       toTop(c);
+      emit('clip-captured', c.id);
       changed();
       return true;
     },
@@ -524,6 +525,13 @@
       return settings.keep_open_on_blur;
     },
   };
+
+  // Text copied in this window (out of the preview, say) goes to the clipboard, and the history
+  // picks it up from there a moment later, as the app's clipboard watcher does.
+  document.addEventListener('copy', () => {
+    const text = String(window.getSelection() || '');
+    setTimeout(() => window.DittoDemoBackend.copied(text, 'Ditto-RS'), 120);
+  });
 
   // In the app the hot key is global. While this window has the focus, pressing it again
   // moves the selection down (Ditto does the same); Escape and losing focus hide the window.

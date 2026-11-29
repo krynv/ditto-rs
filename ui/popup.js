@@ -48,7 +48,10 @@
     capturePaused: false,
     targetApp: null,
     reloadSeq: 0,
-    preview: { open: false, tab: null, details: null },
+    preview: { open: false, tab: null, details: null, drawn: null },
+    // Text was copied out of the preview: { until, id }. `id` is the clip it became, once the
+    // history has it. See followCopy.
+    follow: null,
     thumbs: new Map(),
   };
 
@@ -280,6 +283,7 @@
     if (resetCursor) listEl.scrollTop = 0;
     scrollToCursor();
     if (S.preview.open) refreshPreview();
+    else followCopy(true);
   }
 
   let reloadTimer = null;
@@ -323,6 +327,7 @@
   }
 
   function moveCursor(to, { extend = false, toggle = false } = {}) {
+    S.follow = null;
     if (!S.items.length) return;
     const index = Math.max(0, Math.min(S.items.length - 1, to));
     const id = S.items[index].id;
@@ -519,6 +524,11 @@
     if (details.rtf_text != null) tabs.push(['rtf', 'RTF']);
     tabs.push(['info', 'Info']);
     if (!tabs.some(([id]) => id === S.preview.tab)) S.preview.tab = tabs[0][0];
+    // The list reloads when anything is copied, but this clip may be just as it was. Then the
+    // preview is left alone, so that text selected in it stays selected.
+    const drawn = JSON.stringify([S.preview.tab, details]);
+    if (!previewEl.hidden && drawn === S.preview.drawn) return;
+    S.preview.drawn = drawn;
     const tabBox = $('preview-tabs');
     tabBox.textContent = '';
     for (const [id, label] of tabs) {
@@ -610,8 +620,39 @@
 
   function closePreview() {
     S.preview.open = false;
+    S.preview.drawn = null;
     previewEl.hidden = true;
     searchEl.focus();
+    followCopy(false);
+  }
+
+  // Text in the preview can be selected and copied, with the keyboard or the right-click
+  // menu. That is a copy like any other: it goes to the clipboard and the history picks it up
+  // from there. Once the preview is closed the new clip is the selected one, so that Enter
+  // pastes what was just copied.
+
+  /** The text selected in the preview, or '' when none is. */
+  function pickedText() {
+    const selection = window.getSelection();
+    if (!S.preview.open || !selection || selection.isCollapsed) return '';
+    if (!$('preview-body').contains(selection.anchorNode)) return '';
+    const text = String(selection);
+    return text.trim() ? text : '';
+  }
+
+  /** Select the clip that was copied out of the preview, once the list is showing again. */
+  function followCopy(reloaded) {
+    const follow = S.follow;
+    if (!follow || S.preview.open) return;
+    if (follow.id == null) {
+      // The copy has not reached the history yet. It is not waited for for long.
+      if (Date.now() > follow.until) S.follow = null;
+      return;
+    }
+    const index = S.items.findIndex((c) => c.id === follow.id);
+    if (index < 0 && !reloaded) return; // the list has not caught up yet
+    S.follow = null;
+    if (index >= 0) moveCursor(index);
   }
 
   // ---- menus ------------------------------------------------------------------------------
@@ -1273,7 +1314,10 @@
           else handled = false;
           break;
         case 'c':
-          if (searchEl.selectionStart === searchEl.selectionEnd || document.activeElement !== searchEl) copySelection(e.shiftKey);
+          // Text selected in the preview is copied as it is. Otherwise this copies the selected
+          // clips (Ditto), unless the search box has a selection of its own.
+          if (pickedText()) handled = document.execCommand('copy');
+          else if (searchEl.selectionStart === searchEl.selectionEnd || document.activeElement !== searchEl) copySelection(e.shiftKey);
           else handled = false;
           break;
         case ',': invoke('open_settings'); break;
@@ -1345,6 +1389,12 @@
     document.addEventListener('contextmenu', (e) => {
       if (!e.target.closest('input, textarea, .preview-body')) e.preventDefault();
     });
+    // Text copied out of the preview: say so, and follow it into the history.
+    document.addEventListener('copy', () => {
+      if (!pickedText()) return;
+      toast('Copied to the clipboard');
+      S.follow = { until: Date.now() + 3000, id: null };
+    });
 
     $('group-button').addEventListener('click', (e) => {
       const r = e.currentTarget.getBoundingClientRect();
@@ -1361,6 +1411,9 @@
     listen('popup-shown', (e) => onShown(e.payload || {}));
     listen('popup-hotkey-again', () => moveCursor(S.cursor + 1));
     listen('clips-changed', scheduleReload);
+    listen('clip-captured', (e) => {
+      if (S.follow && S.follow.id == null && Date.now() <= S.follow.until && typeof e.payload === 'number') S.follow.id = e.payload;
+    });
     listen('groups-changed', async () => {
       await loadGroups();
       updateHeader();
@@ -1380,6 +1433,7 @@
 
   async function onShown(payload) {
     S.targetApp = payload.target_app || null;
+    S.follow = null;
     if (dialogClose) dialogClose();
     if (S.preview.open) closePreview();
     searchEl.value = '';

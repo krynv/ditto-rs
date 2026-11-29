@@ -11,7 +11,7 @@ use ditto_platform::clipboard::{self, ReadOptions, ReadOutcome};
 use ditto_platform::focus;
 use tauri::AppHandle;
 
-use crate::state::{emit_clips_changed, state};
+use crate::state::{emit_clip_captured, emit_clips_changed, state};
 
 /// Delay before reading a change: some apps publish their formats in several steps
 /// (Ditto: `ProcessDrawClipboardDelay`, 100 ms).
@@ -78,6 +78,7 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
             match result {
                 Ok(outcome) => {
                     log::debug!("saved clip: {outcome:?}");
+                    emit_clip_captured(app, outcome.id());
                     emit_clips_changed(app);
                     // A new image is read in the background so it can be found by its text.
                     crate::image_text::wake(app);

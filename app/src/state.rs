@@ -16,6 +16,7 @@ use crate::hotkeys::HotkeyAction;
 use crate::paths::Paths;
 
 pub const EVENT_CLIPS_CHANGED: &str = "clips-changed";
+pub const EVENT_CLIP_CAPTURED: &str = "clip-captured";
 pub const EVENT_GROUPS_CHANGED: &str = "groups-changed";
 pub const EVENT_SETTINGS_CHANGED: &str = "settings-changed";
 pub const EVENT_CAPTURE_CHANGED: &str = "capture-changed";
@@ -123,6 +124,12 @@ impl AppState {
 /// Tell every window to reload its list.
 pub fn emit_clips_changed(app: &AppHandle) {
     let _ = app.emit(EVENT_CLIPS_CHANGED, ());
+}
+
+/// Tell the windows which clip a copy has just become (new, or an existing one moved to the top).
+/// The quick-paste window uses it to follow a copy made in its own preview.
+pub fn emit_clip_captured(app: &AppHandle, id: i64) {
+    let _ = app.emit(EVENT_CLIP_CAPTURED, id);
 }
 
 pub fn emit_groups_changed(app: &AppHandle) {
