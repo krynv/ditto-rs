@@ -336,7 +336,8 @@ kbd {
   .tour.is-live .tour-note-text { padding: 4cqw; }
   .tour.is-live .tour-note-text .tour-how { font-size: 3.4cqw; }
   .tour.is-live .tour-options { left: 0; top: 16cqw; width: 100cqw; }
-  .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 16cqw; gap: 2cqw; }
+  /* The keys sit over the window here, clear of the message it shows above its search box. */
+  .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 24cqw; gap: 2cqw; }
   .tour.is-live .tour-key kbd { min-width: 15cqw; height: 14cqw; padding: 0 4cqw; border-radius: 2.4cqw; border-bottom-width: 1cqw; font-size: 5.4cqw; }
 }
 

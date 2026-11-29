@@ -106,7 +106,7 @@
     const room = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 40rem), (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) and (min-height: 34rem)');
     const able = CSS.supports('width', '1cqw') && CSS.supports('height', '1svh');
     const key = (name) => tour.querySelector(`.tour-key[data-key="${name}"]`);
-    const keys = { f3: key('f3'), copy: key('copy'), enter: key('enter') };
+    const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter') };
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
     // The Ditto-RS window is a stack of pictures, in the order they happen. Each entry is where
@@ -120,16 +120,19 @@
       ...Array.from('edinburg', (letter, index) => [1.34 + index * 0.0675, 8 + index]),
       [1.88, 16, true], // "edinburgh"
       [2.5, 18, true], // F3: the preview
-      [2.88, 20, true], // Text in Image
-      [3, 22], // a line of it selected
-      [3.2, 23, true], // copied: the line is the newest clip
+      [2.72, 20, true], // Text in Image
+      [2.86, 22], // a line of it selected
+      [3.04, 23], // copied: the window says so
+      [3.42, 24, true], // Esc: back in the list, where the copy is the newest clip
     ];
-    const RETURNED = [4.5, 25, true]; // the window as it comes back after the paste
+    const PASTE = 3.8; // Enter: the clip goes into the note
+    const RETURNED = [4.5, 26, true]; // the window as it comes back after the paste
     const BLINK = 0.055; // how much scrolling the cursor stays on, or off, for
 
     let target = 0; // where the page has scrolled to
     let shown = -1; // where the scene is
     let step = -1;
+    let scene = -1;
     let picture = -1;
     let returned = false;
     let frame = 0;
@@ -158,22 +161,25 @@
         key.style.setProperty('--down', at >= from + 0.13 && at < from + 0.27 ? 1 : 0);
       };
       press(keys.f3, 2.3);
-      press(keys.copy, 3.02);
-      press(keys.enter, 3.32);
+      press(keys.copy, 2.9);
+      press(keys.esc, 3.28);
+      press(keys.enter, 3.66);
 
       // While the note is in front, the paste is shown three ways in turn.
-      const way = at < 3.85 ? '0' : at < 4.15 ? '1' : '2';
+      const way = at < 4.1 ? '0' : at < 4.3 ? '1' : '2';
       if (stage.dataset.paste !== way) stage.dataset.paste = way;
     }
 
-    // What changes from one step to the next. These are switches: the styles ease them.
-    function show(now) {
-      if (now === step) return;
-      step = now;
-      const set = (name, on) => stage.style.setProperty(name, on ? 1 : 0);
-      set('--paste', now === 4);
-      set('--landed', now >= 4);
-      set('--t6', now >= 6);
+    // What is in front: the Ditto-RS window, then the note while the clip is pasted into it,
+    // the window again, and last the Options window. These are switches: the styles ease them.
+    function set(at) {
+      const now = at < PASTE ? 0 : at < 4.5 ? 1 : at < 5.5 ? 2 : 3;
+      if (now === scene) return;
+      scene = now;
+      const flag = (name, on) => stage.style.setProperty(name, on ? 1 : 0);
+      flag('--paste', now === 1);
+      flag('--landed', now >= 1);
+      flag('--t6', now === 3);
       // The window comes back from the paste showing its next state, and when the tour is
       // scrolled backwards it keeps that state until it has faded out again.
       clearTimeout(later);
@@ -181,10 +187,15 @@
         returned = value;
         if (shown >= 0) paint(shown);
       };
-      if (now >= 5) back(true);
-      else later = setTimeout(() => back(false), now === 4 ? 700 : 0);
+      if (now >= 2) back(true);
+      else later = setTimeout(() => back(false), now === 1 ? 700 : 0);
+    }
+
+    // The steps: which is the current one, which are behind it and which are still to come.
+    function show(now) {
+      if (now === step) return;
+      step = now;
       stage.dataset.step = now;
-      // The steps: which is the current one, which are behind it and which are still to come.
       steps.forEach((item, index) => {
         item.dataset.state = index < now ? 'past' : index === now ? 'on' : 'next';
         if (index === now) item.setAttribute('aria-current', 'step');
@@ -213,6 +224,7 @@
       const box = body.getBoundingClientRect();
       if (box.bottom < -innerHeight || box.top > 2 * innerHeight) return;
       target = Math.min(END, Math.max(0, (held.getBoundingClientRect().top - box.top) / stride() - REST));
+      set(target);
       show(Math.round(target));
       if (shown < 0) {
         shown = target;
@@ -252,10 +264,14 @@
       }
       shown = -1;
       step = -1;
+      scene = -1;
       picture = -1;
       measure();
       // Far from the tour nothing is measured yet: it starts at its first step.
-      if (live && step < 0) show(0);
+      if (live && step < 0) {
+        set(0);
+        show(0);
+      }
     }
 
     // On a narrow screen the window takes the height that the steps leave. --words is how
