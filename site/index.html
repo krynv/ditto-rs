@@ -234,7 +234,7 @@ Select anything here and copy it. It joins your clipboard history.
               <li class="tour-step">
                 <div class="tour-words">
                   <h3>You keep what matters</h3>
-                  <p>Pin clips to the top, sort them into groups and give your favourites their own hotkey.</p>
+                  <p>Right-click a clip and use <strong>Clip Order</strong> to pin it to the top. <kbd>F7</kbd> puts the selected clips in a group and <span class="keys"><kbd data-mac="⌥">Alt</kbd>&nbsp;+&nbsp;<kbd>Enter</kbd></span> gives a clip its own hotkey.</p>
                 </div>
                 <figure class="tour-still">
                   <picture>
@@ -268,9 +268,7 @@ Select anything here and copy it. It joins your clipboard history.
                       <p>Shopping list for Saturday</p>
                       <p>- Sourdough from the bakery on Mill Road<br>- Two lemons, flat-leaf parsley, good olive oil<br>- Call the plumber: 020 7946 0321</p>
                       <p class="tour-pasted"><span>London Kings Cross to Edinburgh</span></p>
-                      <p class="tour-how"><kbd>Enter</kbd></p>
                       <p class="tour-pasted tour-second"><span>LONDON KINGS CROSS TO EDINBURGH</span></p>
-                      <p class="tour-how tour-second">Special Paste: UPPER CASE</p>
                     </div>
                   </div>
                   <div class="tour-app">
@@ -387,10 +385,42 @@ Select anything here and copy it. It joins your clipboard history.
                       <img src="shots/tour-again-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
                     <picture style="--i: 28">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-pinned-dark.webp">
+                      <img src="shots/tour-pinned-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 29">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-picked-dark.webp">
+                      <img src="shots/tour-picked-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 30">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-group-dark.webp">
+                      <img src="shots/tour-group-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 31">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-grouped-dark.webp">
+                      <img src="shots/tour-grouped-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 32">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-grouped-off-dark.webp">
+                      <img src="shots/tour-grouped-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 33">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-addr-dark.webp">
+                      <img src="shots/tour-addr-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 34">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-props-dark.webp">
+                      <img src="shots/tour-props-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 35">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-props-key-dark.webp">
+                      <img src="shots/tour-props-key-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 36">
                       <source media="(prefers-color-scheme: dark)" srcset="shots/tour-organise-dark.webp">
                       <img src="shots/tour-organise-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
-                    <picture style="--i: 29">
+                    <picture style="--i: 37">
                       <source media="(prefers-color-scheme: dark)" srcset="shots/tour-organise-off-dark.webp">
                       <img src="shots/tour-organise-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
@@ -400,6 +430,10 @@ Select anything here and copy it. It joins your clipboard history.
                   <span class="tour-key" data-key="esc"><kbd>Esc</kbd></span>
                   <span class="tour-key" data-key="enter"><kbd>Enter</kbd></span>
                   <span class="tour-key" data-key="open"><kbd>Ctrl</kbd><kbd>`</kbd></span>
+                  <span class="tour-key" data-key="shift"><kbd>Shift</kbd><kbd>↓</kbd></span>
+                  <span class="tour-key" data-key="f7"><kbd>F7</kbd></span>
+                  <span class="tour-key" data-key="props"><kbd data-mac="⌥">Alt</kbd><kbd>Enter</kbd></span>
+                  <span class="tour-key" data-key="hotkey"><kbd data-mac="⌃">Ctrl</kbd><kbd data-mac="⌥">Alt</kbd><kbd>A</kbd></span>
                   <!-- The right-click menu of a clip and its Special Paste list. In the app these
                        are the system's own menus, so they are drawn here, with the app's items. -->
                   <div class="tour-menus">
@@ -414,7 +448,7 @@ Select anything here and copy it. It joins your clipboard history.
                       <span>New Clip<small data-mac="⌘N">Ctrl+N</small></span>
                       <span>Save To File…</span>
                       <hr>
-                      <span>Clip Order<small>▸</small></span>
+                      <span class="pick2">Clip Order<small>▸</small></span>
                       <span>Groups<small>▸</small></span>
                       <span>Quick Properties<small>▸</small></span>
                       <span>Properties…<small data-mac="⌥Enter">Alt+Enter</small></span>
@@ -443,6 +477,17 @@ Select anything here and copy it. It joins your clipboard history.
                       <span class="off">Multiple Images Vertically</span>
                       <hr>
                       <span>Paste, Don't Change Clip Order</span>
+                    </div>
+                    <div class="tour-menu" data-menu="order">
+                      <span>Move To Top</span>
+                      <span>Move Up</span>
+                      <span>Move Down</span>
+                      <span>Move To Last</span>
+                      <hr>
+                      <span class="pick">Make Top Sticky Clip</span>
+                      <span>Make Last Sticky Clip</span>
+                      <span>Replace Top Sticky Clip</span>
+                      <span class="off">Remove Sticky Setting</span>
                     </div>
                     <svg class="tour-pointer" viewBox="0 0 16 22"><path d="M1.5 1.5v16l4.1-3.9 2.8 6.3 2.4-1.1-2.8-6.2h5.7z"/></svg>
                   </div>

@@ -103,14 +103,21 @@
     // Of a step: how long the tour holds still at its start and at its end. The height of
     // .tour-body in style.css allows for both.
     const REST = 0.15;
-    tour.style.setProperty('--strides', END + 2 * REST);
+    // One step takes more scrolling than the others, because three things are shown in it:
+    // from and to, in steps, and how many times the usual scrolling. `stretch` turns a point
+    // of the tour into the scrolling that reaches it, and `squeeze` goes back.
+    const SLOW = [5.5, 6.5, 4];
+    const SPAN = END + SLOW[2] - 1;
+    const stretch = (at) => (at <= SLOW[0] ? at : at <= SLOW[1] ? SLOW[0] + (at - SLOW[0]) * SLOW[2] : at + SLOW[2] - 1);
+    const squeeze = (way) => (way <= SLOW[0] ? way : way <= SLOW[0] + SLOW[2] ? SLOW[0] + (way - SLOW[0]) / SLOW[2] : way - SLOW[2] + 1);
+    tour.style.setProperty('--strides', SPAN + 2 * REST);
     // The list beside the scene on a wide screen, one step at a time on a narrow one; either
     // way the tour needs height. The scene is drawn in container and small-viewport units.
     const narrow = matchMedia('(max-width: 59.99rem)');
     const room = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 40rem), (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) and (min-height: 34rem)');
     const able = CSS.supports('width', '1cqw') && CSS.supports('height', '1svh');
     const key = (name) => tour.querySelector(`.tour-key[data-key="${name}"]`);
-    const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter'), open: key('open') };
+    const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter'), open: key('open'), shift: key('shift'), f7: key('f7'), props: key('props'), hotkey: key('hotkey') };
     const pointer = tour.querySelector('.tour-pointer');
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
@@ -131,10 +138,23 @@
       [3.42, 24, true], // Esc: back in the list, where the copy is the newest clip
     ];
     const PASTE = 3.8; // Enter: the clip goes into the note
-    const AGAIN = [4.5, 26, true]; // the hot key: the window again, to paste the clip another way
+    const AGAIN = [[4.5, 26, true]]; // the hot key: the window again, to paste the clip another way
     const MENU = 4.66; // a right-click on the clip: its menu, then Special Paste beside it
     const SPECIAL = 5.14; // a choice from Special Paste: the clip goes into the note, changed
-    const RETURNED = [5.5, 28, true]; // the hot key: the window once more
+    const PIN = 5.63; // a choice from Clip Order: the clip is pinned
+    // The hot key: the window once more. A clip is pinned, two go into a group and one gets
+    // a hotkey of its own.
+    const KEEPING = [
+      [5.5, 26, true],
+      [PIN, 28], // pinned: it is at the top now
+      [5.7, 29], // Shift + Down: two clips are selected
+      [5.795, 30], // F7: a name for their group
+      [5.89, 31, true], // Enter: they are in it
+      [6.045, 33], // a click on another clip
+      [6.11, 34], // Alt + Enter: its properties
+      [6.205, 35], // a hotkey is pressed for it
+      [6.3, 36, true], // Enter: saved
+    ];
     const OPTIONS = 6.5; // the Options window
     const BLINK = 0.055; // how much scrolling the cursor stays on, or off, for
 
@@ -156,34 +176,44 @@
       // Which picture of the window is on top. Where the window rests the cursor blinks, on and
       // off for each stretch of scrolling, and it is on whenever a step is in the middle of
       // its turn.
-      let [, now, rests] = PICTURES[0];
-      for (const entry of PICTURES) if (at >= entry[0]) [, now, rests] = entry;
-      if (kept) [, now, rests] = kept;
-      if (rests && Math.floor(Math.abs(at - Math.round(at)) / BLINK + 0.5) % 2) now += 1;
+      const frames = kept || PICTURES;
+      let [, now, rests] = frames[0];
+      for (const entry of frames) if (at >= entry[0]) [, now, rests] = entry;
+      const way = stretch(at);
+      if (rests && Math.floor(Math.abs(way - stretch(Math.round(at))) / BLINK + 0.5) % 2) now += 1;
       if (now !== picture) {
         picture = now;
         stage.style.setProperty('--n', now);
       }
 
-      // A key appears, is pressed and goes, around the change it causes. One that is pressed
-      // more than once is shown for whichever time is nearest.
+      // A key appears, is pressed and goes, around the change it causes. It takes the same
+      // scrolling everywhere. One that is pressed more than once is shown for the nearest time.
       const press = (key, ...times) => {
-        const from = times.reduce((near, time) => (Math.abs(at - time - 0.18) < Math.abs(at - near - 0.18) ? time : near));
-        key.style.setProperty('--show', (ease((at - from) / 0.06) * (1 - ease((at - from - 0.28) / 0.08))).toFixed(3));
-        key.style.setProperty('--down', at >= from + 0.13 && at < from + 0.27 ? 1 : 0);
+        const from = times.map(stretch).reduce((near, time) => (Math.abs(way - time - 0.18) < Math.abs(way - near - 0.18) ? time : near));
+        key.style.setProperty('--show', (ease((way - from) / 0.06) * (1 - ease((way - from - 0.28) / 0.08))).toFixed(3));
+        key.style.setProperty('--down', way >= from + 0.13 && way < from + 0.27 ? 1 : 0);
       };
       press(keys.f3, 2.3);
       press(keys.copy, 2.9);
       press(keys.esc, 3.28);
-      press(keys.enter, 3.66);
-      press(keys.open, AGAIN[0] - 0.2, RETURNED[0] - 0.2);
+      press(keys.enter, 3.66, 5.85, 6.26);
+      press(keys.open, AGAIN[0][0] - 0.2, KEEPING[0][0] - 0.2);
+      press(keys.shift, 5.66);
+      press(keys.f7, 5.755);
+      press(keys.props, 6.07);
+      press(keys.hotkey, 6.165);
 
-      // The right-click menu: it opens on the clip, Special Paste opens beside it, and the
-      // pointer goes to a choice, which is clicked as the paste begins.
-      const menu = at < MENU || at >= SPECIAL ? 0 : at < MENU + 0.12 ? 1 : at < MENU + 0.24 ? 2 : 3;
+      // What the pointer does. For Special Paste: a right-click on the clip opens its menu,
+      // Special Paste opens beside it, and a choice is clicked as the paste begins. To pin a
+      // clip: the same menu, Clip Order, and a choice. Then a click on another clip.
+      const menu = at >= MENU && at < SPECIAL ? (at < MENU + 0.12 ? 1 : at < MENU + 0.24 ? 2 : 3)
+        : at >= 5.51 && at < PIN ? (at < 5.53 ? 4 : at < 5.56 ? 5 : at < 5.59 ? 6 : 7)
+        : at >= 6.02 && at < 6.06 ? 8 : 0;
       if (stage.dataset.menu !== String(menu)) stage.dataset.menu = menu;
-      pointer.style.setProperty('--show', (ease((at - MENU + 0.1) / 0.05) * (1 - ease((at - SPECIAL) / 0.04))).toFixed(3));
-      pointer.style.setProperty('--down', (at >= MENU - 0.03 && at < MENU + 0.03) || (at >= SPECIAL - 0.06 && at < SPECIAL) ? 1 : 0);
+      const seen = (from, to, fade) => ease((at - from) / fade) * (1 - ease((at - to) / fade));
+      pointer.style.setProperty('--show', Math.max(seen(MENU - 0.1, SPECIAL, 0.04), seen(5.51, PIN, 0.01), seen(6.02, 6.055, 0.01)).toFixed(3));
+      const clicks = [[MENU - 0.03, MENU + 0.03], [SPECIAL - 0.06, SPECIAL], [5.525, 5.54], [PIN - 0.015, PIN], [6.04, 6.055]];
+      pointer.style.setProperty('--down', clicks.some(([from, to]) => at >= from && at < to) ? 1 : 0);
     }
 
     // What is in front: the Ditto-RS window, the note while a clip is pasted into it (first
@@ -192,9 +222,10 @@
     // it comes back with, and when the tour is scrolled backwards it keeps the one it had
     // until it has faded out.
     function set(at) {
-      const now = at < PASTE ? 0 : at < AGAIN[0] ? 1 : at < SPECIAL ? 2 : at < RETURNED[0] ? 3 : at < OPTIONS ? 4 : 5;
+      const now = at < PASTE ? 0 : at < AGAIN[0][0] ? 1 : at < SPECIAL ? 2 : at < KEEPING[0][0] ? 3 : at < OPTIONS ? 4 : 5;
       if (now === scene) return;
       scene = now;
+      stage.dataset.scene = now;
       const flag = (name, on) => stage.style.setProperty(name, on ? 1 : 0);
       flag('--paste', now === 1 || now === 3);
       flag('--landed', now >= 1);
@@ -209,7 +240,7 @@
       else if (now === 1) later = setTimeout(() => hold(null), 700);
       else if (now === 2) hold(AGAIN);
       else if (now === 3) later = setTimeout(() => hold(AGAIN), 700);
-      else hold(RETURNED);
+      else hold(KEEPING);
     }
 
     // The steps: which is the current one, which are behind it and which are still to come.
@@ -238,13 +269,13 @@
     // The steps and the scene are carried down .tour-body while the page scrolls through it:
     // how far they have been carried is how far the tour has got. `stride` is the scrolling
     // that one step takes.
-    const stride = () => (body.offsetHeight - held.offsetHeight) / (END + 2 * REST);
+    const stride = () => (body.offsetHeight - held.offsetHeight) / (SPAN + 2 * REST);
 
     function measure() {
       if (!tour.classList.contains('is-live')) return;
       const box = body.getBoundingClientRect();
       if (box.bottom < -innerHeight || box.top > 2 * innerHeight) return;
-      target = Math.min(END, Math.max(0, (held.getBoundingClientRect().top - box.top) / stride() - REST));
+      target = squeeze(Math.min(SPAN, Math.max(0, (held.getBoundingClientRect().top - box.top) / stride() - REST)));
       set(target);
       show(Math.round(target));
       if (shown < 0) {
@@ -267,7 +298,7 @@
           go.type = 'button';
           go.className = 'tour-go';
           go.append(...heading.childNodes);
-          go.addEventListener('click', () => scrollTo({ top: body.getBoundingClientRect().top + scrollY + (index + REST) * stride(), behavior: 'smooth' }));
+          go.addEventListener('click', () => scrollTo({ top: body.getBoundingClientRect().top + scrollY + (stretch(index) + REST) * stride(), behavior: 'smooth' }));
           heading.append(go);
         } else if (!on && button) heading.replaceChildren(...button.childNodes);
       });
