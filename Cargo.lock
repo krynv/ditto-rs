@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "chrono",
  "image",
@@ -951,7 +951,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-platform"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clipboard-rs",
  "ditto-core",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-rs"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
