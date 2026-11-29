@@ -163,7 +163,7 @@
     if (clip.group_id != null && groupName(clip.group_id)) parts.push(`Group: ${groupName(clip.group_id)}`);
     if (clip.hotkey) parts.push(`Hotkey: ${D.prettyAccelerator(clip.hotkey)}`);
     if (clip.quick_paste_text) parts.push(`Quick paste: ${clip.quick_paste_text}`);
-    row.title = parts.join(' · ');
+    row.title = parts.join(' - ');
     return row;
   }
 
@@ -222,16 +222,17 @@
     empty.textContent = '';
     if (S.query) {
       empty.append(el('strong', null, `No clips match “${S.query}”`));
-      empty.append(el('span', null, `${MODE_LABELS[S.settings.search_mode]} search · Esc clears it`));
+      empty.append(el('span', null, `${MODE_LABELS[S.settings.search_mode]} search - Esc clears it`));
     } else if (inGroup()) {
       empty.append(el('strong', null, 'This group is empty'));
       empty.append(el('span', null, 'Right-click a clip and choose Groups ▸ Move to Group to add it here.'));
     } else {
       empty.append(el('strong', null, 'Nothing copied yet'));
       const hint = el('span');
-      hint.append('Copy some text or an image and it shows up here. Press ');
-      hint.append(el('kbd', null, D.prettyAccelerator(S.settings.hotkey_activate) || '—'));
-      hint.append(' anywhere to open this window.');
+      const hotkey = D.prettyAccelerator(S.settings.hotkey_activate);
+      hint.append('Copy some text or an image and it shows up here.');
+      // Without a hot key there is no key to name.
+      if (hotkey) hint.append(' Press ', el('kbd', null, hotkey), ' anywhere to open this window.');
       empty.append(hint);
     }
     empty.hidden = false;
@@ -542,7 +543,7 @@
       tabBox.append(b);
     }
     const total = details.formats.reduce((n, f) => n + f.size, 0);
-    $('preview-meta').textContent = `${D.formatBytes(total)} · ${D.timeAgo(details.summary.created_at)}`;
+    $('preview-meta').textContent = `${D.formatBytes(total)} - ${D.timeAgo(details.summary.created_at)}`;
     renderPreviewBody(details);
     previewEl.hidden = false;
   }
@@ -588,10 +589,10 @@
           ['Title', s.description.split('\n')[0]],
           ['Created', D.formatDate(s.created_at)],
           ['Last used', D.formatDate(s.last_used_at)],
-          ['Copied in', s.source_app || '—'],
-          ['Group', s.group_id != null ? groupName(s.group_id) || s.group_id : '—'],
-          ['Hot key', s.hotkey ? D.prettyAccelerator(s.hotkey) : '—'],
-          ['Quick paste text', s.quick_paste_text || '—'],
+          ['Copied in', s.source_app || '-'],
+          ['Group', s.group_id != null ? groupName(s.group_id) || s.group_id : '-'],
+          ['Hot key', s.hotkey ? D.prettyAccelerator(s.hotkey) : '-'],
+          ['Quick paste text', s.quick_paste_text || '-'],
           ['Sticky', s.sticky || s.group_sticky ? 'Yes' : 'No'],
           ['Never auto delete', s.never_auto_delete ? 'Yes' : 'No'],
           ['Formats', d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
@@ -1055,7 +1056,7 @@
       ],
       initialFocus: area,
     });
-    dlg.hint.textContent = `${isMac ? '⌘' : 'Ctrl+'}Enter saves · Esc cancels`;
+    dlg.hint.textContent = `${isMac ? '⌘' : 'Ctrl+'}Enter saves - Esc cancels`;
   }
 
   function field(label, input) {
@@ -1097,7 +1098,7 @@
     const metaRows = [
       ['Added', D.formatDate(s.created_at)],
       ['Last used', D.formatDate(s.last_used_at)],
-      ['Copied in', s.source_app || '—'],
+      ['Copied in', s.source_app || '-'],
       ['Formats', d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
     ];
     for (const [k, v] of metaRows) meta.append(el('span', null, k), el('span', null, v));

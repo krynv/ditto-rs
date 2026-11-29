@@ -185,7 +185,7 @@
     input.value = String(saved.ui_zoom);
     input.addEventListener('change', () => setZoom(Number(input.value)));
     const mod = D.isMac ? '⌘' : 'Ctrl+';
-    row.append(input, el('p', 'hint', `Makes everything larger or smaller: text, pictures and both windows. It applies straight away. You can also press ${mod}+ and ${mod}− in either window.`));
+    row.append(input, el('p', 'hint', `Makes everything larger or smaller: text, pictures and both windows. It applies straight away. You can also press ${mod}+ and ${mod}- in either window.`));
     return row;
   }
 
@@ -239,7 +239,7 @@
         text('copy_app_include', 'Only save copies made in', { placeholder: '*' }),
         text('copy_app_exclude', 'Never save copies made in', {
           placeholder: 'e.g. KeePassXC; 1Password*',
-          hint: 'Separate names with ; — * and ? are wildcards. Names look like chrome.exe (Windows), Safari (macOS) or firefox (Linux).',
+          hint: 'Separate names with a semicolon. * and ? are wildcards. Names look like chrome.exe (Windows), Safari (macOS) or firefox (Linux).',
         }),
         check('respect_privacy_markers', 'Skip copies that password managers mark as secret', 'Honours Clipboard Viewer Ignore / ExcludeClipboardContentFromMonitorProcessing (Windows), org.nspasteboard.ConcealedType (macOS) and x-kde-passwordManagerHint (Linux).'),
       ),
@@ -254,7 +254,7 @@
     const rows = [
       ['Enter / double-click', 'Paste the selected clip(s)'],
       ['Shift+Enter', 'Paste as plain text'],
-      [`${mod}1 … ${mod}0`, 'Paste clip 1–10'],
+      [`${mod}1 … ${mod}0`, 'Paste clip 1 to 10'],
       ['Shift+↑ / Shift+↓, Shift/Ctrl+click', 'Select several clips (pasted together)'],
       ['Delete', 'Delete the selected clip(s)'],
       [`F2 or ${mod}E`, 'Edit the clip'],
@@ -356,7 +356,7 @@
       stat('Copies saved', String(stats.total_copies)),
       stat('Pastes', String(stats.total_pastes)),
     );
-    const since = el('p', 'hint', `Counting since ${D.formatDate(stats.since)}${stats.oldest_clip ? ` · oldest clip from ${D.formatDate(stats.oldest_clip)}` : ''}.`);
+    const since = el('p', 'hint', `Counting since ${D.formatDate(stats.since)}${stats.oldest_clip ? ` - oldest clip from ${D.formatDate(stats.oldest_clip)}` : ''}.`);
 
     const where = el('div');
     where.append(el('p', 'hint', 'History'), el('div', 'path', info.db_path));
@@ -434,7 +434,7 @@
       header('About', null),
       section(
         null,
-        el('p', null, `Ditto-RS ${info.version} · ${info.os}`),
+        el('p', null, `Ditto-RS ${info.version} - ${info.os}`),
         credit,
         perm.childNodes.length ? perm : null,
         problems ? el('p', 'hint', 'Hot keys that could not be registered:') : null,
@@ -516,7 +516,7 @@
       draft = clone(saved);
       info = await invoke('app_info');
       D.applyAppearance(saved);
-      if (res.warnings.length) updateSaveBar(`Saved, but: ${res.warnings.join(' · ')}`, 'error');
+      if (res.warnings.length) updateSaveBar(`Saved, but: ${res.warnings.join(' - ')}`, 'error');
       else updateSaveBar('Saved');
       render();
     } catch (e) {

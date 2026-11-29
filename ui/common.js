@@ -61,7 +61,7 @@
   }
 
   function formatDate(ms) {
-    return ms ? new Date(ms).toLocaleString() : '—';
+    return ms ? new Date(ms).toLocaleString() : '-';
   }
 
   // ---- accelerators ------------------------------------------------------------------

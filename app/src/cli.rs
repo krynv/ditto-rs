@@ -11,7 +11,7 @@ use crate::paths::Paths;
 use crate::popup;
 
 pub const USAGE: &str = "\
-Ditto-RS — a cross-platform clipboard manager re-creating Ditto
+Ditto-RS - a cross-platform clipboard manager re-creating Ditto
 
 USAGE:
     ditto-rs [OPTIONS]
