@@ -9,19 +9,22 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 
 [![Latest release](https://img.shields.io/github/v/release/krynv/ditto-rs?style=flat-square&color=5a57d6&label=release)](https://github.com/krynv/ditto-rs/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/krynv/ditto-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/krynv/ditto-rs/actions/workflows/ci.yml)
-![Platforms](https://img.shields.io/badge/platforms-Windows%20·%20macOS%20·%20Linux-5a57d6?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Windows%2C%20macOS%20and%20Linux-5a57d6?style=flat-square)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
 
-[**⬇ Download**](https://github.com/krynv/ditto-rs/releases/latest) &nbsp;·&nbsp; [**Website and live demo**](https://krynv.github.io/ditto-rs/) &nbsp;·&nbsp; [Features](#features) &nbsp;·&nbsp; [Keyboard](#keyboard) &nbsp;·&nbsp; [Build from source](#build-from-source)
+[**⬇ Download**](https://github.com/krynv/ditto-rs/releases/latest) &nbsp;-&nbsp; [**Website and live demo**](https://krynv.github.io/ditto-rs/) &nbsp;-&nbsp; [Features](#features) &nbsp;-&nbsp; [Keyboard](#keyboard) &nbsp;-&nbsp; [Build from source](#build-from-source)
 
-<img src="docs/screenshots/hero.png" alt="The Ditto-RS quick-paste window over a gradient desktop" width="920">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.gif">
+  <img src="docs/screenshots/demo-light.gif" width="680" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
+</picture>
 
 </div>
 
 Ditto-RS keeps a searchable history of everything you copy (text, rich text, images and
 files). Press **Ctrl + \`** anywhere, type a few letters and hit **Enter**: the clip is pasted
 straight into the app you were using. If you have used Ditto on Windows you already know how
-it works, and now it works on your Mac and your Linux box too.
+it works. Now it works on your Mac and your Linux box too.
 
 ## Download
 
@@ -29,7 +32,7 @@ Grab the latest build from the **[Releases page](https://github.com/krynv/ditto-
 
 | Platform | Download | First launch |
 |---|---|---|
-| **macOS** 10.15+ (Apple silicon & Intel) | `Ditto-RS_<version>_universal.dmg` | The app is not notarized yet. After the first launch attempt, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Ditto-RS.app`). Allow **Accessibility** access when asked so it can paste for you. |
+| **macOS** 10.15+ (Apple silicon & Intel) | `Ditto-RS_<version>_universal.dmg` | The app is not notarised yet. After the first launch attempt, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Ditto-RS.app`). Allow **Accessibility** access when asked so it can paste for you. |
 | **Windows** 10/11 | `Ditto-RS_<version>_x64-setup.exe` or `.msi` | SmartScreen may warn about an unknown publisher: **More info → Run anyway**. |
 | **Linux** | `.AppImage`, `.deb` or `.rpm` | Needs WebKitGTK 4.1 and an AppIndicator-capable tray. See [Wayland notes](#platform-notes). |
 
@@ -39,37 +42,47 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/light.png" alt="Preview of an image clip and the clip properties dialog"></td>
-<td width="50%"><img src="docs/screenshots/dark-multi.png" alt="Selecting several clips and the options window in the dark theme"></td>
+<td width="50%"><img src="docs/screenshots/special-paste.png" alt="The menu of a clip with the Special Paste list open beside it and UPPER CASE chosen"></td>
+<td width="50%"><img src="docs/screenshots/organise.png" alt="The list in the dark theme: one clip pinned to the top, two in a group and one with its own hotkey"></td>
+</tr>
+<tr>
+<td align="center">Right-click a clip for Special Paste</td>
+<td align="center">Pinned clips, groups and hotkeys, in the dark theme</td>
 </tr>
 </table>
 
 - **Everything you copy, kept**: plain text, HTML, RTF, images (with thumbnails) and file lists,
   stored locally in SQLite. Copy something again and it simply jumps back to the top.
 - **Find as you type**: words are ANDed, with `OR`, `NOT`, `"exact phrases"`, `*` wildcards,
-  regular expressions, and `/f` (full text) or `/q` (quick-paste text) prefixes.
+  regular expressions and the `/f` (full text) or `/q` (quick-paste text) prefixes.
 - **Find images by the text in them**: screenshots and other image clips are read on your
   computer (OCR), so typing a word that appears in a picture finds it. Ditto can't do this.
 - **Paste where you were**: focus goes back to the previous app and the paste keystroke is sent
   for you. **Shift + Enter** pastes plain text.
-- **Special Paste**: UPPER / lower / Capitalize / Sentence / Invert case, trim, CamelCase,
+- **Special Paste**: UPPER / lower / Capitalise / Sentence / Invert case, trim, CamelCase,
   ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycemia, Posixify
-  paths, and combine several images side by side or stacked.
+  paths and combine several images side by side or stacked.
 - **Multi-paste**: select several clips and paste them together (your separator, oldest first).
 - **Organise**: sticky clips pinned to the top, groups and sub-groups, manual ordering, titles,
-  "never auto delete", and *quick-paste text* to find a clip by a short name.
-- **Hotkeys everywhere**: open the window, paste clip 1–10 without opening it, give any clip its own
-  global hotkey, or paste the clipboard as plain text.
+  "never auto delete" and *quick-paste text* to find a clip by a short name.
+- **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
+  its own global hotkey or paste the clipboard as plain text.
 - **Private by design**: nothing leaves your machine. Copies that password managers mark as secret
-  are skipped, and you can exclude apps by name.
+  are skipped and you can exclude apps by name.
 - **Moving from Ditto?** *Options → Database → Import Ditto Database…* brings over your clips,
   groups, sticky clips, quick-paste text and hotkeys from `Ditto.db`.
-- **Easy on the eyes**: an *Interface size* setting, or **Ctrl/⌘ +** and **Ctrl/⌘ −**, makes
-  everything larger or smaller at once, from 75 % to 300 %: text, pictures and both windows.
+- **Easy on the eyes**: an *Interface size* setting makes everything larger or smaller at once,
+  from 75% to 300%: text, pictures and both windows. **Ctrl/⌘ +** and **Ctrl/⌘ -** do the same
+  from the keyboard.
 - Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
   backup and compact.
 
-<p align="center"><img src="docs/screenshots/options.png" alt="The options window" width="760"></p>
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/options-dark.png">
+  <img src="docs/screenshots/options-light.png" width="760" alt="The Options window on its Quick Paste page: theme, interface size, text size and where the window opens">
+</picture>
+</p>
 
 ## Keyboard
 
@@ -77,7 +90,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 |---|---|
 | <kbd>Enter</kbd> / double-click | Paste the selected clip(s) |
 | <kbd>Shift</kbd> + <kbd>Enter</kbd> | Paste as plain text |
-| <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd> | Paste clip 1–10 |
+| <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd> | Paste clip 1 to 10 |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy the selected clip(s) without pasting; in the preview, copy the text you have selected |
 | <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click | Select several clips |
 | <kbd>F3</kbd> | View the whole clip (text, HTML, RTF, image, files, info) |
@@ -87,7 +100,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 | <kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd> | New group from the selection / new group |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Switch group |
 | <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Keep the window open |
-| <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>−</kbd> | Make the interface larger / smaller |
+| <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> | Make the interface larger / smaller |
 | <kbd>Del</kbd> | Delete the selected clip(s) |
 | <kbd>Esc</kbd> | Clear the search, then close |
 
@@ -163,7 +176,7 @@ site/                  the website; its live demo runs the files in ui/ (tools/b
 ## Roadmap
 
 Network sync between computers ("Send To"), copy buffers, scripting, clip compare, QR codes,
-translations, and notarized macOS builds. Contributions are welcome!
+translations and notarised macOS builds. Contributions are welcome!
 
 ## Credits & license
 
@@ -171,5 +184,3 @@ Ditto-RS re-creates [Ditto](https://github.com/sabrogden/Ditto) by Scott Brogden
 in Rust, working from Ditto's source code and feature list. It is a separate project and is not
 affiliated with Ditto. Like Ditto, it is licensed under the
 [GNU General Public License v3.0](LICENSE).
-
-<sub>Screenshots show the real interface rendered with sample data.</sub>
