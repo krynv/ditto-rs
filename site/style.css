@@ -121,6 +121,9 @@ kbd {
 .wrap { width: min(100% - 2.5rem, 72rem); margin-inline: auto; }
 .wrap.narrow { width: min(100% - 2.5rem, 50rem); }
 
+/* A key combination stays on one line. */
+.keys { white-space: nowrap; }
+
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 .skip { position: absolute; left: 1rem; top: -5rem; z-index: 100; padding: 0.75rem 1rem; background: var(--card); color: var(--text); border-radius: var(--r-control); box-shadow: var(--lift); font-weight: 500; }
@@ -223,9 +226,11 @@ kbd {
 /* ---- tour -------------------------------------------------------------------------------- */
 
 /* A tour of the app, on the desk. As plain as it gets, each step is its words and its own
-   picture, which is how it shows on small screens, without the script, and for readers who
+   picture, which is how it shows in a short window, without the script and for readers who
    ask for less motion. */
-.tour { background: var(--desk); overflow-x: clip; }
+.tour { --step: 75svh; --glide: cubic-bezier(0.22, 1, 0.36, 1); background: var(--desk); overflow-x: clip; }
+.tour-frame { display: contents; }
+.tour-ticks { display: none; }
 .tour-steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4rem; }
 .tour-step { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 1.5rem 3rem; }
 .tour-words p { margin-top: 0.5rem; max-width: 34rem; color: var(--text-2); }
@@ -235,9 +240,11 @@ kbd {
 .tour-stage { display: none; }
 .tour .callout { margin-top: 4rem; }
 
-/* Where there is room and motion is allowed, site.js adds .is-live. The steps then scroll past
-   a scene that stays in view (beside them on a wide screen, under them on a narrow one), and
-   the script sets these on the stage:
+/* Where there is room and motion is allowed, site.js adds .is-live. The steps and the scene
+   (.tour-frame) are then held in view while the page scrolls through the height of
+   .tour-body: one --step for each step, and a little more to rest at each end (the 0.3).
+   Nothing scrolls away, so there is always a step to read. The script marks each step with
+   data-state (past, on or next) and sets these on the stage:
      --p, --wipe            how far through the tour, and through the change of theme: 0 to 1,
                             following the scrolling
      --n                    which picture of the Ditto-RS window is on top: they are stacked in
@@ -252,18 +259,16 @@ kbd {
 @property --t6 { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --paste { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --landed { syntax: "<number>"; inherits: true; initial-value: 0; }
-.tour-stage { --p: 0; --wipe: 0; --glide: cubic-bezier(0.22, 1, 0.36, 1);
+.tour-stage { --p: 0; --wipe: 0;
   transition: --n 0.14s linear, --t6 0.7s var(--glide), --paste 0.7s var(--glide), --landed 0.3s ease 0.3s; }
-.tour.is-live .tour-body { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); column-gap: 4rem; }
-/* Room above and below, so the scene is in place for the first step and stays through the last. */
-.tour.is-live .tour-steps { display: block; padding-block: 8svh 16svh; }
-.tour.is-live .tour-step { grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 85svh; }
-.tour.is-live .tour-words h3 { font-size: 2rem; line-height: 1.15; letter-spacing: -0.01em; }
-.tour.is-live .tour-words p { margin-top: 0.75rem; font-size: 1.25rem; line-height: 1.6; }
+.tour.is-live .tour-body { height: calc(100svh + 6.3 * var(--step)); }
+.tour.is-live .tour-frame { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); height: 100svh; }
+.tour.is-live .tour-steps { gap: 0; }
+.tour.is-live .tour-step { grid-template-columns: minmax(0, 1fr); gap: 0; }
 /* The scene shows the pictures now; the steps keep theirs for screen readers. */
 .tour.is-live .tour-still { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 .tour.is-live .tour-stage { display: block; }
-.tour-pin { position: sticky; top: 0; display: grid; place-items: center; height: 100vh; height: 100svh; }
+.tour-pin { display: grid; place-items: center; }
 
 /* The scene is drawn in units of its own width (cqw), so it keeps its proportions at any
    size: the note you were writing, the Ditto-RS window over it, and later the Options window.
@@ -307,6 +312,55 @@ kbd {
 /* The other theme sweeps across the Options window, behind a thin line. */
 .tour-other { clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0); }
 .tour-options::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--wipe) * 100% - 1px); width: 2px; background: var(--accent); opacity: calc(4 * var(--wipe) * (1 - var(--wipe))); }
+
+/* On a narrow screen the current step sits on top of the Ditto-RS window, under a row of
+   ticks that shows how far the tour has got, and the three are held together in the middle
+   of the screen. Steps change in place: the one before leaves upwards and the next arrives
+   from below. The note is behind the window, the same size, and only shows for the paste. */
+@media (max-width: 59.99rem) {
+  .tour.is-live .tour-frame { grid-template-rows: auto auto auto; align-content: center; row-gap: 1rem; padding-block: 1rem; }
+  .tour.is-live .tour-ticks { display: flex; align-items: center; gap: 0.375rem; height: 0.25rem; }
+  .tour-ticks i { flex: 1; height: 0.125rem; border-radius: 0.125rem; background: var(--edge); transition: height var(--quick), background-color var(--quick); }
+  .tour-ticks i.on { height: 0.25rem; background: var(--accent); }
+  .tour.is-live .tour-step { grid-area: 1 / 1; align-content: end; opacity: 0; translate: 0 0.75rem; pointer-events: none; transition: opacity 0.2s ease, translate 0.5s var(--glide); }
+  .tour.is-live .tour-step[data-state="past"] { translate: 0 -0.75rem; }
+  .tour.is-live .tour-step[data-state="on"] { opacity: 1; translate: 0 0; pointer-events: auto; transition: opacity 0.3s ease 0.12s, translate 0.5s var(--glide) 0.12s; }
+  /* The window takes the height that the tallest step leaves: the script keeps --words at
+     the height of the steps, and 4.25rem is the frame's padding, its gaps and the ticks. */
+  .tour.is-live .tour-scene { width: min(100%, calc((100svh - var(--words, 12rem) - 4.25rem) * 0.875)); aspect-ratio: 420 / 480; scale: 1; }
+  .tour.is-live .tour-app { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); }
+  .tour.is-live .tour-note { left: 2cqw; top: 6cqw; width: 96cqw; height: 84cqw; font-size: 4.3cqw; translate: none; scale: calc(0.96 + var(--paste) * 0.04); }
+  .tour.is-live .tour-note-bar { height: 10cqw; gap: 2.4cqw; padding: 0 3cqw; font-size: 3.8cqw; }
+  .tour.is-live .tour-note-bar .demo-dots { gap: 1.6cqw; }
+  .tour.is-live .tour-note-bar .demo-dots i { width: 2.6cqw; height: 2.6cqw; }
+  .tour.is-live .tour-note-text { padding: 4cqw; }
+  .tour.is-live .tour-note-text .tour-how { font-size: 3.4cqw; }
+  .tour.is-live .tour-options { left: 0; top: 16cqw; width: 100cqw; }
+  .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 16cqw; gap: 2cqw; }
+  .tour.is-live .tour-key kbd { min-width: 15cqw; height: 14cqw; padding: 0 4cqw; border-radius: 2.4cqw; border-bottom-width: 1cqw; font-size: 5.4cqw; }
+}
+
+/* On a wide screen every step is listed beside the scene, with the current one open, and a
+   heading takes the tour to its step. With a step open the list is about 31rem tall. Its top
+   stays where it is, so that only the headings under the open step move. */
+@media (min-width: 60rem) {
+  .tour { --step: 85svh; }
+  .tour.is-live .tour-frame { grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); column-gap: 4rem; align-items: center; }
+  .tour.is-live .tour-steps { display: block; align-self: start; margin-top: max(1.5rem, calc(50svh - 15.5rem)); }
+  .tour.is-live .tour-step { display: block; padding: 0 0 0.25rem 1.25rem; border-left: 2px solid var(--line); transition: border-color 0.3s; }
+  .tour.is-live .tour-step[data-state="on"] { border-left-color: var(--accent); }
+  .tour.is-live .tour-words { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 0fr; transition: grid-template-rows 0.5s var(--glide); }
+  .tour.is-live .tour-step[data-state="on"] .tour-words { grid-template-rows: auto 1fr; }
+  .tour.is-live .tour-words h3 { padding: 0.75rem 0 0.5rem; font-size: 1.25rem; line-height: 1.3; color: var(--text-2); transition: color 0.2s; }
+  .tour.is-live .tour-step[data-state="on"] h3 { font-weight: 600; color: var(--text); }
+  .tour.is-live .tour-words p { min-height: 0; margin: 0; overflow: hidden; line-height: 1.6; opacity: 0; transition: opacity 0.25s; }
+  .tour.is-live .tour-step[data-state="on"] .tour-words p { opacity: 1; transition-delay: 0.15s; }
+  .tour.is-live .tour-words p::after { content: ""; display: block; height: 0.5rem; }
+  /* The heading is a button here (site.js), over the whole of its row. */
+  .tour-go { display: block; width: 100%; margin: -0.75rem 0 -0.5rem; padding: 0.75rem 0 0.5rem; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+  .tour-go:hover { color: var(--text); }
+  .tour-step[data-state="on"] .tour-go { cursor: default; }
+}
 
 .callout { padding: 1.5rem; border-radius: var(--r-card); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
 .callout p { margin-top: 0.5rem; max-width: 52rem; color: var(--text-2); }
@@ -409,33 +463,6 @@ details p { margin-top: 0.25rem; color: var(--text-2); }
       .hero-shot img { animation-name: window-rise; animation-timeline: scroll(root block); animation-range: 0 50rem; }
     }
   }
-}
-
-/* The live tour on a narrow screen: there is no room for the scene beside the steps, so the
-   Ditto-RS window is held at the bottom of the screen and the steps scroll through the space
-   above it. The note is behind the window, the same size, and only shows for the paste. */
-@media (max-width: 59.99rem) {
-  .tour.is-live .tour-body { display: block; }
-  .tour.is-live .tour-steps { padding-block: 0 4svh; }
-  .tour.is-live .tour-step { align-content: start; min-height: 75svh; }
-  .tour.is-live .tour-words h3 { font-size: 1.5rem; line-height: 1.25; letter-spacing: 0; }
-  .tour.is-live .tour-words p { margin-top: 0.5rem; font-size: 1.125rem; line-height: 1.5556; }
-  .tour.is-live .tour-stage { position: sticky; bottom: 0; z-index: 2; margin-inline: -1.25rem; padding: 1rem 1.25rem; background: var(--desk); border-top: 1px solid var(--line); }
-  .tour.is-live .tour-pin { position: static; height: 56svh; }
-  .tour.is-live .tour-scene { width: min(100%, calc((56svh - 0.5rem) * 0.875)); aspect-ratio: 420 / 480; scale: 1; }
-  .tour.is-live .tour-app { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); }
-  .tour.is-live .tour-note { left: 2cqw; top: 6cqw; width: 96cqw; height: 84cqw; font-size: 4.3cqw; translate: none; scale: calc(0.96 + var(--paste) * 0.04); }
-  .tour.is-live .tour-note-bar { height: 10cqw; gap: 2.4cqw; padding: 0 3cqw; font-size: 3.8cqw; }
-  .tour.is-live .tour-note-bar .demo-dots { gap: 1.6cqw; }
-  .tour.is-live .tour-note-bar .demo-dots i { width: 2.6cqw; height: 2.6cqw; }
-  .tour.is-live .tour-note-text { padding: 4cqw; }
-  .tour.is-live .tour-note-text .tour-how { font-size: 3.4cqw; }
-  .tour.is-live .tour-options { left: 0; top: 16cqw; width: 100cqw; }
-  .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 16cqw; gap: 2cqw; }
-  .tour.is-live .tour-key kbd { min-width: 15cqw; height: 14cqw; padding: 0 4cqw; border-radius: 2.4cqw; border-bottom-width: 1cqw; font-size: 5.4cqw; }
-}
-@media (min-width: 40rem) and (max-width: 59.99rem) {
-  .tour.is-live .tour-stage { margin-inline: -2rem; padding-inline: 2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

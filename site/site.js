@@ -80,20 +80,31 @@
     .catch(() => {});
 
   // ---- the tour -----------------------------------------------------------------------------
-  // On a wide screen, with motion allowed, the tour's scene stays in view while its steps scroll
-  // past, and changes with them. The scene does not jump to where the page has scrolled to: it
-  // eases toward it, so it moves smoothly however the scrolling arrives (a wheel, a trackpad,
-  // the keyboard). Otherwise each step shows its own picture, which is also what the page does
+  // Where there is room and motion is allowed, the tour is held in view while the page scrolls
+  // through it: on a wide screen its steps are listed beside the scene with the current one
+  // open, on a narrow one the current step sits on top of the scene. The scene changes with
+  // the scrolling. It does not jump to where the page has scrolled to: it eases toward it, so
+  // it moves smoothly however the scrolling arrives (a wheel, a trackpad, the keyboard, a
+  // finger). Otherwise each step shows its own picture, which is also what the page does
   // without this script. The styles that read these values are under "tour" in style.css.
 
   const tour = document.querySelector('.tour');
   if (tour) {
+    const body = tour.querySelector('.tour-body');
+    const held = tour.querySelector('.tour-frame');
+    const list = tour.querySelector('.tour-steps');
     const steps = [...tour.querySelectorAll('.tour-step')];
+    const ticks = [...tour.querySelectorAll('.tour-ticks i')];
     const stage = tour.querySelector('.tour-stage');
-    // Beside the steps on a wide screen, under them on a narrow one; either way it needs height.
+    const END = steps.length - 1;
+    // Of a step: how long the tour holds still at its start and at its end. The height of
+    // .tour-body in style.css allows for both.
+    const REST = 0.15;
+    // The list beside the scene on a wide screen, one step at a time on a narrow one; either
+    // way the tour needs height. The scene is drawn in container and small-viewport units.
     const narrow = matchMedia('(max-width: 59.99rem)');
-    const wide = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 40rem), (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) and (min-height: 34rem)');
-    const words = steps.map((step) => step.querySelector('.tour-words'));
+    const room = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 40rem), (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) and (min-height: 34rem)');
+    const able = CSS.supports('width', '1cqw') && CSS.supports('height', '1svh');
     const key = (name) => tour.querySelector(`.tour-key[data-key="${name}"]`);
     const keys = { f3: key('f3'), copy: key('copy'), enter: key('enter') };
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -127,7 +138,7 @@
 
     // What follows the scrolling itself.
     function paint(at) {
-      stage.style.setProperty('--p', (at / (steps.length - 1)).toFixed(4));
+      stage.style.setProperty('--p', (at / END).toFixed(4));
       stage.style.setProperty('--wipe', ease((at - 5.55) / 0.42).toFixed(4));
 
       // Which picture is on top. Where the window rests the cursor blinks, on and off for each
@@ -173,6 +184,13 @@
       if (now >= 5) back(true);
       else later = setTimeout(() => back(false), now === 4 ? 700 : 0);
       stage.dataset.step = now;
+      // The steps: which is the current one, which are behind it and which are still to come.
+      steps.forEach((item, index) => {
+        item.dataset.state = index < now ? 'past' : index === now ? 'on' : 'next';
+        if (index === now) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+      });
+      ticks.forEach((mark, index) => mark.classList.toggle('on', index <= now));
     }
 
     function tick(time) {
@@ -185,21 +203,16 @@
       paint(shown);
     }
 
+    // The steps and the scene are carried down .tour-body while the page scrolls through it:
+    // how far they have been carried is how far the tour has got. `stride` is the scrolling
+    // that one step takes.
+    const stride = () => (body.offsetHeight - held.offsetHeight) / (END + 2 * REST);
+
     function measure() {
       if (!tour.classList.contains('is-live')) return;
-      const box = tour.getBoundingClientRect();
+      const box = body.getBoundingClientRect();
       if (box.bottom < -innerHeight || box.top > 2 * innerHeight) return;
-      // The line a step's words cross when it is that step's turn: the middle of the screen,
-      // or of the part of it above the scene when the scene is held at the bottom.
-      const middle = (narrow.matches ? innerHeight - stage.offsetHeight : innerHeight) / 2;
-      const centres = words.map((text) => {
-        const b = text.getBoundingClientRect();
-        return b.top + b.height / 2;
-      });
-      const next = centres.findIndex((centre) => centre > middle); // the first step still below the middle
-      if (next === 0) target = 0;
-      else if (next < 0) target = steps.length - 1;
-      else target = next - 1 + (middle - centres[next - 1]) / (centres[next] - centres[next - 1]);
+      target = Math.min(END, Math.max(0, (held.getBoundingClientRect().top - box.top) / stride() - REST));
       show(Math.round(target));
       if (shown < 0) {
         shown = target;
@@ -210,13 +223,45 @@
       }
     }
 
+    // In the list beside the scene each heading is a button that takes the tour to its step.
+    // It is only a button while it works: otherwise the heading is plain text.
+    function headings(on) {
+      steps.forEach((item, index) => {
+        const heading = item.querySelector('h3');
+        const button = heading.querySelector('.tour-go');
+        if (on && !button) {
+          const go = document.createElement('button');
+          go.type = 'button';
+          go.className = 'tour-go';
+          go.append(...heading.childNodes);
+          go.addEventListener('click', () => scrollTo({ top: body.getBoundingClientRect().top + scrollY + (index + REST) * stride(), behavior: 'smooth' }));
+          heading.append(go);
+        } else if (!on && button) heading.replaceChildren(...button.childNodes);
+      });
+    }
+
     function arrange() {
-      tour.classList.toggle('is-live', wide.matches);
+      const live = able && room.matches;
+      tour.classList.toggle('is-live', live);
+      headings(live && !narrow.matches);
+      if (!live) {
+        for (const item of steps) {
+          item.removeAttribute('data-state');
+          item.removeAttribute('aria-current');
+        }
+      }
       shown = -1;
       step = -1;
       picture = -1;
       measure();
+      // Far from the tour nothing is measured yet: it starts at its first step.
+      if (live && step < 0) show(0);
     }
+
+    // On a narrow screen the window takes the height that the steps leave. --words is how
+    // tall they are, which for steps on top of one another is the tallest of them.
+    new ResizeObserver(() => tour.style.setProperty('--words', `${list.offsetHeight}px`)).observe(list);
+
     // The scene's pictures are fetched and decoded a screen before the tour arrives, so that
     // none of them turns up late and holds a frame back.
     const ahead = new IntersectionObserver((entries) => {
@@ -229,10 +274,11 @@
     }, { rootMargin: '100% 0px' });
     ahead.observe(tour);
 
-    wide.addEventListener('change', arrange);
+    room.addEventListener('change', arrange);
     narrow.addEventListener('change', arrange);
     addEventListener('scroll', measure, { passive: true });
     addEventListener('resize', measure);
+    addEventListener('load', measure);
     arrange();
   }
 
