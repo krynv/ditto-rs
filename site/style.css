@@ -314,25 +314,25 @@ kbd {
 /* The right-click menu of a clip, and its Special Paste list beside it. In the app these are
    the system's own menus, so they are drawn. They share the Ditto-RS window's box, and inside
    it 100cqw is the window's width, so they keep their place on the window at any size.
-   --clip-x and --clip-y are where the click is, which is the menu's corner; the pointer is
-   placed on a row with --row, --pad and --rule. data-menu on the stage says how far it has
+   The click is on the clip, past the end of its text, and the menu opens under it with its
+   top right corner there (--clip-x, --clip-y; --clip-w is how wide the menu is). The pointer
+   is placed on a row with --row, --pad and --rule. data-menu on the stage says how far it has
    got: 1 the menu is open, 2 Special Paste is too, 3 the pointer is on a choice. The same
    menu pins a clip, lower down the list: 4 the pointer is on that clip, 5 the menu is open,
    6 Clip Order is too, 7 the pointer is on a choice. At 8 the pointer is on a clip it clicks. */
 .tour-menus { position: absolute; left: 31cqw; top: 10cqw; width: 69cqw; aspect-ratio: 420 / 480; container-type: inline-size; pointer-events: none;
   translate: 0 calc((0.5 - var(--p)) * 14cqw);
-  --row: 4.55cqw; --pad: 0.9cqw; --rule: 1.7cqw; --clip-x: 22cqw; --clip-y: 20.5cqw; --special-y: 20.5cqw; }
+  --row: 4.55cqw; --pad: 0.9cqw; --rule: 1.7cqw; --clip-x: 64cqw; --clip-w: 55cqw; --clip-y: 15.3cqw; --special-y: 15.3cqw; }
 .tour-menu { position: absolute; display: grid; padding: var(--pad); border-radius: 1.6cqw; background: var(--card); color: var(--text); box-shadow: var(--lift); font-size: 3.1cqw; line-height: 1; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
 .tour-menu span { display: flex; align-items: center; justify-content: space-between; gap: 5cqw; height: var(--row); padding: 0 1.8cqw; border-radius: 1cqw; }
 .tour-menu small { font-size: 0.9em; opacity: 0.78; }
 .tour-menu hr { width: auto; height: 1px; margin: calc((var(--rule) - 1px) / 2) 1.4cqw; border: 0; background: var(--line); }
 .tour-menu .off { color: var(--text-3); opacity: 0.62; }
-.tour-menu[data-menu="clip"] { left: var(--clip-x); top: var(--clip-y); }
-/* Both open under the clip that was clicked, so it can still be read. Special Paste opens to
-   the left of its menu, where the room is. */
-.tour-menu[data-menu="special"] { right: calc(100cqw - var(--clip-x) + 0.5cqw); top: var(--special-y); }
-.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + 0.5cqw); top: calc(var(--clip-y) + 35cqw); }
-.tour-stage:is([data-menu="4"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menus { --clip-y: 37.5cqw; }
+.tour-menu[data-menu="clip"] { left: calc(var(--clip-x) - var(--clip-w)); top: var(--clip-y); width: var(--clip-w); }
+/* Special Paste opens to the left of its menu, where the room is. */
+.tour-menu[data-menu="special"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: var(--special-y); }
+.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: calc(var(--clip-y) + 35cqw); }
+.tour-stage:is([data-menu="4"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menus { --clip-y: 33.5cqw; }
 .tour-stage:is([data-menu="1"], [data-menu="2"], [data-menu="3"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menu[data-menu="clip"],
 .tour-stage:is([data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="special"],
 .tour-stage:is([data-menu="6"], [data-menu="7"]) .tour-menu[data-menu="order"] { opacity: 1; }
@@ -344,12 +344,12 @@ kbd {
 .tour-pointer { position: absolute; left: var(--x); top: var(--y); width: 4.2cqw; overflow: visible; fill: var(--text); stroke: var(--card); stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke;
   filter: drop-shadow(0 0.3cqw 0.5cqw rgba(0, 0, 0, 0.3)); opacity: var(--show, 0); scale: calc(1 - var(--down, 0) * 0.14); transform-origin: 10% 5%;
   transition: left 0.35s var(--glide), top 0.35s var(--glide), scale 0.08s;
-  --x: var(--clip-x); --y: var(--clip-y); }
-.tour-stage[data-menu="2"] .tour-pointer { --x: calc(var(--clip-x) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 2.5 * var(--row)); }
-.tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - 5cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
-.tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 8.5 * var(--row) + 2 * var(--rule)); }
-.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - 5cqw); --y: calc(var(--clip-y) + 35cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
-.tour-stage[data-menu="8"] .tour-pointer { --x: 34cqw; --y: 95cqw; }
+  --x: var(--clip-x); --y: calc(var(--clip-y) - 2cqw); }
+.tour-stage[data-menu="2"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 2.5 * var(--row)); }
+.tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
+.tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 8.5 * var(--row) + 2 * var(--rule)); }
+.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + 35cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
+.tour-stage[data-menu="8"] .tour-pointer { --x: 64cqw; --y: 94cqw; }
 /* The other theme sweeps across the Options window, behind a thin line. */
 .tour-other { clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0); }
 .tour-options::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--wipe) * 100% - 1px); width: 2px; background: var(--accent); opacity: calc(4 * var(--wipe) * (1 - var(--wipe))); }
@@ -377,7 +377,7 @@ kbd {
   .tour.is-live .tour-note-text { padding: 4cqw; }
   .tour.is-live .tour-options { left: 0; top: 16cqw; width: 100cqw; }
   /* There is no room beside the window, so Special Paste opens over its own menu. */
-  .tour.is-live .tour-menus { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); --clip-x: 5cqw; --special-x: 42cqw; }
+  .tour.is-live .tour-menus { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); --special-x: 42cqw; }
   .tour.is-live .tour-menu:is([data-menu="special"], [data-menu="order"]) { right: auto; left: var(--special-x); }
   .tour.is-live .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--special-x) + 34cqw); }
   .tour.is-live .tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--special-x) + 38cqw); }
