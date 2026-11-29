@@ -117,7 +117,7 @@
     const room = matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 60rem) and (min-height: 40rem), (prefers-reduced-motion: no-preference) and (max-width: 59.99rem) and (min-height: 34rem)');
     const able = CSS.supports('width', '1cqw') && CSS.supports('height', '1svh');
     const key = (name) => tour.querySelector(`.tour-key[data-key="${name}"]`);
-    const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter'), open: key('open'), shift: key('shift'), f7: key('f7'), props: key('props'), hotkey: key('hotkey') };
+    const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter'), open: key('open'), shift: key('shift'), f7: key('f7'), props: key('props'), hotkey: key('hotkey'), options: key('options') };
     const pointer = tour.querySelector('.tour-pointer');
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
@@ -147,14 +147,22 @@
     const KEEPING = [
       [5.5, 26, true],
       [PIN, 28], // pinned: it is at the top now
-      [5.7, 29], // Shift + Down: two clips are selected
-      [5.795, 30], // F7: a name for their group
-      [5.89, 31, true], // Enter: they are in it
-      [6.045, 33], // a click on another clip
-      [6.11, 34], // Alt + Enter: its properties
-      [6.205, 35], // a hotkey is pressed for it
-      [6.3, 36, true], // Enter: saved
+      [5.665, 29], // a click on a clip
+      [5.715, 30], // Shift + Down: the next one is selected too
+      [5.81, 31], // F7: a group for them, and its name is asked for
+      [5.825, 32], [5.84, 33], [5.855, 34], [5.87, 35], // "W", "Wo", "Wor", "Work"
+      [5.925, 36, true], // Enter: they are in it
+      [6.045, 38], // a click on another clip
+      [6.1, 39], // Alt + Enter: its properties
+      [6.14, 40], // a click on the hotkey box: it waits for a shortcut
+      [6.195, 41], // the shortcut is pressed
+      [6.29, 42, true], // Enter: saved
     ];
+    // Where the pointer is while no menu is open, as data-menu values (see style.css): from,
+    // to and which. Then the stretches it is in sight for, and when its button is down.
+    const SPOTS = [[2.64, 2.74, 9], [2.77, 2.8, 10], [2.8, 2.9, 11], [5.645, 5.675, 12], [6.02, 6.06, 8], [6.115, 6.15, 13]];
+    const SIGHT = [[2.64, 2.74], [2.77, 2.9], [5.645, 5.675], [6.02, 6.06], [6.115, 6.15]];
+    const CLICKS = [[2.71, 2.73], [2.795, 2.86], [MENU - 0.03, MENU + 0.03], [SPECIAL - 0.06, SPECIAL], [5.525, 5.54], [PIN - 0.015, PIN], [5.66, 5.67], [6.04, 6.055], [6.135, 6.145]];
     const OPTIONS = 6.5; // the Options window
     const BLINK = 0.055; // how much scrolling the cursor stays on, or off, for
 
@@ -195,25 +203,27 @@
       };
       press(keys.f3, 2.3);
       press(keys.copy, 2.9);
-      press(keys.esc, 3.28);
-      press(keys.enter, 3.66, 5.85, 6.26);
+      press(keys.esc, 1.13, 3.28);
+      press(keys.enter, 3.66, 5.885, 6.25);
       press(keys.open, AGAIN[0][0] - 0.2, KEEPING[0][0] - 0.2);
-      press(keys.shift, 5.66);
-      press(keys.f7, 5.755);
-      press(keys.props, 6.07);
-      press(keys.hotkey, 6.165);
+      press(keys.shift, 5.675);
+      press(keys.f7, 5.77);
+      press(keys.props, 6.06);
+      press(keys.hotkey, 6.155);
+      press(keys.options, OPTIONS - 0.05);
 
-      // What the pointer does. For Special Paste: a right-click on the clip opens its menu,
+      // What the pointer does. It clicks a tab, drags along a line to select it, and clicks
+      // clips and a box (SPOTS). For Special Paste a right-click on the clip opens its menu,
       // Special Paste opens beside it, and a choice is clicked as the paste begins. To pin a
-      // clip: the same menu, Clip Order, and a choice. Then a click on another clip.
+      // clip: the same menu, Clip Order, and a choice.
+      const spot = SPOTS.find(([from, to]) => at >= from && at < to);
       const menu = at >= MENU && at < SPECIAL ? (at < MENU + 0.12 ? 1 : at < MENU + 0.24 ? 2 : 3)
         : at >= 5.51 && at < PIN ? (at < 5.53 ? 4 : at < 5.56 ? 5 : at < 5.59 ? 6 : 7)
-        : at >= 6.02 && at < 6.06 ? 8 : 0;
+        : spot ? spot[2] : 0;
       if (stage.dataset.menu !== String(menu)) stage.dataset.menu = menu;
       const seen = (from, to, fade) => ease((at - from) / fade) * (1 - ease((at - to) / fade));
-      pointer.style.setProperty('--show', Math.max(seen(MENU - 0.1, SPECIAL, 0.04), seen(5.51, PIN, 0.01), seen(6.02, 6.055, 0.01)).toFixed(3));
-      const clicks = [[MENU - 0.03, MENU + 0.03], [SPECIAL - 0.06, SPECIAL], [5.525, 5.54], [PIN - 0.015, PIN], [6.04, 6.055]];
-      pointer.style.setProperty('--down', clicks.some(([from, to]) => at >= from && at < to) ? 1 : 0);
+      pointer.style.setProperty('--show', Math.max(seen(MENU - 0.1, SPECIAL, 0.04), seen(5.51, PIN, 0.01), ...SIGHT.map(([from, to]) => seen(from, to, 0.01))).toFixed(3));
+      pointer.style.setProperty('--down', CLICKS.some(([from, to]) => at >= from && at < to) ? 1 : 0);
     }
 
     // What is in front: the Ditto-RS window, the note while a clip is pasted into it (first

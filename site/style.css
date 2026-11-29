@@ -350,6 +350,14 @@ kbd {
 .tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 8.5 * var(--row) + 2 * var(--rule)); }
 .tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + 35cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
 .tour-stage[data-menu="8"] .tour-pointer { --x: 64cqw; --y: 94cqw; }
+/* The pointer away from the menus, each place measured in the interface: 9 on the Text in
+   Image tab, 10 and 11 at the start and the end of the line it selects, 12 on the first clip
+   of a group, 13 on the box that takes a hotkey. (8 is the clip that gets the hotkey.) */
+.tour-stage[data-menu="9"] .tour-pointer { --x: 26cqw; --y: 12.5cqw; }
+.tour-stage[data-menu="10"] .tour-pointer { --x: 3.4cqw; --y: 25cqw; }
+.tour-stage[data-menu="11"] .tour-pointer { --x: 56cqw; --y: 25cqw; }
+.tour-stage[data-menu="12"] .tour-pointer { --x: 64cqw; --y: 52cqw; }
+.tour-stage[data-menu="13"] .tour-pointer { --x: 50cqw; --y: 51cqw; }
 /* The other theme sweeps across the Options window, behind a thin line. */
 .tour-other { clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0); }
 .tour-options::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--wipe) * 100% - 1px); width: 2px; background: var(--accent); opacity: calc(4 * var(--wipe) * (1 - var(--wipe))); }
