@@ -242,7 +242,8 @@ kbd {
 
 /* Where there is room and motion is allowed, site.js adds .is-live. The steps and the scene
    (.tour-frame) are then held in view while the page scrolls through the height of
-   .tour-body: one --step for each step, and a little more to rest at each end (the 0.3).
+   .tour-body: one --step for each step after the first, and a little more to rest at each
+   end (--strides, which the script sets).
    Nothing scrolls away, so there is always a step to read. The script marks each step with
    data-state (past, on or next) and sets these on the stage:
      --p, --wipe            how far through the tour, and through the change of theme: 0 to 1,
@@ -252,6 +253,7 @@ kbd {
      --t6                   0, then 1 once the Options window is in
      --paste                1 while the clip is pasted into the note, 0 before and after
      --landed               1 once the paste has landed
+     --again                1 once the second paste has, the one from Special Paste
    Apart from the first two these are switches. They are registered as numbers so that a
    transition can run on them: a change of scene then plays through smoothly, wherever the
    scrolling stops. */
@@ -259,9 +261,10 @@ kbd {
 @property --t6 { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --paste { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --landed { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --again { syntax: "<number>"; inherits: true; initial-value: 0; }
 .tour-stage { --p: 0; --wipe: 0;
-  transition: --n 0.14s linear, --t6 0.7s var(--glide), --paste 0.7s var(--glide), --landed 0.3s ease 0.3s; }
-.tour.is-live .tour-body { height: calc(100svh + 6.3 * var(--step)); }
+  transition: --n 0.14s linear, --t6 0.7s var(--glide), --paste 0.7s var(--glide), --landed 0.3s ease 0.3s, --again 0.3s ease 0.3s; }
+.tour.is-live .tour-body { height: calc(100svh + var(--strides, 7.3) * var(--step)); }
 .tour.is-live .tour-frame { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); height: 100svh; }
 .tour.is-live .tour-steps { gap: 0; }
 .tour.is-live .tour-step { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -276,7 +279,7 @@ kbd {
 .tour-scene { position: relative; width: min(100%, 46rem, calc((100svh - 6rem) * 1.0667)); aspect-ratio: 16 / 15; container-type: inline-size; scale: calc(0.97 + var(--p) * 0.06); }
 .tour-note, .tour-app, .tour-options { position: absolute; overflow: hidden; border-radius: 1.9cqw; background: var(--card); box-shadow: var(--lift); will-change: translate, scale, opacity; }
 
-.tour-note { left: 0; top: 3cqw; width: 73cqw; height: 52cqw; color: var(--text); font-size: 2.6cqw; line-height: 1.5;
+.tour-note { left: 0; top: 3cqw; width: 73cqw; height: 58cqw; color: var(--text); font-size: 2.6cqw; line-height: 1.5;
   translate: calc(var(--paste) * 13cqw) calc((0.5 - var(--p)) * 6cqw + var(--paste) * 17cqw);
   scale: calc(1 + var(--paste) * 0.12 - var(--t6) * 0.04); }
 .tour-note-bar { display: flex; align-items: center; gap: 1.6cqw; height: 6cqw; padding: 0 2cqw; background: var(--band); color: var(--text-2); font-size: 2.3cqw; font-weight: 500; }
@@ -284,15 +287,13 @@ kbd {
 .tour-note-bar .demo-dots i { width: 1.7cqw; height: 1.7cqw; }
 .tour-note-text { padding: 2.5cqw 3cqw; }
 .tour-note-text p + p { margin-top: 1.5em; }
-/* The pasted line, and under it how it was pasted. One of three is shown at a time. */
+/* What was pasted, and under each line how: with Enter, then with a choice from Special Paste. */
 .tour-pasted, .tour-how { display: grid; justify-items: start; opacity: var(--landed); }
-.tour-pasted span, .tour-how span { grid-area: 1 / 1; opacity: 0; transition: opacity 0.2s; }
+.tour-second { opacity: var(--again); }
 .tour-pasted span { padding: 0 0.8cqw; margin-left: -0.8cqw; border-radius: 0.8cqw; background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .tour-note-text .tour-how { margin-top: 0.6em; color: var(--text-2); font: 500 2.1cqw/1.6 var(--mono); }
+.tour-note-text .tour-pasted.tour-second { margin-top: 0.9em; }
 .tour-how kbd { font-size: 0.95em; }
-.tour-stage[data-paste="0"] :is(.tour-pasted, .tour-how) span:nth-child(1),
-.tour-stage[data-paste="1"] :is(.tour-pasted, .tour-how) span:nth-child(2),
-.tour-stage[data-paste="2"] :is(.tour-pasted, .tour-how) span:nth-child(3) { opacity: 1; }
 
 .tour-app { left: 31cqw; top: 10cqw; width: 69cqw; aspect-ratio: 420 / 480; opacity: calc(1 - var(--paste));
   translate: 0 calc((0.5 - var(--p)) * 14cqw + var(--paste) * 4cqw);
@@ -309,6 +310,35 @@ kbd {
 /* The keys that are pressed on the way, each shown just before what it does. */
 .tour-key { position: absolute; right: 67cqw; top: 79cqw; display: flex; gap: 1.2cqw; opacity: var(--show, 0); translate: 0 calc(var(--down, 0) * 0.5cqw); scale: calc(1 - var(--down, 0) * 0.05); transition: translate 0.08s, scale 0.08s; }
 .tour-key kbd { display: grid; place-items: center; min-width: 10cqw; height: 9cqw; padding: 0 2.6cqw; border-radius: 1.5cqw; border-bottom-width: 0.7cqw; box-shadow: var(--lift); font-size: 3.4cqw; line-height: 1; }
+/* The right-click menu of a clip, and its Special Paste list beside it. In the app these are
+   the system's own menus, so they are drawn. They share the Ditto-RS window's box, and inside
+   it 100cqw is the window's width, so they keep their place on the window at any size.
+   --clip-x and --clip-y are where the click is, which is the menu's corner; the pointer is
+   placed on a row with --row, --pad and --rule. data-menu on the stage says how far it has
+   got: 1 the menu is open, 2 Special Paste is too, 3 the pointer is on a choice. */
+.tour-menus { position: absolute; left: 31cqw; top: 10cqw; width: 69cqw; aspect-ratio: 420 / 480; container-type: inline-size; pointer-events: none;
+  translate: 0 calc((0.5 - var(--p)) * 14cqw);
+  --row: 4.55cqw; --pad: 0.9cqw; --rule: 1.7cqw; --clip-x: 22cqw; --clip-y: 20.5cqw; --special-y: 20.5cqw; }
+.tour-menu { position: absolute; display: grid; padding: var(--pad); border-radius: 1.6cqw; background: var(--card); color: var(--text); box-shadow: var(--lift); font-size: 3.1cqw; line-height: 1; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
+.tour-menu span { display: flex; align-items: center; justify-content: space-between; gap: 5cqw; height: var(--row); padding: 0 1.8cqw; border-radius: 1cqw; }
+.tour-menu small { font-size: 0.9em; opacity: 0.78; }
+.tour-menu hr { width: auto; height: 1px; margin: calc((var(--rule) - 1px) / 2) 1.4cqw; border: 0; background: var(--line); }
+.tour-menu .off { color: var(--text-3); opacity: 0.62; }
+.tour-menu[data-menu="clip"] { left: var(--clip-x); top: var(--clip-y); }
+/* Both open under the clip that was clicked, so it can still be read. Special Paste opens to
+   the left of its menu, where the room is. */
+.tour-menu[data-menu="special"] { right: calc(100cqw - var(--clip-x) + 0.5cqw); top: var(--special-y); }
+.tour-stage:is([data-menu="1"], [data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="clip"],
+.tour-stage:is([data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="special"] { opacity: 1; }
+.tour-stage:is([data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="clip"] .pick,
+.tour-stage[data-menu="3"] .tour-menu[data-menu="special"] .pick { background: var(--accent); color: var(--on-accent); }
+/* The pointer: on the clip, on Special Paste, then on a choice from its list. */
+.tour-pointer { position: absolute; left: var(--x); top: var(--y); width: 4.2cqw; overflow: visible; fill: var(--text); stroke: var(--card); stroke-width: 1.5; stroke-linejoin: round; paint-order: stroke;
+  filter: drop-shadow(0 0.3cqw 0.5cqw rgba(0, 0, 0, 0.3)); opacity: var(--show, 0); scale: calc(1 - var(--down, 0) * 0.14); transform-origin: 10% 5%;
+  transition: left 0.35s var(--glide), top 0.35s var(--glide), scale 0.08s;
+  --x: var(--clip-x); --y: var(--clip-y); }
+.tour-stage[data-menu="2"] .tour-pointer { --x: calc(var(--clip-x) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 2.5 * var(--row)); }
+.tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - 13cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
 /* The other theme sweeps across the Options window, behind a thin line. */
 .tour-other { clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0); }
 .tour-options::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--wipe) * 100% - 1px); width: 2px; background: var(--accent); opacity: calc(4 * var(--wipe) * (1 - var(--wipe))); }
@@ -329,25 +359,29 @@ kbd {
      the height of the steps, and 4.25rem is the frame's padding, its gaps and the ticks. */
   .tour.is-live .tour-scene { width: min(100%, calc((100svh - var(--words, 12rem) - 4.25rem) * 0.875)); aspect-ratio: 420 / 480; scale: 1; }
   .tour.is-live .tour-app { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); }
-  .tour.is-live .tour-note { left: 2cqw; top: 6cqw; width: 96cqw; height: 84cqw; font-size: 4.3cqw; translate: none; scale: calc(0.96 + var(--paste) * 0.04); }
+  .tour.is-live .tour-note { left: 2cqw; top: 6cqw; width: 96cqw; height: 98cqw; font-size: 4.3cqw; translate: none; scale: calc(0.96 + var(--paste) * 0.04); }
   .tour.is-live .tour-note-bar { height: 10cqw; gap: 2.4cqw; padding: 0 3cqw; font-size: 3.8cqw; }
   .tour.is-live .tour-note-bar .demo-dots { gap: 1.6cqw; }
   .tour.is-live .tour-note-bar .demo-dots i { width: 2.6cqw; height: 2.6cqw; }
   .tour.is-live .tour-note-text { padding: 4cqw; }
   .tour.is-live .tour-note-text .tour-how { font-size: 3.4cqw; }
   .tour.is-live .tour-options { left: 0; top: 16cqw; width: 100cqw; }
+  /* There is no room beside the window, so Special Paste opens over its own menu. */
+  .tour.is-live .tour-menus { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); --clip-x: 5cqw; --special-x: 42cqw; }
+  .tour.is-live .tour-menu[data-menu="special"] { right: auto; left: var(--special-x); }
+  .tour.is-live .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--special-x) + 34cqw); }
   /* The keys sit over the window here, clear of the message it shows above its search box. */
   .tour.is-live .tour-key { right: 4cqw; top: auto; bottom: 24cqw; gap: 2cqw; }
   .tour.is-live .tour-key kbd { min-width: 15cqw; height: 14cqw; padding: 0 4cqw; border-radius: 2.4cqw; border-bottom-width: 1cqw; font-size: 5.4cqw; }
 }
 
 /* On a wide screen every step is listed beside the scene, with the current one open, and a
-   heading takes the tour to its step. With a step open the list is about 31rem tall. Its top
+   heading takes the tour to its step. With a step open the list is about 34rem tall. Its top
    stays where it is, so that only the headings under the open step move. */
 @media (min-width: 60rem) {
   .tour { --step: 85svh; }
   .tour.is-live .tour-frame { grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); column-gap: 4rem; align-items: center; }
-  .tour.is-live .tour-steps { display: block; align-self: start; margin-top: max(1.5rem, calc(50svh - 15.5rem)); }
+  .tour.is-live .tour-steps { display: block; align-self: start; margin-top: max(1.5rem, calc(50svh - 17.25rem)); }
   .tour.is-live .tour-step { display: block; padding: 0 0 0.25rem 1.25rem; border-left: 2px solid var(--line); transition: border-color 0.3s; }
   .tour.is-live .tour-step[data-state="on"] { border-left-color: var(--accent); }
   .tour.is-live .tour-words { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 0fr; transition: grid-template-rows 0.5s var(--glide); }
@@ -475,5 +509,5 @@ details p { margin-top: 0.25rem; color: var(--text-2); }
 @media (forced-colors: active) {
   .button, .os, .callout, kbd, code { border: 1px solid CanvasText; }
   .os.yours { border-width: 3px; }
-  .demo-window, .demo-popup, .hero-shot img, .tour-still img, .tour-note, .tour-app, .tour-options, .demo-menu { outline: 1px solid CanvasText; }
+  .demo-window, .demo-popup, .hero-shot img, .tour-still img, .tour-note, .tour-app, .tour-options, .tour-menu, .demo-menu { outline: 1px solid CanvasText; }
 }

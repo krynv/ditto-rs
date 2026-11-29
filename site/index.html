@@ -158,7 +158,7 @@ Select anything here and copy it. It joins your clipboard history.
              picture. -->
         <div class="tour-body" id="tour">
           <div class="tour-frame">
-            <div class="tour-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="tour-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <ol class="tour-steps">
               <li class="tour-step">
                 <div class="tour-words">
@@ -215,8 +215,21 @@ Select anything here and copy it. It joins your clipboard history.
               <li class="tour-step">
                 <div class="tour-words">
                   <h3>It pastes where you were</h3>
-                  <p><kbd>Enter</kbd> puts the clip into the app you came from. Special Paste changes it on the way: UPPER CASE, trimmed or as a web-address slug.</p>
+                  <p><kbd>Enter</kbd> puts the clip into the app you came from. <span class="keys"><kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>Enter</kbd></span> pastes it as plain text, without its formatting.</p>
                 </div>
+              </li>
+              <li class="tour-step">
+                <div class="tour-words">
+                  <h3>It changes text as it pastes</h3>
+                  <p>Right-click a clip and choose <strong>Special Paste</strong>: UPPER CASE, lower case, trimmed, as a web-address slug and more. The clip in your history stays as it was.</p>
+                </div>
+                <figure class="tour-still">
+                  <picture>
+                    <source media="(prefers-color-scheme: dark)" srcset="shots/tour-special-dark.webp">
+                    <img src="shots/tour-special-light.webp" width="1050" height="1200" loading="lazy"
+                         alt="The right-click menu of a clip with Special Paste open beside it: UPPER CASE, lower case, Capitalise Case, Trim White Space, Slugify and ten more ways to change the text.">
+                  </picture>
+                </figure>
               </li>
               <li class="tour-step">
                 <div class="tour-words">
@@ -254,8 +267,10 @@ Select anything here and copy it. It joins your clipboard history.
                     <div class="tour-note-text">
                       <p>Shopping list for Saturday</p>
                       <p>- Sourdough from the bakery on Mill Road<br>- Two lemons, flat-leaf parsley, good olive oil<br>- Call the plumber: 020 7946 0321</p>
-                      <p class="tour-pasted"><span>London Kings Cross to Edinburgh</span><span>LONDON KINGS CROSS TO EDINBURGH</span><span>london-kings-cross-to-edinburgh</span></p>
-                      <p class="tour-how"><span><kbd>Enter</kbd></span><span>Special Paste: UPPER CASE</span><span>Special Paste: Slugify</span></p>
+                      <p class="tour-pasted"><span>London Kings Cross to Edinburgh</span></p>
+                      <p class="tour-how"><kbd>Enter</kbd></p>
+                      <p class="tour-pasted tour-second"><span>LONDON KINGS CROSS TO EDINBURGH</span></p>
+                      <p class="tour-how tour-second">Special Paste: UPPER CASE</p>
                     </div>
                   </div>
                   <div class="tour-app">
@@ -364,10 +379,18 @@ Select anything here and copy it. It joins your clipboard history.
                       <img src="shots/tour-copied-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
                     <picture style="--i: 26">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-again-dark.webp">
+                      <img src="shots/tour-again-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 27">
+                      <source media="(prefers-color-scheme: dark)" srcset="shots/tour-again-off-dark.webp">
+                      <img src="shots/tour-again-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
+                    </picture>
+                    <picture style="--i: 28">
                       <source media="(prefers-color-scheme: dark)" srcset="shots/tour-organise-dark.webp">
                       <img src="shots/tour-organise-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
-                    <picture style="--i: 27">
+                    <picture style="--i: 29">
                       <source media="(prefers-color-scheme: dark)" srcset="shots/tour-organise-off-dark.webp">
                       <img src="shots/tour-organise-off-light.webp" width="1050" height="1200" alt="" loading="lazy" decoding="async">
                     </picture>
@@ -376,6 +399,53 @@ Select anything here and copy it. It joins your clipboard history.
                   <span class="tour-key" data-key="copy"><kbd class="mod-key">Ctrl</kbd><kbd>C</kbd></span>
                   <span class="tour-key" data-key="esc"><kbd>Esc</kbd></span>
                   <span class="tour-key" data-key="enter"><kbd>Enter</kbd></span>
+                  <span class="tour-key" data-key="open"><kbd>Ctrl</kbd><kbd>`</kbd></span>
+                  <!-- The right-click menu of a clip and its Special Paste list. In the app these
+                       are the system's own menus, so they are drawn here, with the app's items. -->
+                  <div class="tour-menus">
+                    <div class="tour-menu" data-menu="clip">
+                      <span>Paste<small>Enter</small></span>
+                      <span>Paste Plain Text Only<small>Shift+Enter</small></span>
+                      <span class="pick">Special Paste<small>▸</small></span>
+                      <span>Copy to Clipboard<small data-mac="⌘C">Ctrl+C</small></span>
+                      <hr>
+                      <span>View Full Description<small>F3</small></span>
+                      <span>Edit Clip<small data-mac="⌘E">Ctrl+E</small></span>
+                      <span>New Clip<small data-mac="⌘N">Ctrl+N</small></span>
+                      <span>Save To File…</span>
+                      <hr>
+                      <span>Clip Order<small>▸</small></span>
+                      <span>Groups<small>▸</small></span>
+                      <span>Quick Properties<small>▸</small></span>
+                      <span>Properties…<small data-mac="⌥Enter">Alt+Enter</small></span>
+                      <hr>
+                      <span>Delete<small data-mac="⌘⌫">Del</small></span>
+                    </div>
+                    <div class="tour-menu" data-menu="special">
+                      <span class="pick">UPPER CASE</span>
+                      <span>lower case</span>
+                      <span>Capitalise Case</span>
+                      <span>Sentence case</span>
+                      <span>Invert Case</span>
+                      <span>Trim White Space</span>
+                      <span>CamelCase</span>
+                      <span>Ascii Text Only</span>
+                      <hr>
+                      <span>Remove Line Feeds</span>
+                      <span>Paste + One Line Feed</span>
+                      <span>Paste + Two Line Feeds</span>
+                      <span>Paste + Current Time</span>
+                      <span>Typoglycemia</span>
+                      <span>Slugify</span>
+                      <span>Posixify Paths</span>
+                      <hr>
+                      <span class="off">Multiple Images Horizontally</span>
+                      <span class="off">Multiple Images Vertically</span>
+                      <hr>
+                      <span>Paste, Don't Change Clip Order</span>
+                    </div>
+                    <svg class="tour-pointer" viewBox="0 0 16 22"><path d="M1.5 1.5v16l4.1-3.9 2.8 6.3 2.4-1.1-2.8-6.2h5.7z"/></svg>
+                  </div>
                   <div class="tour-options">
                     <picture>
                       <source media="(prefers-color-scheme: dark)" srcset="shots/tour-options-dark.webp">
