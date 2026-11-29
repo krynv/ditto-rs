@@ -119,6 +119,7 @@
     const key = (name) => tour.querySelector(`.tour-key[data-key="${name}"]`);
     const keys = { f3: key('f3'), copy: key('copy'), esc: key('esc'), enter: key('enter'), open: key('open'), shift: key('shift'), f7: key('f7'), props: key('props'), hotkey: key('hotkey'), options: key('options') };
     const pointer = tour.querySelector('.tour-pointer');
+    const chooser = tour.querySelector('.tour-pointer-2'); // the pointer in the Options window
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
     // The Ditto-RS window is a stack of pictures, in the order they happen. Each entry is where
@@ -164,6 +165,7 @@
     const SIGHT = [[2.64, 2.74], [2.77, 2.9], [5.645, 5.675], [6.02, 6.06], [6.115, 6.15]];
     const CLICKS = [[2.71, 2.73], [2.795, 2.86], [MENU - 0.03, MENU + 0.03], [SPECIAL - 0.06, SPECIAL], [5.525, 5.54], [PIN - 0.015, PIN], [5.66, 5.67], [6.04, 6.055], [6.135, 6.145]];
     const OPTIONS = 6.5; // the Options window
+    const THEME = 6.72; // the other theme is chosen there
     const BLINK = 0.055; // how much scrolling the cursor stays on, or off, for
 
     let target = 0; // where the page has scrolled to
@@ -179,7 +181,7 @@
     // What follows the scrolling itself.
     function paint(at) {
       stage.style.setProperty('--p', (at / END).toFixed(4));
-      stage.style.setProperty('--wipe', ease((at - OPTIONS - 0.05) / 0.42).toFixed(4));
+      stage.style.setProperty('--wipe', ease((at - THEME) / 0.24).toFixed(4));
 
       // Which picture of the window is on top. Where the window rests the cursor blinks, on and
       // off for each stretch of scrolling, and it is on whenever a step is in the middle of
@@ -224,6 +226,13 @@
       const seen = (from, to, fade) => ease((at - from) / fade) * (1 - ease((at - to) / fade));
       pointer.style.setProperty('--show', Math.max(seen(MENU - 0.1, SPECIAL, 0.04), seen(5.51, PIN, 0.01), ...SIGHT.map(([from, to]) => seen(from, to, 0.01))).toFixed(3));
       pointer.style.setProperty('--down', CLICKS.some(([from, to]) => at >= from && at < to) ? 1 : 0);
+
+      // In Options the pointer clicks the Theme box, its list opens, and the other theme is
+      // clicked: then it sweeps in.
+      const themes = at >= THEME - 0.1 && at < THEME ? (at < THEME - 0.05 ? 1 : 2) : 0;
+      if (stage.dataset.themeMenu !== String(themes)) stage.dataset.themeMenu = themes;
+      chooser.style.setProperty('--show', seen(THEME - 0.14, THEME, 0.01).toFixed(3));
+      chooser.style.setProperty('--down', (at >= THEME - 0.11 && at < THEME - 0.09) || (at >= THEME - 0.015 && at < THEME) ? 1 : 0);
     }
 
     // What is in front: the Ditto-RS window, the note while a clip is pasted into it (first

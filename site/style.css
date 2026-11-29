@@ -358,6 +358,20 @@ kbd {
 .tour-stage[data-menu="11"] .tour-pointer { --x: 56cqw; --y: 25cqw; }
 .tour-stage[data-menu="12"] .tour-pointer { --x: 64cqw; --y: 52cqw; }
 .tour-stage[data-menu="13"] .tour-pointer { --x: 50cqw; --y: 51cqw; }
+/* Choosing the other theme in Options: the pointer clicks the Theme box, its list opens under
+   it and the other theme is clicked. The box is measured in the window (63% across, 19.7% to
+   24.5% down). data-theme-menu on the stage: 1 the list is open, 2 the pointer is on a choice. */
+.tour-themes { position: absolute; z-index: 2; left: 63%; top: 25%; min-width: 20.6%; display: grid; padding: 0.5cqw; border-radius: 0.8cqw; background: var(--card); color: var(--text); box-shadow: var(--lift); font-size: 1.68cqw; line-height: 1; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
+.tour-themes span { display: flex; align-items: center; height: 2.9cqw; padding: 0 1cqw; border-radius: 0.5cqw; }
+.tour-stage:is([data-theme-menu="1"], [data-theme-menu="2"]) .tour-themes { opacity: 1; }
+.tour-stage[data-theme-menu="2"] .tour-themes .dark { background: var(--accent); color: var(--on-accent); }
+.tour-pointer-2 { z-index: 3; width: 2.4cqw; --x: 76%; --y: 22%; }
+.tour-stage[data-theme-menu="2"] .tour-pointer-2 { --y: calc(25% + 0.5cqw + 2.5 * 2.9cqw); }
+@media (prefers-color-scheme: dark) {
+  .tour-stage[data-theme-menu="2"] .tour-themes .dark { background: none; color: inherit; }
+  .tour-stage[data-theme-menu="2"] .tour-themes .light { background: var(--accent); color: var(--on-accent); }
+  .tour-stage[data-theme-menu="2"] .tour-pointer-2 { --y: calc(25% + 0.5cqw + 1.5 * 2.9cqw); }
+}
 /* The other theme sweeps across the Options window, behind a thin line. */
 .tour-other { clip-path: inset(0 calc((1 - var(--wipe)) * 100%) 0 0); }
 .tour-options::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--wipe) * 100% - 1px); width: 2px; background: var(--accent); opacity: calc(4 * var(--wipe) * (1 - var(--wipe))); }
