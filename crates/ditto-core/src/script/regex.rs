@@ -85,8 +85,14 @@ pub(crate) fn search_until<T: Send + 'static>(slots: &'static Slots, deadline: I
     let (answer, waiting) = mpsc::sync_channel(1);
     // If the thread cannot be started the closure is dropped, and the slot with it.
     let started = std::thread::Builder::new().name("script-regex".into()).spawn(move || {
-        let _taken = taken;
-        let _ = answer.send(search());
+        // Declared in this order so that the slot goes first if the search breaks down as well.
+        let answer = answer;
+        let taken = taken;
+        let found = search();
+        // The search has ended: its slot is free before anyone hears the answer, so the next
+        // search of the same script never finds it still taken.
+        drop(taken);
+        let _ = answer.send(found);
     });
     if started.is_err() {
         return Err(NoAnswer::Failed);
