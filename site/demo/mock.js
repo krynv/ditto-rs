@@ -181,7 +181,11 @@
     paste_after_selection: true, multi_paste_separator: '[LF]', multi_paste_reverse: true, keep_open_on_blur: false,
     theme: params.get('theme') || 'system', font_size: 13, ui_zoom: 100, window_width: 420, window_height: 520,
     last_position: null, search_mode: 'wildcard', search_scopes: { description: true, full_text: false, quick_paste: false },
-    paste_delay_ms: 120,
+    paste_delay_ms: 120, language: params.get('lang') || 'en',
+    network: {
+      friends: [], custom_friends: [], receive: false, port: 23443, bind_address: '*', password: '', extra_passwords: '',
+      put_on_clipboard: '', log_send_receive: false, append_sender_to_description: true, show_received_message: true,
+    },
   };
   let capturePaused = false;
 
@@ -457,12 +461,25 @@
     quit: () => { tell('hide'); return null; },
     context_menu_opening: () => null,
     request_paste_permission: () => true,
+    // Translations: with no answer from here, ui/i18n.js reads lang/index.json and lang/<code>.json,
+    // the files beside the interface.
+    list_languages: () => null,
+    language_catalogue: () => null,
 
     // Things that need the real app.
     open_settings: () => { tell('note', 'In the app, this opens the Options window.'); return null; },
     import_ditto_database: () => { tell('note', 'In the app, this imports your clips from Ditto on Windows.'); return null; },
     save_clip_to_file: () => { tell('note', 'In the app, this saves the clip as a file.'); return null; },
+    qr_code: () => { tell('note', 'In the app, this shows the clip as a QR code for a phone to scan.'); return null; },
     save_current_clipboard: () => { tell('note', 'In the app, this saves what is on the clipboard right now.'); return null; },
+    compare_clips: () => { tell('note', 'In the app, this shows the differences between the two clips.'); return null; },
+    network_send: () => { tell('note', 'In the app, this sends the clip to another computer.'); return null; },
+    network_clear_send_to_list: () => null,
+    network_status: () => ({
+      computer_name: 'DEMO', host_name: 'demo', addresses: [], listening: false, port: null, problem: false,
+      status: 'Not receiving clips. This computer is not listening on the network.',
+      clips_sent: 0, clips_received: 0, max_friends: 15, max_custom_friends: 99, default_port: 23443,
+    }),
   };
 
   async function invoke(command, args) {

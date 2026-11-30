@@ -32,7 +32,7 @@ pub fn zoom_factor(settings: &Settings) -> f64 {
 }
 
 /// Zoom a window's page: text, pictures, icons and spacing together, like zooming in a browser.
-fn apply_zoom(window: &WebviewWindow, zoom: f64) {
+pub fn apply_zoom(window: &WebviewWindow, zoom: f64) {
     if !ditto_platform::webview_zoom_supported() {
         return;
     }
@@ -47,7 +47,7 @@ fn apply_zoom(window: &WebviewWindow, zoom: f64) {
 /// The quick-paste window remembers its size at 100 %, not its size on screen, so that making
 /// the interface larger and smaller again brings back exactly the window there was, even when
 /// the screen was too small for it in between.
-fn scaled_size(base: (f64, f64), min: (f64, f64), zoom: f64, screen: Option<(f64, f64)>) -> ((f64, f64), (f64, f64)) {
+pub fn scaled_size(base: (f64, f64), min: (f64, f64), zoom: f64, screen: Option<(f64, f64)>) -> ((f64, f64), (f64, f64)) {
     let fit = |(w, h): (f64, f64)| match screen {
         Some((sw, sh)) => (w.min(sw), h.min(sh)),
         None => (w, h),
@@ -69,12 +69,12 @@ fn popup_base(settings: &Settings) -> (f64, f64) {
 }
 
 /// A monitor's usable area in logical pixels.
-fn screen_of(monitor: &Monitor) -> (f64, f64) {
+pub fn screen_of(monitor: &Monitor) -> (f64, f64) {
     let size = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
     (size.width, size.height)
 }
 
-fn logical_inner_size(window: &WebviewWindow) -> Option<(f64, f64)> {
+pub fn logical_inner_size(window: &WebviewWindow) -> Option<(f64, f64)> {
     let size = window.inner_size().ok()?.to_logical::<f64>(window.scale_factor().ok()?);
     Some((size.width, size.height))
 }
@@ -118,7 +118,7 @@ fn size_popup(window: &WebviewWindow, settings: &Settings, monitor: Option<&Moni
 
 /// Move a window that is `size` (logical, outer) back inside its screen if it sticks out.
 /// The size is passed in, not read back, because some window systems resize asynchronously.
-fn keep_on_screen(window: &WebviewWindow, monitor: &Monitor, size: (f64, f64)) {
+pub fn keep_on_screen(window: &WebviewWindow, monitor: &Monitor, size: (f64, f64)) {
     let Ok(position) = window.outer_position() else { return };
     let area = monitor.work_area();
     let (ax, ay) = (area.position.x, area.position.y);
@@ -314,6 +314,13 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
+/// The language has changed: an options window that is open is titled again.
+pub fn retranslate(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(SETTINGS) {
+        let _ = w.set_title(crate::i18n::translator(app).t("Ditto-RS Options"));
+    }
+}
+
 pub fn open_settings(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(SETTINGS) {
         let _ = w.unminimize();
@@ -327,7 +334,7 @@ pub fn open_settings(app: &AppHandle) {
     let screen = app.primary_monitor().ok().flatten().as_ref().map(screen_of).map(|(w, h)| (w, h - 40.0));
     let ((width, height), (min_width, min_height)) = scaled_size(SETTINGS_SIZE, SETTINGS_MIN, zoom, screen);
     let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
-        .title("Ditto-RS Options")
+        .title(crate::i18n::translator(app).t("Ditto-RS Options"))
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)
         .center()

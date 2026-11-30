@@ -13,6 +13,9 @@ cp -R site/. "$out/"
 
 # The demo is the real interface, unchanged, with a stand-in for the backend loaded first.
 cp ui/*.css ui/*.js ui/*.png "$out/demo/ui/"
+# The translations, which the interface reads from lang/ beside its pages when there is no app.
+mkdir -p "$out/demo/ui/lang"
+cp ui/lang/*.json "$out/demo/ui/lang/"
 # It is a frame of the home page, not a page of its own, so search engines should skip it.
 sed -e 's#<script src="common.js"></script>#<script src="../mock.js"></script><script src="common.js"></script>#' \
     -e 's#<meta charset="utf-8">#<meta charset="utf-8"><meta name="robots" content="noindex">#' \

@@ -22,6 +22,12 @@ pub fn send_copy() -> Result<()> {
     send_with_modifier('c')
 }
 
+/// The platform's "cut" shortcut: Cmd+X on macOS, Ctrl+X elsewhere (Ditto's `DefaultCutString`
+/// is `^{VKEY88}`). The main-thread rule of [`send_paste`] applies.
+pub fn send_cut() -> Result<()> {
+    send_with_modifier('x')
+}
+
 fn send_with_modifier(key: char) -> Result<()> {
     #[cfg(target_os = "macos")]
     if !is_main_thread() {
@@ -56,6 +62,12 @@ pub fn wait_for_modifiers_released(timeout: std::time::Duration) -> bool {
     true
 }
 
+/// Whether a Shift key is held down right now (Ditto: `GetKeyState(VK_SHIFT)`). Always `false`
+/// where the state of the keyboard cannot be read: under pure Wayland, for one.
+pub fn shift_is_down() -> bool {
+    modifiers::Probe::new().shift_down()
+}
+
 #[cfg(target_os = "macos")]
 mod modifiers {
     #[link(name = "CoreGraphics", kind = "framework")]
@@ -65,6 +77,8 @@ mod modifiers {
     const COMBINED_SESSION_STATE: i32 = 0;
     // kCGEventFlagMaskShift | Control | Alternate | Command
     const MASK: u64 = 0x0002_0000 | 0x0004_0000 | 0x0008_0000 | 0x0010_0000;
+    // kCGEventFlagMaskShift
+    const SHIFT: u64 = 0x0002_0000;
 
     pub struct Probe;
 
@@ -76,6 +90,11 @@ mod modifiers {
         pub fn any_down(&mut self) -> bool {
             // SAFETY: a pure query of the current modifier state.
             unsafe { CGEventSourceFlagsState(COMBINED_SESSION_STATE) & MASK != 0 }
+        }
+
+        pub fn shift_down(&mut self) -> bool {
+            // SAFETY: a pure query of the current modifier state.
+            unsafe { CGEventSourceFlagsState(COMBINED_SESSION_STATE) & SHIFT != 0 }
         }
     }
 }
@@ -99,6 +118,11 @@ mod modifiers {
                 // SAFETY: GetAsyncKeyState only reads global key state.
                 .any(|&vk| (unsafe { GetAsyncKeyState(i32::from(vk)) } as u16) & 0x8000 != 0)
         }
+
+        pub fn shift_down(&mut self) -> bool {
+            // SAFETY: GetAsyncKeyState only reads global key state.
+            (unsafe { GetAsyncKeyState(i32::from(VK_SHIFT)) } as u16) & 0x8000 != 0
+        }
     }
 }
 
@@ -112,12 +136,15 @@ mod modifiers {
     pub struct Probe {
         conn: Option<RustConnection>,
         keycodes: Vec<u8>,
+        /// The Shift keys among `keycodes`.
+        shift_keycodes: Vec<u8>,
     }
 
     impl Probe {
         pub fn new() -> Self {
             let conn = std::env::var_os("DISPLAY").and_then(|_| x11rb::connect(None).ok()).map(|(c, _)| c);
             let mut keycodes = Vec::new();
+            let mut shift_keycodes = Vec::new();
             if let Some(c) = &conn {
                 if let Some(map) = c.get_modifier_mapping().ok().and_then(|cookie| cookie.reply().ok()) {
                     let per = map.keycodes.len() / 8;
@@ -125,16 +152,25 @@ mod modifiers {
                     for m in [0usize, 2, 3, 6] {
                         keycodes.extend(map.keycodes[m * per..(m + 1) * per].iter().copied().filter(|k| *k != 0));
                     }
+                    shift_keycodes.extend(map.keycodes[..per].iter().copied().filter(|k| *k != 0));
                 }
             }
             let _ = conn.as_ref().map(|c| c.flush());
-            Probe { conn, keycodes }
+            Probe { conn, keycodes, shift_keycodes }
         }
 
         pub fn any_down(&mut self) -> bool {
+            self.down(&self.keycodes)
+        }
+
+        pub fn shift_down(&mut self) -> bool {
+            self.down(&self.shift_keycodes)
+        }
+
+        fn down(&self, keycodes: &[u8]) -> bool {
             let Some(conn) = &self.conn else { return false };
             let Some(keymap) = conn.query_keymap().ok().and_then(|c| c.reply().ok()) else { return false };
-            self.keycodes.iter().any(|&k| keymap.keys[usize::from(k / 8)] & (1 << (k % 8)) != 0)
+            keycodes.iter().any(|&k| keymap.keys[usize::from(k / 8)] & (1 << (k % 8)) != 0)
         }
     }
 }
@@ -149,6 +185,10 @@ mod modifiers {
         }
 
         pub fn any_down(&mut self) -> bool {
+            false
+        }
+
+        pub fn shift_down(&mut self) -> bool {
             false
         }
     }
@@ -231,6 +271,22 @@ mod accessibility {
                 CFRelease(options);
             }
             trusted
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This only asks for the state of the Shift key: nothing is sent to anyone. Whatever the
+    /// answer is, asking must work on every system, with or without a display.
+    #[test]
+    fn asking_whether_shift_is_held_works_everywhere() {
+        let _held: bool = shift_is_down();
+        #[cfg(target_os = "linux")]
+        if std::env::var_os("DISPLAY").is_none() {
+            assert!(!shift_is_down(), "without a display there is no key state to read");
         }
     }
 }

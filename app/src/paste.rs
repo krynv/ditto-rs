@@ -4,6 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use ditto_core::i18n::Translator;
 use ditto_core::model::ClipContent;
 use ditto_core::settings::Settings;
 use ditto_core::store::Store;
@@ -41,19 +42,22 @@ pub struct PasteRequest {
     pub send_paste: Option<bool>,
     /// The request comes from the quick-paste window (hide it and restore focus).
     pub from_popup: bool,
+    /// The paste script picked from Special Paste, by its `guid` (Ditto: `m_pasteScriptGuid`).
+    pub script: Option<String>,
 }
 
 /// Build what goes on the clipboard.
 pub fn build_content(store: &Store, settings: &Settings, req: &PasteRequest) -> Result<ClipContent, String> {
+    let tr = Translator::new(&settings.language);
     if req.ids.is_empty() {
-        return Err("nothing selected".into());
+        return Err(tr.t("nothing selected").into());
     }
     let mut contents = req.ids.iter().map(|&id| store.content(id)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
 
     if let Some(direction) = req.combine_images {
         let pngs: Vec<&[u8]> = contents.iter().filter_map(ClipContent::png).collect();
         if pngs.is_empty() {
-            return Err("none of the selected clips is an image".into());
+            return Err(tr.t("none of the selected clips is an image").into());
         }
         let png = imaging::combine_png(&pngs, direction == Combine::Horizontal).map_err(|e| e.to_string())?;
         return Ok(ClipContent::from_png(png));
@@ -76,7 +80,7 @@ pub fn build_content(store: &Store, settings: &Settings, req: &PasteRequest) -> 
     }
     let texts: Vec<String> = contents.iter().filter_map(ClipContent::plain_text).collect();
     if texts.is_empty() {
-        return Err("the selected clips have no text".into());
+        return Err(tr.t("the selected clips have no text").into());
     }
     let mut text = texts.join(&transform::expand_separator(&settings.multi_paste_separator));
     if let Some(t) = req.transform {
@@ -90,6 +94,8 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
     let st = state(app);
     let settings = st.settings();
     let content = build_content(&st.store(), &settings, &req)?;
+    // As in Ditto, a paste script sees the clip last, after any other Special Paste change.
+    let content = crate::scripts::on_paste(app, &settings, req.script.as_deref(), content)?;
     clipboard::write(&content).map_err(|e| e.to_string())?;
     {
         let mut store = st.store();
@@ -112,18 +118,27 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether keystrokes can be sent to other apps. If not (macOS without the Accessibility
+/// permission), the permission is asked for once per session and `false` is returned.
+pub fn can_send_keystrokes(app: &AppHandle) -> bool {
+    if input::can_send_keystrokes(false) {
+        return true;
+    }
+    if !state(app).accessibility_prompted.swap(true, Ordering::SeqCst) {
+        input::can_send_keystrokes(true);
+    }
+    log::warn!("sending keystrokes needs the Accessibility permission (System Settings → Privacy & Security)");
+    false
+}
+
 /// Give focus back to `target` (if any) and send the paste keystroke.
 ///
 /// The waiting happens on a helper thread, but focus changes and the keystroke itself are
 /// dispatched to the main thread: on macOS, enigo resolves the layout-dependent key code
 /// through the Text Input Sources API, which traps when called off the main queue.
 fn send_paste_to(app: &AppHandle, target: Option<ForeignWindow>, delay_ms: u64) {
-    if !input::can_send_keystrokes(false) {
-        // The clip is on the clipboard; ask once for the permission needed to paste it.
-        if !state(app).accessibility_prompted.swap(true, Ordering::SeqCst) {
-            input::can_send_keystrokes(true);
-        }
-        log::warn!("the paste keystroke needs the Accessibility permission (System Settings → Privacy & Security)");
+    // Without it the clip is on the clipboard all the same, to be pasted by hand.
+    if !can_send_keystrokes(app) {
         return;
     }
     let app = app.clone();

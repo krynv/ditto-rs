@@ -2,38 +2,52 @@
 
 use std::sync::atomic::Ordering;
 
+use ditto_core::i18n::{Translator, mark};
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{EVENT_CAPTURE_CHANGED, state};
-use crate::{capture, commands, popup};
+use crate::{capture, commands, i18n, popup};
 
 const TRAY_ID: &str = "main";
 
-/// Menu items whose state changes at runtime.
+/// The entries of the menu: their id and their label in English, which is translated when the
+/// menu is made and again whenever the language changes.
+const SHOW: (&str, &str) = ("show", mark("Show Quick Paste"));
+const CAPTURE: (&str, &str) = ("capture", mark("Connect To Clipboard"));
+const SAVE_CURRENT: (&str, &str) = ("save_current", mark("Save Current Clipboard"));
+const IMPORT: (&str, &str) = ("import", mark("Import Ditto Database…"));
+const OPTIONS: (&str, &str) = ("options", mark("Options…"));
+const QUIT: (&str, &str) = ("quit", mark("Exit"));
+
+/// The menu items, kept so that their state and their text can change at run time.
 struct TrayItems {
     capture: CheckMenuItem<tauri::Wry>,
+    plain: Vec<(MenuItem<tauri::Wry>, &'static str)>,
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
+    let tr = i18n::translator(app);
     let paused = state(app).capture_paused.load(Ordering::Relaxed);
-    let capture = CheckMenuItem::with_id(app, "capture", "Connect To Clipboard", true, !paused, None::<&str>)?;
-    app.manage(TrayItems { capture: capture.clone() });
+    let item = |(id, label): (&str, &'static str)| MenuItem::with_id(app, id, tr.t(label), true, None::<&str>).map(|item| (item, label));
+    let (show, save_current, import, options, quit) = (item(SHOW)?, item(SAVE_CURRENT)?, item(IMPORT)?, item(OPTIONS)?, item(QUIT)?);
+    let capture = CheckMenuItem::with_id(app, CAPTURE.0, tr.t(CAPTURE.1), true, !paused, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, "show", "Show Quick Paste", true, None::<&str>)?,
+            &show.0,
             &PredefinedMenuItem::separator(app)?,
             &capture,
-            &MenuItem::with_id(app, "save_current", "Save Current Clipboard", true, None::<&str>)?,
+            &save_current.0,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "import", "Import Ditto Database…", true, None::<&str>)?,
-            &MenuItem::with_id(app, "options", "Options…", true, None::<&str>)?,
+            &import.0,
+            &options.0,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Exit", true, None::<&str>)?,
+            &quit.0,
         ],
     )?;
+    app.manage(TrayItems { capture, plain: vec![show, save_current, import, options, quit] });
 
     #[cfg(target_os = "macos")]
     let (icon, template) = (tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?, true);
@@ -43,7 +57,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .icon_as_template(template)
-        .tooltip("Ditto-RS")
+        .tooltip(tooltip(&tr, paused))
         .menu(&menu)
         // Ditto: left click opens the quick-paste window, right click shows the menu.
         // On macOS menu bar items conventionally open their menu on click.
@@ -52,6 +66,24 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_tray_icon_event(on_tray_event)
         .build(app)?;
     Ok(())
+}
+
+fn tooltip(tr: &Translator, paused: bool) -> String {
+    if paused { tr.t("Ditto-RS (not saving copies)").to_string() } else { "Ditto-RS".into() }
+}
+
+/// The language has changed: the menu and the tooltip are worded again.
+pub fn retranslate(app: &AppHandle) {
+    let tr = i18n::translator(app);
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.capture.set_text(tr.t(CAPTURE.1));
+        for (item, label) in &items.plain {
+            let _ = item.set_text(tr.t(label));
+        }
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(tooltip(&tr, state(app).capture_paused.load(Ordering::Relaxed))));
+    }
 }
 
 fn on_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
@@ -90,7 +122,7 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
 pub fn set_capture_paused(app: &AppHandle, paused: bool) {
     state(app).capture_paused.store(paused, Ordering::Relaxed);
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_tooltip(Some(if paused { "Ditto-RS (not saving copies)" } else { "Ditto-RS" }));
+        let _ = tray.set_tooltip(Some(tooltip(&i18n::translator(app), paused)));
     }
     if let Some(items) = app.try_state::<TrayItems>() {
         let _ = items.capture.set_checked(!paused);

@@ -6,6 +6,8 @@
   const invoke = (cmd, args) => T.core.invoke(cmd, args || {});
   const listen = (event, cb) => T.event.listen(event, cb);
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  // The translator (i18n.js) is loaded after this file: it is looked up when a text is needed.
+  const t = (english, params) => window.Ditto.t(english, params);
 
   function applyAppearance(settings) {
     const root = document.documentElement;
@@ -53,10 +55,10 @@
   function timeAgo(ms) {
     if (!ms) return '';
     const s = Math.max(0, (Date.now() - ms) / 1000);
-    if (s < 45) return 'just now';
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-    if (s < 86400 * 30) return `${Math.round(s / 86400)} d ago`;
+    if (s < 45) return t('just now');
+    if (s < 3600) return t('{count} min ago', { count: Math.round(s / 60) });
+    if (s < 86400) return t('{count} h ago', { count: Math.round(s / 3600) });
+    if (s < 86400 * 30) return t('{count} d ago', { count: Math.round(s / 86400) });
     return new Date(ms).toLocaleDateString();
   }
 
@@ -112,7 +114,7 @@
   }
 
   /** Turn an element into a "press a shortcut" field. `onChange(accelerator|'')`. */
-  function hotkeyInput(value, onChange, { placeholder = 'Not set' } = {}) {
+  function hotkeyInput(value, onChange, { placeholder } = {}) {
     const box = el('div', 'hotkey-input');
     box.tabIndex = 0;
     box.setAttribute('role', 'button');
@@ -121,14 +123,14 @@
     const render = () => {
       box.textContent = '';
       if (recording) {
-        box.append(el('span', 'placeholder', 'Press a shortcut…'));
+        box.append(el('span', 'placeholder', t('Press a shortcut…')));
       } else if (current) {
         box.append(el('kbd', null, prettyAccelerator(current)));
       } else {
-        box.append(el('span', 'placeholder', placeholder));
+        box.append(el('span', 'placeholder', placeholder || t('Not set')));
       }
       box.classList.toggle('recording', recording);
-      box.title = recording ? 'Esc cancels, Backspace clears' : 'Click and press a key combination';
+      box.title = recording ? t('Esc cancels, Backspace clears') : t('Click and press a key combination');
     };
     box.addEventListener('click', () => { recording = true; render(); });
     box.addEventListener('blur', () => { recording = false; render(); });

@@ -19,7 +19,10 @@
 pub mod clipboard;
 pub mod focus;
 pub mod input;
+pub mod netinfo;
 pub mod ocr;
+pub mod sound;
+pub mod window_title;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {

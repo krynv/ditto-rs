@@ -3,7 +3,8 @@
 
 (function () {
   const D = window.Ditto;
-  const { invoke, listen, isMac, el, toast } = D;
+  const { invoke, listen, isMac, el, toast, t, tn } = D;
+  const { mark } = D.i18n;
   const PAGE = 100;
 
   const ICONS = {
@@ -56,7 +57,8 @@
   };
 
   const MOD = isMac ? '⌘' : 'Ctrl+';
-  const MODE_LABELS = { wildcard: 'Wildcard', contains: 'Contains', regex: 'Regex' };
+  // Translated where they are shown: t(MODE_LABELS[mode]).
+  const MODE_LABELS = { wildcard: mark('Wildcard'), contains: mark('Contains'), regex: mark('Regex') };
 
   // ---- helpers ------------------------------------------------------------------------
 
@@ -96,9 +98,9 @@
   // ---- list rendering -------------------------------------------------------------------
 
   function displayText(desc) {
-    let t = desc.replace(/\r\n?/g, '\n');
-    if (!S.settings.show_leading_whitespace) t = t.replace(/^\s+/, '');
-    return t;
+    let text = desc.replace(/\r\n?/g, '\n');
+    if (!S.settings.show_leading_whitespace) text = text.replace(/^\s+/, '');
+    return text;
   }
 
   function renderRow(clip, index) {
@@ -133,14 +135,14 @@
         if (cut > 0) line.append(el('span', 'dir', lrm + path.slice(0, cut) + lrm));
         box.append(line);
       });
-      if (files.length > shown) box.append(el('span', 'more', `+${files.length - shown} more`));
+      if (files.length > shown) box.append(el('span', 'more', t('+{count} more', { count: files.length - shown })));
       body.append(box);
     } else {
       const text = displayText(clip.description);
-      const node = el('div', 'text', text || '(blank)');
+      const node = el('div', 'text', text || t('(blank)'));
       if (!text.trim()) node.classList.add('blank');
       body.append(node);
-      if (clip.kind === 'image') body.append(el('div', 'image-label', 'Image'));
+      if (clip.kind === 'image') body.append(el('div', 'image-label', t('Image')));
     }
     row.append(body);
 
@@ -157,12 +159,12 @@
     if (badges.childNodes.length) row.append(badges);
 
     const parts = [];
-    if (clip.source_app) parts.push(`Copied in ${clip.source_app}`);
+    if (clip.source_app) parts.push(t('Copied in {app}', { app: clip.source_app }));
     parts.push(D.timeAgo(clip.created_at));
     parts.push(D.formatBytes(clip.size_bytes));
-    if (clip.group_id != null && groupName(clip.group_id)) parts.push(`Group: ${groupName(clip.group_id)}`);
-    if (clip.hotkey) parts.push(`Hotkey: ${D.prettyAccelerator(clip.hotkey)}`);
-    if (clip.quick_paste_text) parts.push(`Quick paste: ${clip.quick_paste_text}`);
+    if (clip.group_id != null && groupName(clip.group_id)) parts.push(`${t('Group')}: ${groupName(clip.group_id)}`);
+    if (clip.hotkey) parts.push(`${t('Hotkey')}: ${D.prettyAccelerator(clip.hotkey)}`);
+    if (clip.quick_paste_text) parts.push(t('Quick paste: {text}', { text: clip.quick_paste_text }));
     row.title = parts.join(' - ');
     return row;
   }
@@ -190,7 +192,7 @@
     let marker = listEl.querySelector('.load-more');
     if (S.hasMore) {
       if (!marker) {
-        marker = el('div', 'load-more', 'Loading more…');
+        marker = el('div', 'load-more', t('Loading more…'));
         listEl.append(marker);
       }
     } else if (marker) {
@@ -221,18 +223,22 @@
     }
     empty.textContent = '';
     if (S.query) {
-      empty.append(el('strong', null, `No clips match “${S.query}”`));
-      empty.append(el('span', null, `${MODE_LABELS[S.settings.search_mode]} search - Esc clears it`));
+      empty.append(el('strong', null, t('No clips match “{query}”', { query: S.query })));
+      empty.append(el('span', null, t('{mode} search - Esc clears it', { mode: t(MODE_LABELS[S.settings.search_mode]) })));
     } else if (inGroup()) {
-      empty.append(el('strong', null, 'This group is empty'));
-      empty.append(el('span', null, 'Right-click a clip and choose Groups ▸ Move to Group to add it here.'));
+      empty.append(el('strong', null, t('This group is empty')));
+      empty.append(el('span', null, t('Right-click a clip and choose Groups ▸ Move to Group to add it here.')));
     } else {
-      empty.append(el('strong', null, 'Nothing copied yet'));
+      empty.append(el('strong', null, t('Nothing copied yet')));
       const hint = el('span');
       const hotkey = D.prettyAccelerator(S.settings.hotkey_activate);
-      hint.append('Copy some text or an image and it shows up here.');
+      hint.append(t('Copy some text or an image and it shows up here.'));
       // Without a hot key there is no key to name.
-      if (hotkey) hint.append(' Press ', el('kbd', null, hotkey), ' anywhere to open this window.');
+      if (hotkey) {
+        // One sentence with the key in it: the translation says where the key goes.
+        const [before, after] = t('Press {key} anywhere to open this window.').split('{key}');
+        hint.append(' ', before, el('kbd', null, hotkey), after || '');
+      }
       empty.append(hint);
     }
     empty.hidden = false;
@@ -270,7 +276,7 @@
     S.items = res.items;
     S.hasMore = res.has_more;
     searchEl.classList.toggle('invalid', !!res.search_error);
-    searchEl.title = res.search_error ? `Invalid pattern: ${res.search_error}` : '';
+    searchEl.title = res.search_error ? t('Invalid pattern: {error}', { error: res.search_error }) : '';
     let cursor = keepId != null ? S.items.findIndex((c) => c.id === keepId) : -1;
     if (cursor < 0) cursor = S.items.length ? Math.min(Math.max(S.cursor, 0), S.items.length - 1) : -1;
     if (resetCursor) cursor = S.items.length ? 0 : -1;
@@ -376,6 +382,7 @@
           combine_images: opts.combine || null,
           keep_order: !!opts.keepOrder,
           from_popup: true,
+          script: opts.script || null,
         },
       });
     } catch (e) {
@@ -392,7 +399,7 @@
   async function copySelection(plain) {
     const ids = selectedIds();
     if (!ids.length) return;
-    await call('copy_clips', { ids, plain_text: !!plain }, ids.length > 1 ? `Copied ${ids.length} clips` : 'Copied to the clipboard');
+    await call('copy_clips', { ids, plain_text: !!plain }, tn('Copied to the clipboard', 'Copied {count} clips', ids.length));
   }
 
   async function deleteSelection() {
@@ -405,9 +412,9 @@
     };
     if (!S.settings.prompt_on_delete) return doDelete();
     confirmDialog({
-      title: ids.length > 1 ? `Delete ${ids.length} clips?` : 'Delete this clip?',
-      message: 'This cannot be undone.',
-      confirm: 'Delete',
+      title: tn('Delete this clip?', 'Delete {count} clips?', ids.length),
+      message: t('This cannot be undone.'),
+      confirm: t('Delete'),
       danger: true,
       onConfirm: doDelete,
     });
@@ -442,7 +449,7 @@
     const keep = await call('toggle_keep_open');
     S.settings.keep_open_on_blur = keep;
     updateHeader();
-    toast(keep ? 'The window stays open when it loses focus' : 'The window closes when it loses focus');
+    toast(keep ? t('The window stays open when it loses focus') : t('The window closes when it loses focus'));
   }
 
   async function setScope(scope) {
@@ -454,18 +461,18 @@
   // ---- header / footer --------------------------------------------------------------------
 
   function updateHeader() {
-    $('group-name').textContent = inGroup() ? groupName(S.scope.id) || 'Group' : 'All clips';
+    $('group-name').textContent = inGroup() ? groupName(S.scope.id) || t('Group') : t('All clips');
     const groupIcon = $('group-icon');
     groupIcon.textContent = '';
     groupIcon.append(icon(inGroup() ? 'folder' : 'clips'));
     const status = $('status');
     status.textContent = '';
     if (S.capturePaused) {
-      status.append(el('span', 'paused', '● Not saving copies'));
-      status.title = 'Copies are not being saved. Turn "Connect To Clipboard" back on in the menu.';
+      status.append(el('span', 'paused', t('● Not saving copies')));
+      status.title = t('Copies are not being saved. Turn "Connect To Clipboard" back on in the menu.');
     } else if (S.targetApp) {
       status.append(el('span', null, `→ ${S.targetApp}`));
-      status.title = `Pastes into ${S.targetApp}`;
+      status.title = t('Pastes into {app}', { app: S.targetApp });
     } else {
       status.title = '';
     }
@@ -473,7 +480,7 @@
   }
 
   function updateModeButton() {
-    $('mode-button').textContent = MODE_LABELS[S.settings.search_mode] || 'Wildcard';
+    $('mode-button').textContent = t(MODE_LABELS[S.settings.search_mode] || MODE_LABELS.wildcard);
   }
 
   function updateBanner() {
@@ -481,8 +488,8 @@
     banner.textContent = '';
     banner.hidden = true;
     if (S.info && !S.info.can_paste) {
-      banner.append(el('span', null, 'Allow Accessibility access so Ditto-RS can paste for you. Until then, clips are copied and you paste with ' + (isMac ? '⌘V' : 'Ctrl+V') + '.'));
-      const btn = el('button', 'btn', 'Allow…');
+      banner.append(el('span', null, t('Allow Accessibility access so Ditto-RS can paste for you. Until then, clips are copied and you paste with {shortcut}.', { shortcut: isMac ? '⌘V' : 'Ctrl+V' })));
+      const btn = el('button', 'btn', t('Allow…'));
       btn.addEventListener('click', async () => {
         await invoke('request_paste_permission');
         S.info = await invoke('app_info');
@@ -491,8 +498,8 @@
       banner.append(btn);
       banner.hidden = false;
     } else if (S.info && S.info.hotkey_problems.length) {
-      banner.append(el('span', null, `Hotkey problem: ${S.info.hotkey_problems[0]}`));
-      const btn = el('button', 'btn', 'Options…');
+      banner.append(el('span', null, t('Hotkey problem: {problem}', { problem: S.info.hotkey_problems[0] })));
+      const btn = el('button', 'btn', t('Options…'));
       btn.addEventListener('click', () => invoke('open_settings'));
       banner.append(btn);
       banner.hidden = false;
@@ -517,13 +524,13 @@
     if ((currentClip() || {}).id !== clip.id) return;
     S.preview.details = details;
     const tabs = [];
-    if (details.image) tabs.push(['image', 'Image']);
-    if (details.image_text) tabs.push(['image-text', 'Text in Image']);
-    if (details.files.length) tabs.push(['files', 'Files']);
-    if (details.text != null) tabs.push(['text', 'Text']);
+    if (details.image) tabs.push(['image', t('Image')]);
+    if (details.image_text) tabs.push(['image-text', t('Text in Image')]);
+    if (details.files.length) tabs.push(['files', t('Files')]);
+    if (details.text != null) tabs.push(['text', t('Text')]);
     if (details.html) tabs.push(['html', 'HTML']);
     if (details.rtf_text != null) tabs.push(['rtf', 'RTF']);
-    tabs.push(['info', 'Info']);
+    tabs.push(['info', t('Info')]);
     if (!tabs.some(([id]) => id === S.preview.tab)) S.preview.tab = tabs[0][0];
     // The list reloads when anything is copied, but this clip may be just as it was. Then the
     // preview is left alone, so that text selected in it stays selected.
@@ -586,20 +593,20 @@
         const s = d.summary;
         const table = el('table', 'info');
         const rows = [
-          ['Title', s.description.split('\n')[0]],
-          ['Created', D.formatDate(s.created_at)],
-          ['Last used', D.formatDate(s.last_used_at)],
-          ['Copied in', s.source_app || '-'],
-          ['Group', s.group_id != null ? groupName(s.group_id) || s.group_id : '-'],
-          ['Hot key', s.hotkey ? D.prettyAccelerator(s.hotkey) : '-'],
-          ['Quick paste text', s.quick_paste_text || '-'],
-          ['Sticky', s.sticky || s.group_sticky ? 'Yes' : 'No'],
-          ['Never auto delete', s.never_auto_delete ? 'Yes' : 'No'],
-          ['Formats', d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
+          [t('Title'), s.description.split('\n')[0]],
+          [t('Created'), D.formatDate(s.created_at)],
+          [t('Last used'), D.formatDate(s.last_used_at)],
+          [t('Copied in'), s.source_app || '-'],
+          [t('Group'), s.group_id != null ? groupName(s.group_id) || s.group_id : '-'],
+          [t('Hot key'), s.hotkey ? D.prettyAccelerator(s.hotkey) : '-'],
+          [t('Quick paste text'), s.quick_paste_text || '-'],
+          [t('Sticky'), s.sticky || s.group_sticky ? t('Yes') : t('No')],
+          [t('Never auto delete'), s.never_auto_delete ? t('Yes') : t('No')],
+          [t('Formats'), d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
         ];
         if (s.kind === 'image') {
-          const found = d.image_text == null ? 'Not read yet' : d.image_text ? `${d.image_text.length.toLocaleString()} characters, searchable` : 'None found';
-          rows.push(['Text in image', found]);
+          const found = d.image_text == null ? t('Not read yet') : d.image_text ? t('{count} characters, searchable', { count: d.image_text.length.toLocaleString() }) : t('None found');
+          rows.push([t('Text in image'), found]);
         }
         for (const [k, v] of rows) {
           const tr = el('tr');
@@ -719,14 +726,14 @@
   async function setZoom(percent) {
     if (percent === (S.settings.ui_zoom || 100)) return;
     S.settings = await call('set_ui_zoom', { percent });
-    toast(`Interface size: ${S.settings.ui_zoom}%`);
+    toast(t('Interface size: {percent}%', { percent: S.settings.ui_zoom }));
   }
 
   function zoomMenuItems() {
     const current = S.settings.ui_zoom || 100;
     return [
-      { label: 'Larger', shortcut: `${MOD}=`, disabled: D.nextZoom(current, 1) === current, action: () => setZoom(D.nextZoom(current, 1)) },
-      { label: 'Smaller', shortcut: `${MOD}-`, disabled: D.nextZoom(current, -1) === current, action: () => setZoom(D.nextZoom(current, -1)) },
+      { label: t('Larger'), shortcut: `${MOD}=`, disabled: D.nextZoom(current, 1) === current, action: () => setZoom(D.nextZoom(current, 1)) },
+      { label: t('Smaller'), shortcut: `${MOD}-`, disabled: D.nextZoom(current, -1) === current, action: () => setZoom(D.nextZoom(current, -1)) },
       '-',
       ...D.ZOOM_STEPS.map((z) => ({ label: `${z}%`, checked: z === current, action: () => setZoom(z) })),
     ];
@@ -751,7 +758,7 @@
       const zoom = pageZoom();
       await menu.popup(new LogicalPosition(x * zoom, y * zoom));
     } catch (err) {
-      toast(`Couldn't open the menu: ${err}`, 'error');
+      toast(t("Couldn't open the menu: {error}", { error: err }), 'error');
     }
   }
 
@@ -775,11 +782,11 @@
     const ids = selectedIds();
     const items = groupTree().map(({ group, depth }) => ({
       label: `${'    '.repeat(depth)}${group.name}`,
-      action: () => call('move_to_group', { ids, group_id: group.id }, `Moved to ${group.name}`),
+      action: () => call('move_to_group', { ids, group_id: group.id }, t('Moved to {group}', { group: group.name })),
     }));
     if (items.length) items.push('-');
-    items.push({ label: 'Remove from group', disabled: !selectedClips().some((c) => c.group_id != null), action: () => call('move_to_group', { ids, group_id: null }) });
-    items.push({ label: 'New Group…', action: () => newGroupDialog(ids) });
+    items.push({ label: t('Remove from group'), disabled: !selectedClips().some((c) => c.group_id != null), action: () => call('move_to_group', { ids, group_id: null }) });
+    items.push({ label: t('New Group…'), action: () => newGroupDialog(ids) });
     return items;
   }
 
@@ -790,66 +797,71 @@
     const images = clips.filter((c) => c.kind === 'image').length;
     const scope = S.scope;
     const sticky = clip && (inGroup() ? clip.group_sticky : clip.sticky);
-    const transforms = S.transforms.map((t) => ({ label: t.label, action: () => paste({ transform: t.id }) }));
+    const transforms = S.transforms.map((transform) => ({ label: t(transform.label), action: () => paste({ transform: transform.id }) }));
     return [
-      { label: clips.length > 1 ? `Paste ${clips.length} Clips` : 'Paste', shortcut: 'Enter', action: () => paste() },
-      { label: 'Paste Plain Text Only', shortcut: 'Shift+Enter', action: () => paste({ plain: true }) },
+      { label: tn('Paste', 'Paste {count} Clips', clips.length), shortcut: 'Enter', action: () => paste() },
+      { label: t('Paste Plain Text Only'), shortcut: 'Shift+Enter', action: () => paste({ plain: true }) },
       {
-        label: 'Special Paste',
+        label: t('Special Paste'),
         submenu: () => [
           ...transforms.slice(0, 8),
           '-',
           ...transforms.slice(8),
           '-',
-          { label: 'Multiple Images Horizontally', disabled: images < 1, action: () => paste({ combine: 'horizontal' }) },
-          { label: 'Multiple Images Vertically', disabled: images < 1, action: () => paste({ combine: 'vertical' }) },
+          { label: t('Multiple Images Horizontally'), disabled: images < 1, action: () => paste({ combine: 'horizontal' }) },
+          { label: t('Multiple Images Vertically'), disabled: images < 1, action: () => paste({ combine: 'vertical' }) },
           '-',
-          { label: "Paste, Don't Change Clip Order", action: () => paste({ keepOrder: true }) },
+          { label: t("Paste, Don't Change Clip Order"), action: () => paste({ keepOrder: true }) },
+          // Ditto lists its paste scripts here, after a separator (scripts.js).
+          ...(D.scripts ? D.scripts.pasteItems(S.settings, (guid) => paste({ script: guid })) : []),
         ],
       },
-      { label: 'Copy to Clipboard', shortcut: `${MOD}C`, action: () => copySelection(false) },
+      ...(D.compare ? [D.compare.menu(clips)] : []),
+      { label: t('Copy to Clipboard'), shortcut: `${MOD}C`, action: () => copySelection(false) },
       '-',
-      { label: 'View Full Description', shortcut: 'F3', disabled: !clip, action: togglePreview },
-      { label: 'Edit Clip', shortcut: `${MOD}E`, disabled: !one || clip.kind !== 'text', action: editClipDialog },
-      { label: 'New Clip', shortcut: `${MOD}N`, action: () => editorDialog(null) },
-      { label: 'Save To File…', disabled: !one, action: () => call('save_clip_to_file', { id: clip.id }).then((p) => p && toast(`Saved to ${p}`)) },
+      { label: t('View Full Description'), shortcut: 'F3', disabled: !clip, action: togglePreview },
+      { label: t('Edit Clip'), shortcut: `${MOD}E`, disabled: !one || clip.kind !== 'text', action: editClipDialog },
+      { label: t('New Clip'), shortcut: `${MOD}N`, action: () => editorDialog(null) },
+      ...(D.qr ? [D.qr.menuItem(clips[0] || clip, openDialog)] : []),
+      { label: t('Save To File…'), disabled: !one, action: () => call('save_clip_to_file', { id: clip.id }).then((p) => p && toast(t('Saved to {path}', { path: p }))) },
       '-',
       {
-        label: 'Clip Order',
+        label: t('Clip Order'),
         disabled: !one,
         submenu: () => [
-          { label: 'Move To Top', action: () => call('move_clip', { id: clip.id, op: 'top', scope }) },
-          { label: 'Move Up', action: () => call('move_clip', { id: clip.id, op: 'up', scope }) },
-          { label: 'Move Down', action: () => call('move_clip', { id: clip.id, op: 'down', scope }) },
-          { label: 'Move To Last', action: () => call('move_clip', { id: clip.id, op: 'last', scope }) },
+          { label: t('Move To Top'), action: () => call('move_clip', { id: clip.id, op: 'top', scope }) },
+          { label: t('Move Up'), action: () => call('move_clip', { id: clip.id, op: 'up', scope }) },
+          { label: t('Move Down'), action: () => call('move_clip', { id: clip.id, op: 'down', scope }) },
+          { label: t('Move To Last'), action: () => call('move_clip', { id: clip.id, op: 'last', scope }) },
           '-',
-          { label: 'Make Top Sticky Clip', action: () => call('set_sticky', { id: clip.id, op: 'top', scope }) },
-          { label: 'Make Last Sticky Clip', action: () => call('set_sticky', { id: clip.id, op: 'last', scope }) },
-          { label: 'Replace Top Sticky Clip', action: () => call('set_sticky', { id: clip.id, op: 'replace_top', scope }) },
-          { label: 'Remove Sticky Setting', disabled: !sticky, action: () => call('set_sticky', { id: clip.id, op: 'remove', scope }) },
+          { label: t('Make Top Sticky Clip'), action: () => call('set_sticky', { id: clip.id, op: 'top', scope }) },
+          { label: t('Make Last Sticky Clip'), action: () => call('set_sticky', { id: clip.id, op: 'last', scope }) },
+          { label: t('Replace Top Sticky Clip'), action: () => call('set_sticky', { id: clip.id, op: 'replace_top', scope }) },
+          { label: t('Remove Sticky Setting'), disabled: !sticky, action: () => call('set_sticky', { id: clip.id, op: 'remove', scope }) },
         ],
       },
       {
-        label: 'Groups',
+        label: t('Groups'),
         submenu: () => [
-          { label: 'Move to Group', submenu: moveToGroupItems },
-          { label: 'New Group…', shortcut: `${MOD}F7`, action: () => newGroupDialog([]) },
-          { label: 'New Group From Selection…', shortcut: 'F7', action: () => newGroupDialog(selectedIds()) },
+          { label: t('Move to Group'), submenu: moveToGroupItems },
+          { label: t('New Group…'), shortcut: `${MOD}F7`, action: () => newGroupDialog([]) },
+          { label: t('New Group From Selection…'), shortcut: 'F7', action: () => newGroupDialog(selectedIds()) },
         ],
       },
+      ...(D.friends ? [D.friends.sendToMenu({ settings: S.settings, ids: selectedIds(), openDialog, field })] : []),
       {
-        label: 'Quick Properties',
+        label: t('Quick Properties'),
         disabled: !one,
         submenu: () => [
-          { label: 'Never Auto Delete', checked: clip.never_auto_delete, action: () => quickProperty(clip, { never_auto_delete: true }) },
-          { label: 'Auto Delete', checked: !clip.never_auto_delete, action: () => quickProperty(clip, { never_auto_delete: false }) },
-          { label: 'Remove Hot Key', disabled: !clip.hotkey, action: () => quickProperty(clip, { hotkey: null }) },
-          { label: 'Remove Quick Paste', disabled: !clip.quick_paste_text, action: () => quickProperty(clip, { quick_paste_text: null }) },
+          { label: t('Never Auto Delete'), checked: clip.never_auto_delete, action: () => quickProperty(clip, { never_auto_delete: true }) },
+          { label: t('Auto Delete'), checked: !clip.never_auto_delete, action: () => quickProperty(clip, { never_auto_delete: false }) },
+          { label: t('Remove Hot Key'), disabled: !clip.hotkey, action: () => quickProperty(clip, { hotkey: null }) },
+          { label: t('Remove Quick Paste'), disabled: !clip.quick_paste_text, action: () => quickProperty(clip, { quick_paste_text: null }) },
         ],
       },
-      { label: 'Properties…', shortcut: isMac ? '⌥Enter' : 'Alt+Enter', disabled: !one, action: propertiesDialog },
+      { label: t('Properties…'), shortcut: isMac ? '⌥Enter' : 'Alt+Enter', disabled: !one, action: propertiesDialog },
       '-',
-      { label: clips.length > 1 ? `Delete ${clips.length} Clips` : 'Delete', shortcut: isMac ? '⌘⌫' : 'Del', action: deleteSelection },
+      { label: tn('Delete', 'Delete {count} Clips', clips.length), shortcut: isMac ? '⌘⌫' : 'Del', action: deleteSelection },
     ];
   }
 
@@ -871,58 +883,58 @@
     const setScopes = (patch) => saveSettings({ search_scopes: { ...scopes, ...patch } }).then(() => reload({ resetCursor: true }));
     const setMode = (mode) => saveSettings({ search_mode: mode }).then(() => { updateModeButton(); reload({ resetCursor: true }); });
     return [
-      { label: 'Options…', shortcut: isMac ? '⌘,' : '', action: () => invoke('open_settings') },
+      { label: t('Options…'), shortcut: isMac ? '⌘,' : '', action: () => invoke('open_settings') },
       '-',
       {
-        label: 'Search Options',
+        label: t('Search Options'),
         submenu: () => [
-          { label: 'Search Description', checked: scopes.description, action: () => setScopes({ description: !scopes.description }) },
-          { label: 'Search Full Text', checked: scopes.full_text, action: () => setScopes({ full_text: !scopes.full_text }) },
-          { label: 'Search Quick Paste', checked: scopes.quick_paste, action: () => setScopes({ quick_paste: !scopes.quick_paste }) },
+          { label: t('Search Description'), checked: scopes.description, action: () => setScopes({ description: !scopes.description }) },
+          { label: t('Search Full Text'), checked: scopes.full_text, action: () => setScopes({ full_text: !scopes.full_text }) },
+          { label: t('Search Quick Paste'), checked: scopes.quick_paste, action: () => setScopes({ quick_paste: !scopes.quick_paste }) },
           '-',
-          { label: 'Contains Text Search', checked: st.search_mode === 'contains', action: () => setMode('contains') },
-          { label: 'Regular Expression Search', checked: st.search_mode === 'regex', action: () => setMode('regex') },
-          { label: 'Wildcard Search', checked: st.search_mode === 'wildcard', action: () => setMode('wildcard') },
+          { label: t('Contains Text Search'), checked: st.search_mode === 'contains', action: () => setMode('contains') },
+          { label: t('Regular Expression Search'), checked: st.search_mode === 'regex', action: () => setMode('regex') },
+          { label: t('Wildcard Search'), checked: st.search_mode === 'wildcard', action: () => setMode('wildcard') },
         ],
       },
       {
-        label: 'Quick Options',
+        label: t('Quick Options'),
         submenu: () => [
-          ...(S.info && S.info.zoom_supported ? [{ label: 'Interface Size', submenu: zoomMenuItems }] : []),
-          { label: 'Lines Per Clip', submenu: () => [1, 2, 3, 4, 5].map((n) => ({ label: String(n), checked: st.lines_per_clip === n, action: () => saveSettings({ lines_per_clip: n }) })) },
+          ...(S.info && S.info.zoom_supported ? [{ label: t('Interface Size'), submenu: zoomMenuItems }] : []),
+          { label: t('Lines Per Clip'), submenu: () => [1, 2, 3, 4, 5].map((n) => ({ label: String(n), checked: st.lines_per_clip === n, action: () => saveSettings({ lines_per_clip: n }) })) },
           {
-            label: 'Positioning',
+            label: t('Positioning'),
             submenu: () => [
-              ['at_cursor', 'At Cursor'],
-              ['at_previous_position', 'At Previous Position'],
-              ['center_of_screen', 'Centre of Screen'],
+              ['at_cursor', t('At Cursor')],
+              ['at_previous_position', t('At Previous Position')],
+              ['center_of_screen', t('Centre of Screen')],
             ].map(([v, label]) => ({ label, checked: st.popup_position === v, action: () => saveSettings({ popup_position: v }) })),
           },
           '-',
-          { label: 'Keep Window Open', shortcut: 'Ctrl+Space', checked: st.keep_open_on_blur, action: toggleKeepOpen },
-          { label: 'Show Thumbnails', checked: st.show_thumbnails, action: () => saveSettings({ show_thumbnails: !st.show_thumbnails }) },
-          { label: 'Show Quick Paste Numbers', checked: st.show_quick_paste_numbers, action: () => saveSettings({ show_quick_paste_numbers: !st.show_quick_paste_numbers }) },
+          { label: t('Keep Window Open'), shortcut: 'Ctrl+Space', checked: st.keep_open_on_blur, action: toggleKeepOpen },
+          { label: t('Show Thumbnails'), checked: st.show_thumbnails, action: () => saveSettings({ show_thumbnails: !st.show_thumbnails }) },
+          { label: t('Show Quick Paste Numbers'), checked: st.show_quick_paste_numbers, action: () => saveSettings({ show_quick_paste_numbers: !st.show_quick_paste_numbers }) },
         ],
       },
       '-',
       {
-        label: 'Connect To Clipboard',
+        label: t('Connect To Clipboard'),
         checked: !S.capturePaused,
         action: async () => {
           S.capturePaused = await call('set_capture_paused', { paused: !S.capturePaused });
           updateHeader();
         },
       },
-      { label: 'Save Current Clipboard', action: () => call('save_current_clipboard', {}, 'Saved the current clipboard') },
-      { label: 'New Clip', shortcut: `${MOD}N`, action: () => editorDialog(null) },
-      { label: 'Import Ditto Database…', action: importDitto },
+      { label: t('Save Current Clipboard'), action: () => call('save_current_clipboard', {}, t('Saved the current clipboard')) },
+      { label: t('New Clip'), shortcut: `${MOD}N`, action: () => editorDialog(null) },
+      { label: t('Import Ditto Database…'), action: importDitto },
       '-',
-      { label: 'Exit Ditto-RS', action: () => invoke('quit') },
+      { label: t('Exit Ditto-RS'), action: () => invoke('quit') },
     ];
   }
 
   function groupMenuItems() {
-    const items = [{ label: 'All clips', checked: !inGroup(), action: () => setScope({ kind: 'main' }) }];
+    const items = [{ label: t('All clips'), checked: !inGroup(), action: () => setScope({ kind: 'main' }) }];
     const tree = groupTree();
     if (tree.length) items.push('-');
     for (const { group, depth } of tree) {
@@ -933,15 +945,15 @@
       });
     }
     items.push('-');
-    items.push({ label: 'New Group…', shortcut: `${MOD}F7`, action: () => newGroupDialog([]) });
-    items.push({ label: 'Rename Group…', disabled: !inGroup(), action: renameGroupDialog });
-    items.push({ label: 'Delete Group…', disabled: !inGroup(), action: deleteGroupDialog });
+    items.push({ label: t('New Group…'), shortcut: `${MOD}F7`, action: () => newGroupDialog([]) });
+    items.push({ label: t('Rename Group…'), disabled: !inGroup(), action: renameGroupDialog });
+    items.push({ label: t('Delete Group…'), disabled: !inGroup(), action: deleteGroupDialog });
     return items;
   }
 
   function openContextMenu(x, y) {
     if (!S.items.length) {
-      openMenu([{ label: 'New Clip', shortcut: `${MOD}N`, action: () => editorDialog(null) }], x, y);
+      openMenu([{ label: t('New Clip'), shortcut: `${MOD}N`, action: () => editorDialog(null) }], x, y);
       return;
     }
     openMenu(clipMenuItems(), x, y);
@@ -950,7 +962,7 @@
   async function importDitto() {
     const report = await call('import_ditto_database');
     if (report) {
-      toast(`Imported ${report.clips_imported} clip(s), ${report.groups_imported} group(s); skipped ${report.duplicates_skipped} duplicate(s)`);
+      toast(t('Imported {clips} clip(s), {groups} group(s); skipped {duplicates} duplicate(s)', { clips: report.clips_imported, groups: report.groups_imported, duplicates: report.duplicates_skipped }));
       await loadGroups();
     }
   }
@@ -1014,7 +1026,7 @@
       title,
       body: el('p', 'muted', message),
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
+        { label: t('Cancel'), action: () => dlg.close() },
         { label: confirm, primary: true, danger, action: async () => { dlg.close(); await onConfirm(); } },
       ],
     });
@@ -1024,7 +1036,7 @@
     const clip = currentClip();
     if (!clip) return;
     if (clip.kind !== 'text') {
-      toast('Only text clips can be edited', 'error');
+      toast(t('Only text clips can be edited'), 'error');
       return;
     }
     const details = await call('clip_details', { id: clip.id });
@@ -1047,16 +1059,16 @@
       }
     };
     dlg = openDialog({
-      title: clip ? 'Edit Clip' : 'New Clip',
+      title: clip ? t('Edit Clip') : t('New Clip'),
       body: area,
       full: true,
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
-        { label: 'Save', primary: true, action: save },
+        { label: t('Cancel'), action: () => dlg.close() },
+        { label: t('Save'), primary: true, action: save },
       ],
       initialFocus: area,
     });
-    dlg.hint.textContent = `${isMac ? '⌘' : 'Ctrl+'}Enter saves - Esc cancels`;
+    dlg.hint.textContent = t('{key} saves - Esc cancels', { key: `${isMac ? '⌘' : 'Ctrl+'}Enter` });
   }
 
   function field(label, input) {
@@ -1081,31 +1093,31 @@
     const quick = el('input');
     quick.type = 'text';
     quick.value = s.quick_paste_text || '';
-    quick.placeholder = 'Search with /q <text> to find this clip';
+    quick.placeholder = t('Search with /q <text> to find this clip');
     let hotkey = s.hotkey || '';
     const hotkeyBox = D.hotkeyInput(hotkey, (v) => { hotkey = v; });
     const never = el('input');
     never.type = 'checkbox';
     never.checked = s.never_auto_delete;
     const neverLabel = el('label', 'check');
-    neverLabel.append(never, 'Never auto delete');
+    neverLabel.append(never, t('Never auto delete'));
     const group = el('select');
-    group.append(new Option('(none)', ''));
+    group.append(new Option(t('(none)'), ''));
     for (const { group: g, depth } of groupTree()) group.append(new Option(`${'  '.repeat(depth)}${g.name}`, String(g.id)));
     group.value = s.group_id != null ? String(s.group_id) : '';
 
     const meta = el('div', 'meta');
     const metaRows = [
-      ['Added', D.formatDate(s.created_at)],
-      ['Last used', D.formatDate(s.last_used_at)],
-      ['Copied in', s.source_app || '-'],
-      ['Formats', d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
+      [t('Added'), D.formatDate(s.created_at)],
+      [t('Last used'), D.formatDate(s.last_used_at)],
+      [t('Copied in'), s.source_app || '-'],
+      [t('Formats'), d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
     ];
     for (const [k, v] of metaRows) meta.append(el('span', null, k), el('span', null, v));
 
     const hotkeyWrap = el('label', 'field');
-    hotkeyWrap.append('Global hot key (pastes this clip from any app)', hotkeyBox);
-    body.append(field('Item title', title), field('Quick paste text', quick), hotkeyWrap, neverLabel, field('Group', group), meta);
+    hotkeyWrap.append(t('Global hot key (pastes this clip from any app)'), hotkeyBox);
+    body.append(field(t('Item title'), title), field(t('Quick paste text'), quick), hotkeyWrap, neverLabel, field(t('Group'), group), meta);
 
     let dlg;
     const save = async () => {
@@ -1125,11 +1137,11 @@
       }
     };
     dlg = openDialog({
-      title: 'Clip Properties',
+      title: t('Clip Properties'),
       body,
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
-        { label: 'Save', primary: true, action: save },
+        { label: t('Cancel'), action: () => dlg.close() },
+        { label: t('Save'), primary: true, action: save },
       ],
       initialFocus: title,
     });
@@ -1138,25 +1150,25 @@
   function newGroupDialog(clipIds) {
     const name = el('input');
     name.type = 'text';
-    name.placeholder = 'Group name';
+    name.placeholder = t('Group name');
     const parent = el('select');
-    parent.append(new Option('(top level)', ''));
+    parent.append(new Option(t('(top level)'), ''));
     for (const { group: g, depth } of groupTree()) parent.append(new Option(`${'  '.repeat(depth)}${g.name}`, String(g.id)));
     if (inGroup()) parent.value = String(S.scope.id);
     const body = el('div');
     body.style.display = 'flex';
     body.style.flexDirection = 'column';
     body.style.gap = '8px';
-    body.append(field('Name', name), field('Inside', parent));
-    if (clipIds.length) body.append(el('p', 'muted', `${clipIds.length} selected clip(s) will be moved into the new group.`));
+    body.append(field(t('Name'), name), field(t('Inside'), parent));
+    if (clipIds.length) body.append(el('p', 'muted', t('{count} selected clip(s) will be moved into the new group.', { count: clipIds.length })));
     let dlg;
     dlg = openDialog({
-      title: clipIds.length ? 'New Group From Selection' : 'New Group',
+      title: clipIds.length ? t('New Group From Selection') : t('New Group'),
       body,
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
+        { label: t('Cancel'), action: () => dlg.close() },
         {
-          label: 'Create',
+          label: t('Create'),
           primary: true,
           action: async () => {
             if (!name.value.trim()) {
@@ -1166,7 +1178,7 @@
             try {
               await invoke('create_group', { name: name.value, parent_id: parent.value ? Number(parent.value) : null, clip_ids: clipIds });
               dlg.close();
-              toast(`Created group ${name.value.trim()}`);
+              toast(t('Created group {name}', { name: name.value.trim() }));
             } catch (e) {
               toast(String(e), 'error');
             }
@@ -1184,11 +1196,11 @@
     name.value = groupName(S.scope.id) || '';
     let dlg;
     dlg = openDialog({
-      title: 'Rename Group',
-      body: field('Name', name),
+      title: t('Rename Group'),
+      body: field(t('Name'), name),
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
-        { label: 'Rename', primary: true, action: async () => { await call('rename_group', { id: S.scope.id, name: name.value }); dlg.close(); } },
+        { label: t('Cancel'), action: () => dlg.close() },
+        { label: t('Rename'), primary: true, action: async () => { await call('rename_group', { id: S.scope.id, name: name.value }); dlg.close(); } },
       ],
       initialFocus: name,
     });
@@ -1205,19 +1217,19 @@
     drop.type = 'radio';
     drop.name = 'del';
     const a = el('label', 'check');
-    a.append(keep, 'Keep its clips (they go back to All clips)');
+    a.append(keep, t('Keep its clips (they go back to All clips)'));
     const b = el('label', 'check');
-    b.append(drop, 'Delete its clips too');
+    b.append(drop, t('Delete its clips too'));
     const body = el('div');
-    body.append(el('p', 'muted', 'Sub-groups are deleted as well.'), a, b);
+    body.append(el('p', 'muted', t('Sub-groups are deleted as well.')), a, b);
     let dlg;
     dlg = openDialog({
-      title: `Delete group “${groupName(id)}”?`,
+      title: t('Delete group “{name}”?', { name: groupName(id) }),
       body,
       buttons: [
-        { label: 'Cancel', action: () => dlg.close() },
+        { label: t('Cancel'), action: () => dlg.close() },
         {
-          label: 'Delete Group',
+          label: t('Delete Group'),
           primary: true,
           danger: true,
           action: async () => {
@@ -1252,6 +1264,8 @@
       pastePosition(n === 0 ? 9 : n - 1, e.shiftKey);
       return;
     }
+    // Ditto: Ctrl+F2 compares the selected clips.
+    if (D.compare && D.compare.key(e, selectedClips())) return;
 
     let handled = true;
     switch (k) {
@@ -1393,7 +1407,7 @@
     // Text copied out of the preview: say so, and follow it into the history.
     document.addEventListener('copy', () => {
       if (!pickedText()) return;
-      toast('Copied to the clipboard');
+      toast(t('Copied to the clipboard'));
       S.follow = { until: Date.now() + 3000, id: null };
     });
 
@@ -1411,6 +1425,8 @@
 
     listen('popup-shown', (e) => onShown(e.payload || {}));
     listen('popup-hotkey-again', () => moveCursor(S.cursor + 1));
+    // A copy buffer's Copy hot key, pressed in this window: the selected clip goes into that buffer.
+    listen('copy-buffer-put', (e) => { if (dialogLayer.hidden && D.copyBuffers) D.copyBuffers.putSelected(e.payload, selectedIds()); });
     listen('clips-changed', scheduleReload);
     listen('clip-captured', (e) => {
       if (S.follow && S.follow.id == null && Date.now() <= S.follow.until && typeof e.payload === 'number') S.follow.id = e.payload;
@@ -1419,9 +1435,11 @@
       await loadGroups();
       updateHeader();
     });
-    listen('settings-changed', (e) => {
+    listen('settings-changed', async (e) => {
       S.settings = e.payload;
       D.applyAppearance(S.settings);
+      // Another language: the listener below draws everything again.
+      await D.setLanguage(S.settings.language);
       updateHeader();
       updateModeButton();
       renderList();
@@ -1451,6 +1469,25 @@
     searchEl.focus();
   }
 
+  /** The text of the page that is not drawn by anything else. */
+  function applyLanguage() {
+    $('group-button').title = `${t('Groups')} (${MOD}G)`;
+  }
+
+  /** Everything that is on screen, drawn again in the language just chosen. */
+  function retranslate() {
+    if (!S.info) return; // still starting: init draws everything
+    applyLanguage();
+    updateHeader();
+    updateModeButton();
+    updateBanner();
+    renderList();
+    if (S.preview.open) {
+      S.preview.drawn = null;
+      refreshPreview();
+    }
+  }
+
   async function init() {
     $('group-button').querySelector('.chevron').append(icon('chevron'));
     $('pin-button').append(icon('pin'));
@@ -1460,6 +1497,9 @@
 
     S.settings = await invoke('get_settings');
     D.applyAppearance(S.settings);
+    await D.setLanguage(S.settings.language);
+    applyLanguage();
+    D.i18n.onChange(retranslate);
     [S.transforms, S.info] = await Promise.all([invoke('text_transforms'), invoke('app_info')]);
     S.capturePaused = S.info.capture_paused;
     await loadGroups();
@@ -1472,6 +1512,6 @@
   }
 
   init().catch((e) => {
-    document.body.textContent = `Ditto-RS could not start its window: ${e}`;
+    document.body.textContent = t('Ditto-RS could not start its window: {error}', { error: e });
   });
 })();

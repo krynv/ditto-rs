@@ -8,7 +8,8 @@ use clipboard_rs::{
     ContentFormat, RustImageData, WatcherShutdown,
 };
 use clipboard_rs::common::RustImage;
-use ditto_core::model::{ClipContent, formats};
+use ditto_core::copy_buffer::SavedClipboard;
+use ditto_core::model::{ClipContent, ClipFormat, ClipKind, formats};
 use ditto_core::settings::Settings;
 use ditto_core::text::strip_cf_html_header;
 
@@ -219,6 +220,17 @@ fn percent_decode(s: &str) -> String {
 
 /// Put a clip on the clipboard with every format it has.
 pub fn write(content: &ClipContent) -> Result<()> {
+    let mut items = content_items(content);
+    if items.is_empty() {
+        return Err(PlatformError::Clipboard("the clip has no format that can be put on the clipboard".into()));
+    }
+    items.push(ClipboardContent::Other(SELF_MARKER.into(), b"1".to_vec()));
+    let ctx = ClipboardContext::new().map_err(err)?;
+    ctx.set(items).map_err(err)
+}
+
+/// A clip's formats in the form the clipboard takes them.
+fn content_items(content: &ClipContent) -> Vec<ClipboardContent> {
     let mut items = Vec::new();
     if let Some(t) = content.text() {
         items.push(ClipboardContent::Text(t.to_string()));
@@ -239,12 +251,122 @@ pub fn write(content: &ClipContent) -> Result<()> {
     if !files.is_empty() {
         items.push(ClipboardContent::Files(files));
     }
-    if items.is_empty() {
-        return Err(PlatformError::Clipboard("the clip has no format that can be put on the clipboard".into()));
+    items
+}
+
+// ---- remembering the clipboard and putting it back (Ditto: `CClipboardSaveRestore`) ---------
+// For the copy buffers, which borrow the clipboard for a moment (ditto_core::copy_buffer).
+
+/// Formats whose value, not their mere presence, says whether a copy may be recorded
+/// (Windows: a DWORD 0 in either keeps it out of the clipboard history or the cloud clipboard).
+const HISTORY_MARKERS: &[&str] = &["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"];
+
+/// What is read when the clipboard is remembered: every format we can read, whatever the
+/// "Supported types" options say and however large, including what Ditto-RS put there itself
+/// and what its app marked as private. It is only held in memory, to be put back.
+fn save_options() -> ReadOptions {
+    ReadOptions {
+        text: true,
+        html: true,
+        rtf: true,
+        images: true,
+        files: true,
+        max_bytes: 0,
+        respect_privacy_markers: false,
+        include_own_writes: true,
+    }
+}
+
+/// Whether `format` is a "do not record this" marker that has to go back on the clipboard with
+/// the content it came with.
+fn is_carried_marker(format: &str) -> bool {
+    PRIVACY_MARKERS.contains(&format) || HISTORY_MARKERS.contains(&format)
+}
+
+/// The bytes a marker is put back with. Windows does not set a format without data, and for
+/// the markers that arrive empty it is their presence that counts.
+fn marker_bytes(data: &[u8]) -> Vec<u8> {
+    if data.is_empty() { vec![0] } else { data.to_vec() }
+}
+
+/// Remember what is on the clipboard so that [`restore`] can put it back (Ditto:
+/// `CClipboardSaveRestore::Save`). An empty clipboard is remembered as empty.
+pub fn save() -> Result<SavedClipboard> {
+    let ctx = ClipboardContext::new().map_err(err)?;
+    let privacy_markers = ctx
+        .available_formats()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|format| is_carried_marker(format))
+        .filter_map(|name| {
+            let data = ctx.get_buffer(&name).unwrap_or_default();
+            // A marker that is read for its value is worth nothing without it.
+            (!data.is_empty() || PRIVACY_MARKERS.contains(&name.as_str())).then_some(ClipFormat { name, data })
+        })
+        .collect();
+    let content = match read(&save_options())? {
+        ReadOutcome::Content(content) => content,
+        _ => ClipContent::new(),
+    };
+    Ok(SavedClipboard { content, privacy_markers })
+}
+
+/// The registered clipboard format Windows apps use for PNG images.
+const PNG_FORMAT: &str = "PNG";
+
+/// On Windows, clipboard-rs empties the clipboard when it sets an image and leaves it closed
+/// afterwards (its own comment: "set image will clear clipboard"). An image set that way is all
+/// that arrives: the formats set before it are wiped, and those after it, our own marker among
+/// them, are never set. Where an image has to share the clipboard with anything else it is
+/// therefore written as the registered `PNG` format, which is set like any other format.
+/// Browsers, office suites and most current apps read it; an app that only takes a bitmap
+/// does not. ([`write`] is left as it is.)
+const IMAGE_AS_PNG_FORMAT: bool = cfg!(windows);
+
+/// A clip with every format it has, the markers it was private with, and our own marker.
+/// `image_as_png_format`: see [`IMAGE_AS_PNG_FORMAT`].
+fn whole_items(content: &ClipContent, markers: &[ClipFormat], image_as_png_format: bool) -> Vec<ClipboardContent> {
+    let mut items = content_items(content);
+    if image_as_png_format {
+        let image = items.iter_mut().find(|item| matches!(item, ClipboardContent::Image(_)));
+        if let (Some(image), Some(png)) = (image, content.png()) {
+            *image = ClipboardContent::Other(PNG_FORMAT.into(), png.to_vec());
+        }
+    }
+    for marker in markers {
+        if !marker.name.is_empty() && marker.name != SELF_MARKER {
+            items.push(ClipboardContent::Other(marker.name.clone(), marker_bytes(&marker.data)));
+        }
     }
     items.push(ClipboardContent::Other(SELF_MARKER.into(), b"1".to_vec()));
+    items
+}
+
+/// Put a remembered clipboard back (Ditto: `CClipboardSaveRestore::Restore`). Like everything
+/// Ditto-RS writes it carries [`SELF_MARKER`], so it is not saved as a new clip, and what was
+/// marked as private keeps its markers. A clipboard that was empty is left with nothing but
+/// our marker on it, as Ditto leaves nothing but its ignore format.
+pub fn restore(saved: &SavedClipboard) -> Result<()> {
     let ctx = ClipboardContext::new().map_err(err)?;
-    ctx.set(items).map_err(err)
+    ctx.set(whole_items(&saved.content, &saved.privacy_markers, IMAGE_AS_PNG_FORMAT)).map_err(err)
+}
+
+/// Whether [`write_whole`] has to write the clip's image as the `PNG` format: when the clip
+/// has an image but is not an image first of all (cells copied in a spreadsheet, say).
+fn needs_png_format(content: &ClipContent, image_as_png_format: bool) -> bool {
+    image_as_png_format && content.png().is_some_and(|png| !png.is_empty()) && content.kind() != ClipKind::Image
+}
+
+/// Put a clip on the clipboard so that it is pasted with every format it has, which is what a
+/// copy buffer is for. The same as [`write`] except on Windows, for a clip that has an image
+/// but is not an image first of all: there `write` would leave the image alone on the
+/// clipboard (see [`IMAGE_AS_PNG_FORMAT`]) and the text would be pasted as a picture.
+pub fn write_whole(content: &ClipContent) -> Result<()> {
+    if !needs_png_format(content, IMAGE_AS_PNG_FORMAT) {
+        return write(content);
+    }
+    let ctx = ClipboardContext::new().map_err(err)?;
+    ctx.set(whole_items(content, &[], true)).map_err(err)
 }
 
 /// Keeps the watcher thread alive; dropping it stops watching.
@@ -308,5 +430,164 @@ mod tests {
         assert_eq!(normalize_file_entry("# comment"), None);
         assert_eq!(normalize_file_entry("  "), None);
         assert_eq!(percent_decode("%E2%9C%93 ok %zz %4"), "✓ ok %zz %4");
+    }
+
+    // The tests below never open the clipboard: they check what would be read and written.
+
+    /// What a clipboard item is, and for the others how many bytes it has.
+    fn describe(items: &[ClipboardContent]) -> Vec<String> {
+        items
+            .iter()
+            .map(|item| match item {
+                ClipboardContent::Text(t) => format!("text {t}"),
+                ClipboardContent::Html(h) => format!("html {h}"),
+                ClipboardContent::Rtf(r) => format!("rtf {r}"),
+                ClipboardContent::Image(image) => format!("image {:?}", image.get_size()),
+                ClipboardContent::Files(files) => format!("files {}", files.join("|")),
+                ClipboardContent::Other(name, data) => format!("{name} ({} bytes)", data.len()),
+            })
+            .collect()
+    }
+
+    fn marker(name: &str, data: &[u8]) -> ClipFormat {
+        ClipFormat { name: name.into(), data: data.to_vec() }
+    }
+
+    #[test]
+    fn the_clipboard_is_remembered_with_every_format_whatever_the_options_say() {
+        let opts = save_options();
+        assert!(opts.text && opts.html && opts.rtf && opts.images && opts.files);
+        assert_eq!(opts.max_bytes, 0, "however large");
+        assert!(opts.include_own_writes, "what Ditto-RS pasted last is the user's clipboard too");
+        assert!(!opts.respect_privacy_markers, "a password has to come back as well");
+        // Unlike what is read for the history with the same options switched off.
+        let mut settings = Settings::default();
+        settings.capture.images = false;
+        settings.capture.html = false;
+        settings.max_clip_bytes = 10;
+        let history = ReadOptions::from_settings(&settings);
+        assert!(!history.images && !history.html && history.max_bytes == 10 && !history.include_own_writes);
+    }
+
+    #[test]
+    fn only_do_not_record_markers_are_carried_over() {
+        for name in PRIVACY_MARKERS {
+            assert!(is_carried_marker(name), "{name}");
+        }
+        assert!(is_carried_marker("CanIncludeInClipboardHistory"));
+        assert!(is_carried_marker("CanUploadToCloudClipboard"));
+        for name in ["", "public.utf8-plain-text", "public.html", "CF_UNICODETEXT", "text/plain", SELF_MARKER, "org.nspasteboard.concealedtype", "com.example.app.private-format"] {
+            assert!(!is_carried_marker(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_marker_is_never_put_back_without_data() {
+        assert_eq!(marker_bytes(&[]), vec![0]);
+        assert_eq!(marker_bytes(&[0, 0, 0, 0]), vec![0, 0, 0, 0]);
+        assert_eq!(marker_bytes(b"secret"), b"secret".to_vec());
+    }
+
+    fn sample_png() -> Vec<u8> {
+        include_bytes!("../tests/fixtures/ocr-sample.png").to_vec()
+    }
+
+    /// Text, HTML, RTF, an image and files, marked as private in two ways.
+    fn everything() -> SavedClipboard {
+        let content = ClipContent::from_text("hello")
+            .with(formats::HTML, b"<b>hello</b>".to_vec())
+            .with(formats::RTF, b"{\\rtf1 hello}".to_vec())
+            .with(formats::PNG, sample_png())
+            .with(formats::FILES, b"/tmp/a.txt\n/tmp/b c.txt".to_vec());
+        SavedClipboard {
+            content,
+            privacy_markers: vec![marker("org.nspasteboard.ConcealedType", b""), marker("CanIncludeInClipboardHistory", &[0, 0, 0, 0])],
+        }
+    }
+
+    #[test]
+    fn a_remembered_clipboard_goes_back_with_its_formats_its_markers_and_ours_last() {
+        let saved = everything();
+        let items = describe(&whole_items(&saved.content, &saved.privacy_markers, false));
+        assert_eq!(items.len(), 8, "{items:?}");
+        assert_eq!(items[0], "text hello");
+        assert_eq!(items[1], "html <b>hello</b>");
+        assert_eq!(items[2], "rtf {\\rtf1 hello}");
+        assert!(items[3].starts_with("image ("), "{}", items[3]);
+        assert_eq!(items[4], "files /tmp/a.txt|/tmp/b c.txt");
+        assert_eq!(items[5], "org.nspasteboard.ConcealedType (1 bytes)");
+        assert_eq!(items[6], "CanIncludeInClipboardHistory (4 bytes)");
+        assert_eq!(items[7], format!("{SELF_MARKER} (1 bytes)"), "so the restore is not saved as a new clip");
+    }
+
+    #[test]
+    fn on_windows_the_image_goes_back_as_the_png_format_so_that_nothing_else_is_lost() {
+        // Set as an image, clipboard-rs would wipe the text before it and drop the markers after it.
+        let saved = everything();
+        let items = describe(&whole_items(&saved.content, &saved.privacy_markers, true));
+        assert_eq!(items.len(), 8, "{items:?}");
+        assert!(items.iter().all(|item| !item.starts_with("image ")), "{items:?}");
+        assert_eq!(items[0], "text hello");
+        assert_eq!(items[1], "html <b>hello</b>");
+        assert_eq!(items[2], "rtf {\\rtf1 hello}");
+        assert_eq!(items[3], format!("PNG ({} bytes)", sample_png().len()), "the image, byte for byte");
+        assert_eq!(items[4], "files /tmp/a.txt|/tmp/b c.txt");
+        assert_eq!(items[5], "org.nspasteboard.ConcealedType (1 bytes)");
+        assert_eq!(items[6], "CanIncludeInClipboardHistory (4 bytes)");
+        assert_eq!(items[7], format!("{SELF_MARKER} (1 bytes)"));
+        // An image on its own goes back the same way: our marker has to go with it.
+        let image = ClipContent::from_png(sample_png());
+        assert_eq!(describe(&whole_items(&image, &[], true)), vec![format!("PNG ({} bytes)", sample_png().len()), format!("{SELF_MARKER} (1 bytes)")]);
+        // Without an image there is no difference between the systems.
+        let text = ClipContent::from_text("plain");
+        assert_eq!(describe(&whole_items(&text, &[], true)), describe(&whole_items(&text, &[], false)));
+    }
+
+    #[test]
+    fn an_empty_remembered_clipboard_goes_back_as_our_marker_alone() {
+        for windows in [false, true] {
+            let empty = SavedClipboard::default();
+            assert_eq!(describe(&whole_items(&empty.content, &empty.privacy_markers, windows)), vec![format!("{SELF_MARKER} (1 bytes)")]);
+            // Our own marker is written once, even if it was remembered as a marker, and a
+            // marker without a name (which Windows could not register) is left out.
+            let markers = [marker(SELF_MARKER, b"1"), marker("", b"x")];
+            assert_eq!(describe(&whole_items(&ClipContent::from_text("x"), &markers, windows)), vec!["text x".to_string(), format!("{SELF_MARKER} (1 bytes)")]);
+            // An image that cannot be decoded is left out; the rest still goes back.
+            let broken = ClipContent::from_text("x").with(formats::PNG, b"not a png".to_vec());
+            assert_eq!(describe(&whole_items(&broken, &[], windows)), vec!["text x".to_string(), format!("{SELF_MARKER} (1 bytes)")]);
+        }
+    }
+
+    #[test]
+    fn a_buffer_is_pasted_whole_and_an_image_stays_an_image() {
+        let cells = ClipContent::from_text("1\t2").with(formats::HTML, b"<table><tr><td>1<td>2</table>".to_vec()).with(formats::PNG, sample_png());
+        let picture = ClipContent::from_png(sample_png());
+        let picture_from_a_browser = ClipContent::from_png(sample_png()).with(formats::HTML, b"<img src=\"cat.png\">".to_vec());
+        let text = ClipContent::from_text("plain").with(formats::HTML, b"<p>plain</p>".to_vec());
+        let no_picture_after_all = ClipContent::from_text("plain").with(formats::PNG, Vec::new());
+        // Everywhere but on Windows a clip is written as it always was.
+        for content in [&cells, &picture, &picture_from_a_browser, &text, &no_picture_after_all] {
+            assert!(!needs_png_format(content, false));
+        }
+        // On Windows, text that comes with a picture of itself keeps the text...
+        assert!(needs_png_format(&cells, true));
+        // ...and what is an image first of all is written as every pasted image is, bitmap included.
+        assert!(!needs_png_format(&picture, true));
+        assert!(!needs_png_format(&picture_from_a_browser, true));
+        assert!(!needs_png_format(&text, true));
+        assert!(!needs_png_format(&no_picture_after_all, true));
+        // What is then written for the cells: every format, ours last, no bare image.
+        let items = describe(&whole_items(&cells, &[], true));
+        assert_eq!(items, vec!["text 1\t2".to_string(), "html <table><tr><td>1<td>2</table>".to_string(), format!("PNG ({} bytes)", sample_png().len()), format!("{SELF_MARKER} (1 bytes)")]);
+    }
+
+    #[test]
+    fn a_clip_is_written_with_the_same_formats_as_before() {
+        // `write` and `restore` share this: what a clip of the history puts on the clipboard.
+        let items = describe(&content_items(&ClipContent::from_text("plain")));
+        assert_eq!(items, vec!["text plain"]);
+        assert!(content_items(&ClipContent::new()).is_empty());
+        let files = describe(&content_items(&ClipContent::from_files(&["/tmp/a".into()])));
+        assert_eq!(files, vec!["files /tmp/a"]);
     }
 }

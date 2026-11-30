@@ -130,6 +130,19 @@ pub struct Settings {
     pub search_scopes: SearchScopes,
     /// Delay between giving focus back to the target app and sending the paste keystroke.
     pub paste_delay_ms: u64,
+    /// Copy buffers: their hot keys and options (Ditto: Options → Copy Buffers).
+    pub copy_buffers: crate::copy_buffer::CopyBufferSettings,
+    /// The language of the interface, by its code: "en", "de", "pt-BR" (Ditto `LanguageFile`,
+    /// English unless the user chooses another). See [`crate::i18n`].
+    pub language: String,
+    /// Clip compare: the diff program, if not Ditto-RS's own compare window.
+    pub compare: crate::compare::CompareSettings,
+
+    // ---- Friends -------------------------------------------------------------------
+    /// Sending clips to other computers and receiving them (Ditto: the Friends page).
+    pub network: crate::net::NetworkSettings,
+    /// "On Copy Scripts" and "On Paste Scripts" (Ditto: `CopyScriptsXml`, `PasteScriptsXml`).
+    pub scripts: crate::script::Scripts,
 }
 
 impl Default for Settings {
@@ -175,6 +188,11 @@ impl Default for Settings {
             search_mode: SearchMode::Wildcard,
             search_scopes: SearchScopes::default(),
             paste_delay_ms: 120,
+            copy_buffers: Default::default(),
+            language: crate::i18n::SOURCE_LANGUAGE.into(),
+            compare: crate::compare::CompareSettings::default(),
+            network: crate::net::NetworkSettings::default(),
+            scripts: Default::default(),
         }
     }
 }
@@ -223,6 +241,11 @@ impl Settings {
         self.window_height = self.window_height.clamp(200, 6000);
         self.paste_delay_ms = self.paste_delay_ms.min(2000);
         self.expire_days = self.expire_days.max(1);
+        self.copy_buffers.normalize();
+        self.language = crate::i18n::resolve(&self.language).into();
+        self.compare.normalize();
+        self.network.normalize();
+        self.scripts.normalize();
     }
 
     /// Whether a copy made in `app` should be saved (Ditto `CopyAppInclude`/`CopyAppExclude`).

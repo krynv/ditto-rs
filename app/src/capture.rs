@@ -59,7 +59,7 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
         log::info!("not saving a copy made in {source_app:?} (include/exclude list)");
         return None;
     }
-    match clipboard::read(&ReadOptions::from_settings(&settings)) {
+    match clipboard::read(&crate::copy_buffers::read_options(app, ReadOptions::from_settings(&settings))) {
         Ok(ReadOutcome::Content(content)) => {
             let opts = AddOptions {
                 duplicates: if settings.allow_duplicates { DuplicatePolicy::Allow } else { DuplicatePolicy::MoveToTop },
@@ -67,9 +67,11 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
                 source_app,
                 ..Default::default()
             };
+            // Ditto's "On Copy Scripts": they may change the copy or stop it from being saved.
+            let copy = crate::scripts::on_copy(app, &settings, content, opts.source_app.as_deref())?;
             let result = {
                 let mut store = st.store();
-                let result = store.add_clip(&content, &opts);
+                let result = copy.save(&mut store, &opts);
                 if result.is_ok() {
                     apply_retention(&mut store, &settings);
                 }
@@ -78,6 +80,8 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
             match result {
                 Ok(outcome) => {
                     log::debug!("saved clip: {outcome:?}");
+                    // A copy buffer may be waiting for this copy (Ditto: `OnCopyCompleted`).
+                    crate::copy_buffers::clip_saved(app, outcome.id());
                     emit_clip_captured(app, outcome.id());
                     emit_clips_changed(app);
                     // A new image is read in the background so it can be found by its text.

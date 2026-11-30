@@ -7,12 +7,22 @@
 //! * [`transform`]: the "Special Paste" text transforms.
 //! * [`imaging`]: thumbnails and combining several images into one.
 //! * [`settings`]: user options with Ditto's defaults.
+//! * [`i18n`]: the translations of the interface, carried over from Ditto's language files.
 //! * [`ditto_import`]: import of an existing Windows `Ditto.db`.
+//! * [`diff`] and [`compare`]: comparing the text of two clips, here or in an external diff program.
+//! * [`net`]: sending clips to other computers and receiving theirs, in Ditto's network protocol.
 
+pub mod copy_buffer;
+pub mod compare;
+pub mod diff;
 pub mod error;
 pub mod hash;
+pub mod i18n;
 pub mod imaging;
 pub mod model;
+pub mod qr;
+pub mod net;
+pub mod script;
 pub mod search;
 pub mod settings;
 pub mod text;

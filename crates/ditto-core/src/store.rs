@@ -257,6 +257,8 @@ impl Store {
         conn.execute_batch(&format!(
             "CREATE INDEX IF NOT EXISTS clips_image_text_pending ON clips(id) WHERE {IMAGE_TEXT_PENDING};"
         ))?;
+        // Which clip each copy buffer holds (copy_buffer.rs; Ditto's `CopyBuffers` table).
+        conn.execute_batch(crate::copy_buffer::TABLE)?;
         Ok(Self { conn })
     }
 

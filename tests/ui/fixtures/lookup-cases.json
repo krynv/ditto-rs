@@ -1,0 +1,49 @@
+{
+  "about": "One made-up catalogue and what must come out of it. Both translators are tested with this file: ui/i18n.js (tests/ui/i18n.test.mjs) and ditto_core::i18n (crates/ditto-core/src/i18n.rs), so that the interface and the program give the same text. The 'translations' are the English written backwards: no real language is meant.",
+  "catalogue": {
+    "language": { "code": "xx", "name": "Hsilgne", "english_name": "Backwards", "direction": "ltr", "translators": "Nobody" },
+    "strings": {
+      "Paste": "Etsap",
+      "Delete {count} clips?": "?spilc {count} eteleD",
+      "Moved {clip} to {group}": "{group} ot {clip} devoM",
+      "Copied {count} clips": "Spilc deipoc",
+      "Cancel": "",
+      "Blank": "   ",
+      "Search: {query}": "{query} :hcraes",
+      "{name} and {name}": "{name} dna {name}",
+      "Interface size: {percent}%": "%{percent} :ezis ecafretnI",
+      "Delete group “{name}”?": "?“{name}” puorg eteleD",
+      "Use {} and { x }": "{ x } dna {} esU",
+      "Yes": "Sey {oops}",
+      "Not text": 42,
+      "Nothing": null,
+      "A list": ["a"]
+    }
+  },
+  "cases": [
+    { "why": "a string the catalogue has", "english": "Paste", "expected": "Etsap" },
+    { "why": "a string it does not have stays English", "english": "Paste Plain Text Only", "expected": "Paste Plain Text Only" },
+    { "why": "capitals count", "english": "paste", "expected": "paste" },
+    { "why": "spaces count", "english": "Paste ", "expected": "Paste " },
+    { "why": "a placeholder is filled in the translation", "english": "Delete {count} clips?", "params": { "count": 3 }, "expected": "?spilc 3 eteleD" },
+    { "why": "the translation may put placeholders in another order", "english": "Moved {clip} to {group}", "params": { "clip": "A", "group": "B" }, "expected": "B ot A devoM" },
+    { "why": "a missing string still has its placeholders filled", "english": "Created group {name}", "params": { "name": "Tips" }, "expected": "Created group Tips" },
+    { "why": "a placeholder nobody gave a value for is left as written", "english": "Saved to {path}", "expected": "Saved to {path}" },
+    { "why": "a translation that lost its placeholder is not used", "english": "Copied {count} clips", "params": { "count": 2 }, "expected": "Copied 2 clips" },
+    { "why": "a translation with a placeholder the English lacks is not used", "english": "Yes", "params": { "oops": "x" }, "expected": "Yes" },
+    { "why": "an empty translation is no translation", "english": "Cancel", "expected": "Cancel" },
+    { "why": "nor is a blank one", "english": "Blank", "expected": "Blank" },
+    { "why": "nor a number", "english": "Not text", "expected": "Not text" },
+    { "why": "nor null", "english": "Nothing", "expected": "Nothing" },
+    { "why": "nor a list", "english": "A list", "expected": "A list" },
+    { "why": "a value is put in as it is and not read again", "english": "Search: {query}", "params": { "query": "{count}", "count": 5 }, "expected": "{count} :hcraes" },
+    { "why": "a placeholder may come twice", "english": "{name} and {name}", "params": { "name": "A" }, "expected": "A dna A" },
+    { "why": "a number as a value", "english": "Interface size: {percent}%", "params": { "percent": 125 }, "expected": "%125 :ezis ecafretnI" },
+    { "why": "text beyond ASCII", "english": "Delete group “{name}”?", "params": { "name": "Zwölf Boxkämpfer 剪贴板" }, "expected": "?“Zwölf Boxkämpfer 剪贴板” puorg eteleD" },
+    { "why": "braces that are not placeholders", "english": "Use {} and { x }", "params": { "x": "no" }, "expected": "{ x } dna {} esU" },
+    { "why": "the empty string", "english": "", "expected": "" },
+    { "why": "a name every object has", "english": "constructor", "expected": "constructor" },
+    { "why": "another", "english": "toString", "expected": "toString" },
+    { "why": "and another", "english": "__proto__", "expected": "__proto__" }
+  ]
+}

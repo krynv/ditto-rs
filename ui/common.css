@@ -161,3 +161,57 @@ kbd {
 ::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 10px; border: 2px solid var(--bg); }
 ::-webkit-scrollbar-thumb:hover { background: var(--faint); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- right to left (Hebrew, Persian) ---------------------------------------------------------
+   i18n.js puts dir="rtl" on <html>, and what is laid out with flex, grid and tables turns round
+   by itself. What a rule ties to the left or the right by name is turned round here, for all
+   three windows, so that the rules for left to right stay exactly as they are.
+
+   Text is put in order by what it says, not by the page: a clip in English, or a label there is
+   no translation for yet, reads from left to right with its full stop at its end, and one in
+   Hebrew or Persian reads from right to left. */
+:root[dir="rtl"] body, :root[dir="rtl"] body * { unicode-bidi: -webkit-plaintext; unicode-bidi: plaintext; }
+/* The words of the interface keep to the right-hand side whatever language they are in, so that
+   labels, hints and the columns of a table line up. */
+:root[dir="rtl"] body { text-align: right; }
+/* What people wrote themselves lines up by what it says as well: a clip in English starts at the left. */
+:root[dir="rtl"] .clip .text, :root[dir="rtl"] .preview-body pre, :root[dir="rtl"] .preview-body .file-line, :root[dir="rtl"] textarea,
+:root[dir="rtl"] input[type="text"], :root[dir="rtl"] .qr-name, :root[dir="rtl"] .script-pre { text-align: start; }
+/* A row of boxes with no words of its own between them has nothing to take a direction from: it
+   follows the page. */
+:root[dir="rtl"] table.friends td.actions, :root[dir="rtl"] .steps .btn, :root[dir="rtl"] .legend .key { unicode-bidi: normal; }
+/* Where the page is told to stay left to right (the two sides of a comparison), text is as ever. */
+:root[dir="rtl"] [dir="ltr"] { text-align: left; }
+:root[dir="rtl"] [dir="ltr"] * { unicode-bidi: normal; }
+/* The folder of a copied file is cut short at its beginning by being laid out right to left
+   (popup.css); that is not the direction of its text. */
+:root[dir="rtl"] .clip .file .dir { unicode-bidi: normal; text-align: right; }
+
+/* The quick-paste window. */
+:root[dir="rtl"] .titlebar { padding: 0 6px 0 4px; }
+:root[dir="rtl"] .banner .btn { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] .clip { padding: 5px 4px 5px 8px; }
+:root[dir="rtl"] .clip.cursor { box-shadow: inset -3px 0 0 var(--accent); }
+:root[dir="rtl"] .clip .num { text-align: left; }
+:root[dir="rtl"] .dialog .actions .hint { margin-right: 0; margin-left: auto; }
+
+/* The options window. */
+:root[dir="rtl"] .nav { border-right: 0; border-left: 1px solid var(--border); }
+:root[dir="rtl"] .nav button { text-align: right; }
+:root[dir="rtl"] .row .hint { padding-left: 0; padding-right: 26px; }
+:root[dir="rtl"] .warning-list { padding-left: 0; padding-right: 18px; }
+:root[dir="rtl"] .script-row { border-left: 0; border-right: 4px solid transparent; }
+:root[dir="rtl"] .script-row.selected { border-right-color: var(--accent); }
+:root[dir="rtl"] .script-pick { text-align: right; }
+:root[dir="rtl"] .script-state { text-align: left; }
+:root[dir="rtl"] table.friends th { text-align: right; }
+:root[dir="rtl"] table.friends td.actions { text-align: left; }
+:root[dir="rtl"] table.friends td.actions .btn + .btn { margin-left: 0; margin-right: 6px; }
+@media (max-width: 700px) {
+  :root[dir="rtl"] table.friends td.actions { text-align: right; }
+}
+
+/* The compare window. Its two columns of lines stay where they are: left is left. */
+:root[dir="rtl"] .note { border-left-width: 1px; border-right-width: 4px; }
+:root[dir="rtl"] .note:not(.warn) { border-left-color: var(--border); border-right-color: var(--accent); }
+:root[dir="rtl"] .legend .hint { margin-left: 0; margin-right: auto; }

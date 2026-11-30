@@ -4,11 +4,17 @@
 mod capture;
 mod cli;
 mod commands;
+mod copy_buffers;
+mod compare;
 mod hotkeys;
+mod i18n;
 mod image_text;
+mod network;
 mod paste;
 mod paths;
 mod popup;
+mod qr;
+mod scripts;
 mod state;
 mod tray;
 
@@ -110,6 +116,23 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::save_current_clipboard,
             commands::request_paste_permission,
             commands::quit,
+            qr::qr_code,
+            qr::qr_copy_image,
+            qr::qr_save_image,
+            copy_buffers::copy_buffer_put_clip,
+            i18n::list_languages,
+            i18n::language_catalogue,
+            compare::compare_clips,
+            compare::compare_result,
+            compare::compare_close,
+            compare::compare_pick_diff_app,
+            network::network_status,
+            network::network_send,
+            network::network_clear_send_to_list,
+            scripts::test_script,
+            scripts::check_script,
+            scripts::script_status,
+            scripts::script_reference,
         ])
         .setup(move |app| {
             if quit {
@@ -125,6 +148,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
             let handle = app.handle().clone();
+            scripts::init(&handle);
             popup::create_popup(&handle)?;
             if let Some(percent) = zoom {
                 // `--zoom` on the launch that starts the app.
@@ -136,6 +160,9 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             if let Err(e) = hotkeys::init(&handle) {
                 log::error!("global hotkeys are unavailable: {e}");
             }
+            if let Err(e) = copy_buffers::init(&handle) {
+                log::error!("copy buffers are unavailable: {e}");
+            }
             hotkeys::register_all(&handle);
             if let Err(e) = capture::start(&handle) {
                 log::error!("clipboard monitoring is unavailable: {e}");
@@ -143,6 +170,8 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             if let Err(e) = image_text::start(&handle) {
                 log::error!("text in images will not be searchable: {e}");
             }
+            compare::init(&handle);
+            network::init(&handle);
             let settings = handle.state::<AppState>().settings();
             if let Err(e) = commands::apply_autostart(&handle, settings.start_on_login) {
                 log::warn!("start on login: {e}");

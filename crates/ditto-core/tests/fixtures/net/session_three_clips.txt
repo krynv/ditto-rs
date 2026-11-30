@@ -1,0 +1,10 @@
+clip desc=426f6c6420c3a9 computer=DESKTOP-ABC1234 ip=10.0.0.7 manual=0 respondPort=23444
+format name=CF_TEXT size=7 sha256=5f35ccc2c89149dc918a180d60d4a439705318c1c2239e17e6cad88a4cfebd26
+format name=Rich Text Format size=27 sha256=385a39ea6e33585ddf280606411585a957347c0fa2812b046c2dba0b191518a0
+format name=CF_UNICODETEXT size=14 sha256=8fe40c570714ba3f9336fd1288b4a35d50fc4b11c258bb9a9c0386a83bebae72
+format name=HTML Format size=190 sha256=1d91ad3744dc4326f06a25dc48c07a24274ff90586413bb76d20a827449b6fdd
+clip desc=43465f444942 computer=DESKTOP-ABC1234 ip=10.0.0.7 manual=0 respondPort=23444
+format name=CF_DIB size=56 sha256=940a63d6f6d4d06b480ca0fe1a1c599c3f4ae4bc56d820c062d078254f7f6551
+clip desc=48656c6c6f2066726f6d20446974746f computer=DESKTOP-ABC1234 ip=10.0.0.7 manual=0 respondPort=23444
+format name=CF_UNICODETEXT size=60 sha256=9a011b35f061da8184156c684b1ffc49eac39ef1139ae1ea359ca127b5c992cc
+kept 3

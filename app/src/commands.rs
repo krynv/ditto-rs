@@ -193,7 +193,7 @@ pub fn update_clip_text(app: AppHandle, id: i64, text: String) -> CmdResult<()> 
 #[tauri::command(rename_all = "snake_case")]
 pub fn new_clip(app: AppHandle, text: String, group_id: Option<i64>) -> CmdResult<i64> {
     if text.is_empty() {
-        return Err("the clip is empty".into());
+        return Err(crate::i18n::translator(&app).t("the clip is empty").into());
     }
     let st = state(&app);
     let opts = AddOptions {
@@ -329,9 +329,17 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
     {
         hotkeys::parse(hk)?;
     }
+    crate::copy_buffers::validate(&settings)?;
     let st = state(&app);
     let old_zoom = st.settings().ui_zoom;
+    let old_language = st.settings().language;
     let mut saved = st.set_settings(settings).map_err(err)?;
+    if saved.language != old_language {
+        // The windows follow through the settings-changed event; the tray menu and the title of
+        // the options window are the program's own.
+        tray::retranslate(&app);
+        popup::retranslate(&app);
+    }
     if saved.ui_zoom != old_zoom {
         // "Reset to Defaults" can change the interface size; the windows are resized to match.
         popup::zoom_changed(&app, old_zoom);
@@ -339,7 +347,7 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
     }
     let mut warnings = hotkeys::register_all(&app);
     if let Err(e) = apply_autostart(&app, saved.start_on_login) {
-        warnings.push(format!("Start on login: {e}"));
+        warnings.push(crate::i18n::translator(&app).t_with("Start on login: {error}", &[("error", &e)]));
     }
     if capture::apply_retention(&mut st.store(), &saved) > 0 {
         emit_clips_changed(&app);
@@ -381,7 +389,9 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn reset_settings(app: AppHandle) -> CmdResult<SaveSettingsResult> {
-    save_settings(app, Settings::default())
+    // The scripts are the user's own work, not an option: a reset leaves them alone.
+    let scripts = state(&app).settings().scripts;
+    save_settings(app, Settings { scripts, ..Settings::default() })
 }
 
 // ---- app / database -----------------------------------------------------------------
@@ -471,11 +481,12 @@ pub fn clear_history(app: AppHandle) -> CmdResult<usize> {
 /// Pick a Ditto.db with a file dialog and import it.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn import_ditto_database(app: AppHandle) -> CmdResult<Option<ImportReport>> {
+    let tr = crate::i18n::translator(&app);
     let Some(path) = app
         .dialog()
         .file()
-        .set_title("Import a Ditto database (Ditto.db)")
-        .add_filter("Ditto database", &["db"])
+        .set_title(tr.t("Import a Ditto database (Ditto.db)"))
+        .add_filter(tr.t("Ditto database"), &["db"])
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -498,16 +509,17 @@ pub fn import_from(app: &AppHandle, path: &std::path::Path) -> CmdResult<ImportR
 
 /// Tray menu entry: run the import and report the result in a message box.
 pub fn import_ditto_with_dialog(app: &AppHandle) {
-    let Some(path) = app.dialog().file().set_title("Import a Ditto database (Ditto.db)").add_filter("Ditto database", &["db"]).blocking_pick_file()
+    let tr = crate::i18n::translator(app);
+    let Some(path) = app.dialog().file().set_title(tr.t("Import a Ditto database (Ditto.db)")).add_filter(tr.t("Ditto database"), &["db"]).blocking_pick_file()
     else {
         return;
     };
     let message = match path.into_path().map_err(err).and_then(|p| import_from(app, &p)) {
-        Ok(r) => format!(
-            "Imported {} clip(s) and {} group(s).\n{} duplicate(s) and {} clip(s) without a supported format were skipped.",
-            r.clips_imported, r.groups_imported, r.duplicates_skipped, r.unsupported_skipped
+        Ok(r) => tr.t_with(
+            "Imported {clips} clip(s) and {groups} group(s).\n{duplicates} duplicate(s) and {unsupported} clip(s) without a supported format were skipped.",
+            &[("clips", &r.clips_imported), ("groups", &r.groups_imported), ("duplicates", &r.duplicates_skipped), ("unsupported", &r.unsupported_skipped)],
         ),
-        Err(e) => format!("Import failed: {e}"),
+        Err(e) => tr.t_with("Import failed: {error}", &[("error", &e)]),
     };
     app.dialog().message(message).title("Ditto-RS").kind(MessageDialogKind::Info).show(|_| {});
 }
@@ -516,12 +528,13 @@ pub fn import_ditto_with_dialog(app: &AppHandle) {
 #[tauri::command(rename_all = "snake_case")]
 pub async fn save_clip_to_file(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
     let content = state(&app).store().content(id).map_err(err)?;
+    let tr = crate::i18n::translator(&app);
     let (bytes, ext, filter) = match content.kind() {
-        ClipKind::Image => (content.png().unwrap_or_default().to_vec(), "png", "PNG image"),
+        ClipKind::Image => (content.png().unwrap_or_default().to_vec(), "png", tr.t("PNG image")),
         _ => match (content.plain_text(), content.html()) {
-            (Some(t), _) => (t.into_bytes(), "txt", "Text"),
+            (Some(t), _) => (t.into_bytes(), "txt", tr.t("Text")),
             (None, Some(h)) => (h.as_bytes().to_vec(), "html", "HTML"),
-            _ => return Err("this clip has nothing that can be saved to a file".into()),
+            _ => return Err(tr.t("this clip has nothing that can be saved to a file").into()),
         },
     };
     let Some(path) = app.dialog().file().set_file_name(format!("clip-{id}.{ext}")).add_filter(filter, &[ext]).blocking_save_file() else {

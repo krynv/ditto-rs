@@ -9,6 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, mpsc};
 
+use ditto_core::i18n::mark;
 use ditto_core::store::ListScope;
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
@@ -25,6 +26,8 @@ pub enum HotkeyAction {
     /// 0-based position in the main list.
     PastePosition(usize),
     PasteClip(i64),
+    /// The Copy, Paste or Cut hot key of a copy buffer (0-based).
+    CopyBuffer(usize, ditto_core::copy_buffer::BufferAction),
 }
 
 struct HotkeyManager {
@@ -36,6 +39,12 @@ struct HotkeyManager {
 // the main thread, which is what the platform implementations require.
 unsafe impl Send for HotkeyManager {}
 unsafe impl Sync for HotkeyManager {}
+
+/// The paste positions as Ditto names them.
+const POSITIONS: [&str; 10] = [
+    mark("Position 1"), mark("Position 2"), mark("Position 3"), mark("Position 4"), mark("Position 5"),
+    mark("Position 6"), mark("Position 7"), mark("Position 8"), mark("Position 9"), mark("Position 10"),
+];
 
 /// Parse an accelerator such as `Ctrl+Shift+KeyV`, `Super+Backquote` or `Ctrl+IntlBackslash`.
 pub fn parse(accelerator: &str) -> Result<HotKey, String> {
@@ -73,15 +82,20 @@ fn on_main_thread<T: Send + 'static>(app: &AppHandle, f: impl FnOnce(&HotkeyMana
 pub fn register_all(app: &AppHandle) -> Vec<String> {
     let st = state(app);
     let settings = st.settings();
+    // The names the problems are reported under, in the user's language.
+    let tr = crate::i18n::translator(app);
 
     let mut wanted: Vec<(String, HotkeyAction, String)> = Vec::new();
-    wanted.push((settings.hotkey_activate.clone(), HotkeyAction::ShowPopup, "Activate Ditto".into()));
-    wanted.push((settings.hotkey_text_only_paste.clone(), HotkeyAction::TextOnlyPaste, "Text Only Paste".into()));
+    wanted.push((settings.hotkey_activate.clone(), HotkeyAction::ShowPopup, tr.t("Activate Ditto").into()));
+    wanted.push((settings.hotkey_text_only_paste.clone(), HotkeyAction::TextOnlyPaste, tr.t("Text Only Paste").into()));
     for (i, hk) in settings.position_hotkeys.iter().enumerate() {
-        wanted.push((hk.clone(), HotkeyAction::PastePosition(i), format!("Position {}", i + 1)));
+        // Ditto's own ten labels, so that its translations of them apply.
+        let label = POSITIONS.get(i).map_or_else(|| format!("Position {}", i + 1), |english| tr.t(english).to_string());
+        wanted.push((hk.clone(), HotkeyAction::PastePosition(i), label));
     }
+    wanted.extend(crate::copy_buffers::global_hotkeys(&settings));
     match st.store().hotkey_clips() {
-        Ok(clips) => wanted.extend(clips.into_iter().map(|(id, hk)| (hk, HotkeyAction::PasteClip(id), format!("Clip {id}")))),
+        Ok(clips) => wanted.extend(clips.into_iter().map(|(id, hk)| (hk, HotkeyAction::PasteClip(id), tr.t_with("Clip {id}", &[("id", &id)])))),
         Err(e) => log::warn!("could not read clip hotkeys: {e}"),
     }
 
@@ -94,7 +108,7 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         }
         match parse(&accelerator) {
             Ok(hotkey) if !seen.insert(hotkey.id()) => {
-                problems.push(format!("{label}: {accelerator} is already used by another Ditto-RS hotkey"));
+                problems.push(tr.t_with("{label}: {accelerator} is already used by another Ditto-RS hotkey", &[("label", &label), ("accelerator", &accelerator)]));
             }
             Ok(hotkey) => parsed.push((hotkey, action, label, accelerator)),
             Err(e) => problems.push(format!("{label}: {e}")),
@@ -117,13 +131,13 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
                     registered.push(hotkey);
                     actions.insert(hotkey.id(), action);
                 }
-                Err(e) => failures.push(format!("{label}: could not register {accelerator} ({e})")),
+                Err(e) => failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &e)])),
             }
         }
         (actions, failures)
     });
     let (actions, failures) =
-        outcome.unwrap_or_else(|| (HashMap::new(), vec!["global hotkeys are unavailable on this system".into()]));
+        outcome.unwrap_or_else(|| (HashMap::new(), vec![tr.t("global hotkeys are unavailable on this system").into()]));
     problems.extend(failures);
     for p in &problems {
         log::warn!("hotkey: {p}");
@@ -150,6 +164,7 @@ fn on_hotkey(app: &AppHandle, id: u32) {
             }
         }
         HotkeyAction::PasteClip(id) => run_paste(app, id, Some(true)),
+        HotkeyAction::CopyBuffer(buffer, action) => crate::copy_buffers::on_hotkey(app, buffer, action),
     }
 }
 
