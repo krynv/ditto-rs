@@ -160,7 +160,7 @@ properties.
 - **Windows**: behaves like Ditto. Focus is restored with `SetForegroundWindow`, with
   `AttachThreadInput` as a fallback. Text in images is read with Windows' built-in text
   recognition, in the languages whose packs are installed (Settings → Time & language →
-  Language & region).
+  Language & region), except Russian.
 
 Data lives in `%APPDATA%\Ditto-RS`, `~/Library/Application Support/Ditto-RS` or
 `~/.local/share/Ditto-RS`. Put an empty file named `portable` next to the executable to keep it

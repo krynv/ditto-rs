@@ -8,8 +8,9 @@ use windows::Graphics::Imaging::{
 };
 use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+use windows::System::UserProfile::GlobalizationPreferences;
 
-use super::{Status, second_pass_scale};
+use super::{Status, left_out, second_pass_scale};
 use crate::{PlatformError, Result};
 
 const NO_LANGUAGE: &str = mark("No text recognition language is installed. Add one in Settings → Time & language → \
@@ -24,9 +25,14 @@ impl From<windows::core::Error> for PlatformError {
 /// An engine for the user's languages, or failing that for any installed OCR language.
 /// (`TryCreate…` returns null, which the bindings report as an error, when there is none.)
 fn engine() -> Option<OcrEngine> {
-    OcrEngine::TryCreateFromUserProfileLanguages().ok().or_else(|| {
-        let languages = OcrEngine::AvailableRecognizerLanguages().ok()?;
-        languages.into_iter().find_map(|language| OcrEngine::TryCreateFromLanguage(&language).ok())
+    let wanted = |language: &Language| language.LanguageTag().is_ok_and(|tag| !left_out::is_language(&tag.to_string()));
+    let chosen = OcrEngine::TryCreateFromUserProfileLanguages().ok();
+    // Windows takes the first of the user's languages it can read. When that is one that is left
+    // out, the next of theirs is taken, and failing that any other that is installed.
+    chosen.filter(|engine| engine.RecognizerLanguage().is_ok_and(|language| wanted(&language))).or_else(|| {
+        let own = GlobalizationPreferences::Languages().ok().into_iter().flatten().filter_map(|tag| Language::CreateLanguage(&tag).ok());
+        let installed = OcrEngine::AvailableRecognizerLanguages().ok().into_iter().flatten();
+        own.chain(installed).filter(wanted).find_map(|language| OcrEngine::TryCreateFromLanguage(&language).ok())
     })
 }
 

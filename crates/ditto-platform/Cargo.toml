@@ -44,6 +44,7 @@ windows = { version = "0.62", features = [
     "Globalization",
     "Graphics_Imaging",
     "Media_Ocr",
+    "System_UserProfile",
     "Storage_Streams",
 ] }
 
