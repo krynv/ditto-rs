@@ -1,0 +1,112 @@
+/* Options > Scripts (Ditto's script editor). Everything wraps and nothing has a fixed width,
+   so the page keeps working in a narrow window and at every interface size. */
+
+/* A long word (an address, a function name) breaks instead of pushing the page sideways. */
+.scripts p, .scripts dd, .scripts label, .scripts summary { overflow-wrap: anywhere; }
+
+.script-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--border); }
+.script-tab {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  padding: 6px 12px;
+  cursor: pointer;
+  color: var(--text);
+}
+.script-tab:hover { background: var(--surface-2); }
+/* The chosen list is marked by weight and by the bar under it, not by colour alone. */
+.script-tab[aria-selected="true"] { font-weight: 700; border-bottom-color: var(--accent); background: var(--surface); }
+.script-tab:focus-visible, .script-pick:focus-visible, .script-reference > summary:focus-visible, .script-pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.script-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.script-list.long { max-height: 22em; overflow-y: auto; }
+.script-list > .hint { margin: 6px; }
+.script-row { display: flex; align-items: center; gap: 8px; padding: 1px 6px; border-left: 4px solid transparent; border-radius: 5px; }
+.script-row.selected { background: var(--accent-soft-2); border-left-color: var(--accent); }
+.script-row > input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.script-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  padding: 5px 3px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.script-name { overflow-wrap: anywhere; }
+.script-row.selected .script-name { font-weight: 700; }
+.script-about { color: var(--muted); overflow-wrap: anywhere; }
+.script-state { flex: none; max-width: 45%; font-size: 12px; color: var(--muted); text-align: right; }
+.script-state.bad { color: var(--danger); font-weight: 600; }
+
+.script-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 32px; }
+.script-field + .script-field { margin-top: 4px; }
+.script-field > label:not(.check) { flex: 0 1 8em; }
+.script-field > input[type="text"] { flex: 1 1 14em; min-width: 0; }
+.script-label, .script-caption { display: block; margin: 10px 0 4px; font-weight: 600; }
+
+.script-code, .script-sample {
+  display: block;
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.45;
+  tab-size: 4;
+  resize: vertical;
+}
+.script-code { min-height: 8em; white-space: pre; overflow: auto; }
+.script-sample { min-height: 3.5em; }
+
+.script-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 4px 0; font-size: 12px; }
+.script-found { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; flex: 1 1 14em; min-width: 0; }
+.script-caret { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.script-bad { color: var(--danger); font-weight: 600; overflow-wrap: anywhere; }
+.script-good { font-weight: 600; }
+.script-last { margin-top: 6px; }
+.script-last > p, .script-output > p { margin: 2px 0 6px; overflow-wrap: anywhere; }
+
+.script-output { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.script-pre {
+  margin: 2px 0 8px;
+  padding: 6px 8px;
+  max-height: 16em;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.45;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.script-reference > summary { cursor: pointer; font-weight: 600; border-radius: 4px; }
+.script-reference[open] > summary { margin-bottom: 8px; }
+.script-reference h3 { margin: 16px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.script-ref { margin: 0; }
+.script-ref dt { margin-top: 8px; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.script-ref dd { margin: 1px 0 0 1.4em; }
+.script-example { margin: 0 0 14px; }
+/* Buttons with long labels wrap in a very narrow window. */
+.scripts .btn { white-space: normal; }
