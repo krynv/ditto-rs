@@ -1,0 +1,48 @@
+/* "View as QRCode" (qr.js). The code is black on white in both themes: scanners need it so. */
+.qr-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* The room for the code. qr.js sizes and places the picture in it, on whole screen pixels. In
+   a window too small for everything, the name gives way before the code does. */
+.qr-frame {
+  flex: 1 1 116px;
+  min-height: 48px;
+  position: relative;
+  overflow: hidden;
+}
+.qr-picture {
+  position: absolute;
+  display: block;
+  background: #fff;
+  /* Modules keep hard edges at any size (the last one a browser knows wins). */
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+/* The clip's description under its code, as in Ditto. Two lines of it at most, whatever the
+   list shows (Ditto's default): the room is for the code. */
+.qr-name {
+  flex: 0 100 auto;
+  min-height: 0;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  tab-size: 4;
+}
+.qr-note {
+  flex: none;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Focus rests on the dialog itself after a click on the code; the buttons show their own ring. */
+.dialog.qr-dialog:focus { outline: none; }
+.dialog.qr-dialog .actions { flex-wrap: wrap; }
