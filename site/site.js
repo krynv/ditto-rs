@@ -86,7 +86,7 @@
   // Where there is room and motion is allowed, the tour is held in view while the page scrolls
   // through it: on a wide screen its steps are listed beside the scene with the current one
   // open, on a narrow one the current step sits on top of the scene. The scene changes with
-  // the scrolling. It does not jump to where the page has scrolled to: it eases toward it, so
+  // the scrolling. It does not jump to where the page has scrolled to: it eases towards it, so
   // it moves smoothly however the scrolling arrives (a wheel, a trackpad, the keyboard, a
   // finger). Otherwise each step shows its own picture, which is also what the page does
   // without this script. The styles that read these values are under "tour" in style.css.

@@ -10,7 +10,7 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 [![Latest release](https://img.shields.io/github/v/release/krynv/ditto-rs?style=flat-square&color=5a57d6&label=release)](https://github.com/krynv/ditto-rs/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/krynv/ditto-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/krynv/ditto-rs/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%2C%20macOS%20and%20Linux-5a57d6?style=flat-square)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
+[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
 
 [**⬇ Download**](https://github.com/krynv/ditto-rs/releases/latest) &nbsp;-&nbsp; [**Website and live demo**](https://krynv.github.io/ditto-rs/) &nbsp;-&nbsp; [Features](#features) &nbsp;-&nbsp; [Keyboard](#keyboard) &nbsp;-&nbsp; [Build from source](#build-from-source)
 
@@ -60,7 +60,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - **Paste where you were**: focus goes back to the previous app and the paste keystroke is sent
   for you. **Shift + Enter** pastes plain text.
 - **Special Paste**: UPPER / lower / Capitalise / Sentence / Invert case, trim, CamelCase,
-  ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycemia, Posixify
+  ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycaemia, Posixify
   paths and combine several images side by side or stacked.
 - **Multi-paste**: select several clips and paste them together (your separator, oldest first).
 - **Organise**: sticky clips pinned to the top, groups and sub-groups, manual ordering, titles,
@@ -178,7 +178,7 @@ site/                  the website; its live demo runs the files in ui/ (tools/b
 Network sync between computers ("Send To"), copy buffers, scripting, clip compare, QR codes,
 translations and notarised macOS builds. Contributions are welcome!
 
-## Credits & license
+## Credits & licence
 
 Ditto-RS re-creates [Ditto](https://github.com/sabrogden/Ditto) by Scott Brogden and contributors
 in Rust, working from Ditto's source code and feature list. It is a separate project and is not

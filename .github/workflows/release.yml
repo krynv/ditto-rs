@@ -51,7 +51,7 @@ jobs:
           releaseBody: |
             Download the installer for your system below.
 
-            - **macOS** (Apple silicon & Intel): `.dmg`. The app is not notarized yet: after the first launch attempt, choose System Settings → Privacy & Security → Open Anyway, then allow Accessibility access when asked.
+            - **macOS** (Apple silicon & Intel): `.dmg`. The app is not notarised yet: after the first launch attempt, choose System Settings → Privacy & Security → Open Anyway, then allow Accessibility access when asked.
             - **Windows**: `-setup.exe` or `.msi`. SmartScreen may ask you to confirm: More info → Run anyway.
             - **Linux**: `.AppImage`, `.deb` or `.rpm`.
           releaseDraft: true

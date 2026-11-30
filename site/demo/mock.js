@@ -282,7 +282,7 @@
     ['add_one_line_feed', 'Paste + One Line Feed', (s) => `${s}\n`],
     ['add_two_line_feeds', 'Paste + Two Line Feeds', (s) => `${s}\n\n`],
     ['add_current_time', 'Paste + Current Time', (s) => `${s}\n${new Date().toLocaleString()}`],
-    ['typoglycemia', 'Typoglycemia', (s) => words(s, (w) => {
+    ['typoglycemia', 'Typoglycaemia', (s) => words(s, (w) => {
       if (w.length <= 3) return w;
       const inner = [...w.slice(1, -1)].sort(() => Math.random() - 0.5).join('');
       return w[0] + inner + w[w.length - 1];
