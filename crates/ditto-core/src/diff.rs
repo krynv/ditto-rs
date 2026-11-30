@@ -1396,7 +1396,7 @@ mod tests {
 
         // Text without spaces between words is compared character by character.
         assert_eq!(rows(&cmp("日本語のテキスト", "日本語のテスト")), ["日本語の[テキスト] | 日本語の[テスト]"]);
-        assert_eq!(rows(&cmp("Привет, мир", "Привет, мир!")), ["Привет, мир | Привет, мир[!]"]);
+        assert_eq!(rows(&cmp("Привіт, світе", "Привіт, світе!")), ["Привіт, світе | Привіт, світе[!]"]);
         assert_eq!(rows(&cmp("שלום עולם", "שלום לכולם")), ["שלום [עולם] | שלום [לכולם]"]);
     }
 
