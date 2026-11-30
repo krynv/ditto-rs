@@ -1,0 +1,9 @@
+/* The "Copy Buffers" page of the options window (copy_buffers.js). */
+
+/* A buffer's three hot keys and its checkbox: side by side where there is room, one below the
+   other where there is not (a narrow window, a large interface size or a large text size).
+   Sizes are in em so that they follow the text. */
+.buffer-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 6px 18px; }
+.buffer-keys .row { flex-wrap: nowrap; margin-top: 0; }
+.buffer-keys .row > .label { flex: 0 0 4.5em; min-width: 4.5em; }
+.buffer-keys .hotkey-input { flex: 1; min-width: 0; }
