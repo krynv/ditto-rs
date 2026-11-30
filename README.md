@@ -67,13 +67,33 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
   "never auto delete" and *quick-paste text* to find a clip by a short name.
 - **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
   its own global hotkey or paste the clipboard as plain text.
-- **Private by design**: nothing leaves your machine. Copies that password managers mark as secret
-  are skipped and you can exclude apps by name.
+- **Send To your other computers**: add them as friends in *Options → Friends*, then use
+  *Send To* in a clip's menu or tick *Send All Copies* to pass every copy on as it is made. It
+  works between Windows, macOS and Linux in any mix. Ditto-RS speaks Ditto's own network protocol
+  and encryption, so the original Ditto on Windows can be a friend too. Receiving is off until you
+  switch it on and there is no built-in password.
+- **Copy buffers**: five extra clipboards, each with its own Copy, Cut and Paste hotkey. Copy into
+  buffer 2 in one app and paste it in another: the normal clipboard is left as it was.
+- **Compare two clips**: select two text clips and choose *Compare* to see them side by side with
+  the changed words marked. If you would rather use your own diff program, as Ditto does, name it
+  in *Options → Quick Paste*.
+- **QR codes**: *View as QRCode* shows a clip's text as a QR code for a phone to scan. The code is
+  made on your own computer.
+- **Scripts**: Ditto's *On Copy Scripts* and *On Paste Scripts* work here too. They are small
+  ChaiScript programs that look at a clip, change it, file it in a group or stop it from being
+  saved. A script made for Ditto runs unchanged. Scripts cannot reach files, the network or other
+  programs.
+- **Private by design**: your history stays on your own disk. Nothing is sent anywhere unless you
+  set up *Send To* for computers you name. Copies that password managers mark as secret are
+  skipped and you can exclude apps by name.
 - **Moving from Ditto?** *Options → Database → Import Ditto Database…* brings over your clips,
   groups, sticky clips, quick-paste text and hotkeys from `Ditto.db`.
 - **Easy on the eyes**: an *Interface size* setting makes everything larger or smaller at once,
   from 75% to 300%: text, pictures and both windows. **Ctrl/⌘ +** and **Ctrl/⌘ -** do the same
   from the keyboard.
+- **Languages**: choose one of the 29 languages Ditto ships in *Options → General*. The
+  translations are the work of Ditto's translators and cover the text the two programs share. The
+  rest is shown in English.
 - Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
   backup and compact.
 
@@ -97,6 +117,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 | <kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd> | Edit the clip |
 | <kbd>Alt</kbd> + <kbd>Enter</kbd> | Clip properties |
 | <kbd>Ctrl</kbd> + <kbd>N</kbd> | New clip |
+| <kbd>Ctrl</kbd> + <kbd>F2</kbd> | Compare the two selected clips |
 | <kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd> | New group from the selection / new group |
 | <kbd>Ctrl</kbd> + <kbd>G</kbd> | Switch group |
 | <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Keep the window open |
@@ -105,13 +126,15 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 | <kbd>Esc</kbd> | Clear the search, then close |
 
 On macOS, <kbd>⌘</kbd> works wherever <kbd>Ctrl</kbd> is listed. Right-click a clip for everything
-else: Special Paste, clip order, sticky clips, groups and quick properties.
+else: Special Paste, Compare, View as QRCode, Send To, clip order, sticky clips, groups and quick
+properties.
 
 ## Platform notes
 
 - **macOS**: pasting needs *Accessibility* access (System Settings → Privacy & Security →
   Accessibility). Until it is granted, clips are copied and you paste with ⌘V yourself.
-  Text in images is read with Apple Vision.
+  Text in images is read with Apple Vision. The first time you send a clip to another computer,
+  macOS asks whether Ditto-RS may reach devices on your local network.
 - **Linux (X11)**: everything works. **Wayland**: apps cannot register global hotkeys or move
   focus, so bind `ditto-rs --show` to a shortcut in your desktop's keyboard settings. Clipboard
   history works where the compositor supports the data-control protocol. To search the text in
@@ -152,7 +175,8 @@ Requires Rust 1.85+ and, on Linux,
 
 ```sh
 git clone https://github.com/krynv/ditto-rs && cd ditto-rs
-cargo test --workspace     # unit tests for storage, search, transforms, import, …
+cargo test --workspace     # storage, search, transforms, import, network, scripts, compare, …
+node --test tests/ui/      # the interface's own tests and the translation tools (no npm packages)
 cargo run -p ditto-rs      # run the app
 ```
 
@@ -166,21 +190,27 @@ builds every platform and attaches the installers to a draft GitHub Release for 
 ## Project layout
 
 ```
-crates/ditto-core      clip model, SQLite history, search, Special Paste, settings, Ditto.db import
+crates/ditto-core      clip model, SQLite history, search, Special Paste, settings, Ditto.db import,
+                       Ditto's network protocol, the script engine, compare, QR codes, copy buffers
 crates/ditto-platform  clipboard read/write/watch, focus tracking, paste keystroke, text recognition (per-OS code)
-app/                   Tauri 2 shell: tray, hotkeys, windows, capture loop, paste flow, CLI
-ui/                    quick-paste and options windows (plain HTML/CSS/JS, no build step)
+app/                   Tauri 2 shell: tray, hotkeys, windows, capture loop, paste flow, network, CLI
+ui/                    quick-paste, options and compare windows (plain HTML/CSS/JS, no build step);
+                       ui/lang holds the translations
+tests/                 tests of the interface scripts and of the translation tools
+tools/                 website build, icons and the tools that make ui/lang from Ditto's language files
 site/                  the website; its live demo runs the files in ui/ (tools/build-site.sh)
 ```
 
 ## Roadmap
 
-Network sync between computers ("Send To"), copy buffers, scripting, clip compare, QR codes,
-translations and notarised macOS builds. Contributions are welcome!
+Copied files over the network (Ditto's remote files), import and export of single clips, custom
+clipboard formats, shortcuts you can reassign inside the window, fuller translations and notarised
+macOS builds. Contributions are welcome!
 
 ## Credits & licence
 
 Ditto-RS re-creates [Ditto](https://github.com/sabrogden/Ditto) by Scott Brogden and contributors
 in Rust, working from Ditto's source code and feature list. It is a separate project and is not
 affiliated with Ditto. Like Ditto, it is licensed under the
-[GNU General Public License v3.0](LICENSE).
+[GNU General Public License v3.0](LICENSE). The translations in `ui/lang` are the work of Ditto's
+translators, who are named in each file and beside the language list in the options.
