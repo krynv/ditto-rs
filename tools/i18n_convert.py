@@ -82,8 +82,7 @@ LANGUAGES = {
     "Ukrainian": ("uk", "Українська", "Ukrainian", "ltr"),
 }
 SOURCE_FILE = "English"
-# Files of Ditto that Ditto-RS does not offer, by its owner's choice. They are passed over in silence.
-LEFT_OUT = {"Russian"}
+LEFT_OUT = {"Russian", "Belarusian"}
 
 # When two items of a file fit one of our strings equally well but are translated differently,
 # the one from the section higher in this list is taken (menus first: most of our labels are

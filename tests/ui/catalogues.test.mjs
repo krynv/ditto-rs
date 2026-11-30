@@ -56,9 +56,8 @@ function written(key) {
   return [`'${escaped("'")}'`, `"${escaped('"')}"`, `\`${escaped('`')}\``, `>${key}<`];
 }
 
-test('there is a catalogue for every language of Ditto but English and Russian', () => {
+test('there is a catalogue for every language that is offered', () => {
   assert.equal(catalogues.length, 28);
-  // Russian is left out by the owner's choice; Ukrainian is offered.
   assert.ok(!catalogues.some((c) => c.code === 'ru') && !index.languages.some((l) => l.code === 'ru'));
   assert.ok(catalogues.some((c) => c.code === 'uk') && index.languages.some((l) => l.code === 'uk'));
   assert.deepEqual(catalogues.map((c) => c.code), [...new Set(catalogues.map((c) => c.code))], 'no code twice');

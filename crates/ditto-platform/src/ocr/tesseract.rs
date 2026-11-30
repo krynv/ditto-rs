@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use ditto_core::imaging;
 use ditto_core::model::png_dimensions;
 
-use super::{Status, left_out};
+use super::{Status, languages as names};
 use crate::{PlatformError, Result};
 
 const PROGRAM: &str = "tesseract";
@@ -58,7 +58,7 @@ fn parse_languages(listing: &str) -> Vec<String> {
 /// English plus the language of the user's locale. Every extra language makes Tesseract
 /// slower and less accurate, so the other installed ones are left out.
 fn choose_languages(installed: &[String], locale: Option<&str>) -> Vec<String> {
-    let installed: Vec<&String> = installed.iter().filter(|l| !left_out::is_language(l)).collect();
+    let installed: Vec<&String> = installed.iter().filter(|l| names::is_read(l)).collect();
     let has = |code: &str| installed.iter().any(|l| *l == code);
     let mut chosen = Vec::new();
     if has("eng") {
@@ -272,12 +272,11 @@ mod tests {
     }
 
     #[test]
-    fn russian_is_never_used() {
+    fn only_languages_that_are_read_are_chosen() {
         let installed = |list: &[&str]| list.iter().map(|l| l.to_string()).collect::<Vec<_>>();
         let all = installed(&["rus", "eng", "ukr"]);
         assert_eq!(choose_languages(&all, Some("ru_RU.UTF-8")), ["eng"]);
         assert_eq!(choose_languages(&all, Some("uk_UA.UTF-8")), ["eng", "ukr"]);
-        // Not as the only one left either: then there is none, and the options say so.
         assert_eq!(choose_languages(&installed(&["rus", "ukr"]), Some("ru_RU.UTF-8")), ["ukr"]);
         assert!(choose_languages(&installed(&["rus"]), None).is_empty());
         assert_eq!(tesseract_code("ru_RU.UTF-8"), None);

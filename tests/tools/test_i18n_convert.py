@@ -503,7 +503,7 @@ class MachineTranslations(unittest.TestCase):
 
 
 class LeftOut(unittest.TestCase):
-    def test_russian_is_passed_over_in_silence(self):
+    def test_files_that_are_not_offered(self):
         self.assertNotIn("Russian", convert.LANGUAGES)
         with tempfile.TemporaryDirectory() as folder:
             for name in ("Czech", "English"):

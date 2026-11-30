@@ -9,7 +9,7 @@
 
 use crate::Result;
 
-mod left_out;
+mod languages;
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
 mod tesseract;
 #[cfg(target_os = "macos")]
@@ -75,7 +75,7 @@ pub fn recognize_png(png: &[u8]) -> Result<String> {
         let _ = png;
         return Err(crate::PlatformError::Unsupported("text recognition is not supported on this system"));
     };
-    Ok(tidy(&left_out::without(&text)))
+    Ok(tidy(&languages::keep(&text)))
 }
 
 /// Trim every line and drop the empty ones.
