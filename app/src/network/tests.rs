@@ -656,11 +656,13 @@ fn the_listener_follows_the_settings() {
     assert!(status.status.starts_with("Not listening: “not-an-address” is not an IPv4 address"), "{}", status.status);
     assert!(!is_port_open(second));
 
-    // Dropping the node closes the port too.
+    // Dropping the node closes the port too. Not always at once: the thread that serves the
+    // connection just made to see whether the port is open holds the node until it is done.
+    // Binding tells without another connection.
     here.configure(|net| net.bind_address = "127.0.0.1".into());
     assert!(is_port_open(second));
     drop(here);
-    assert!(!is_port_open(second));
+    wait_until("the port is closed", || TcpListener::bind(local(second)).is_ok());
 }
 
 #[test]
