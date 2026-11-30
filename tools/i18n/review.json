@@ -62,6 +62,16 @@
       "source": "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas.",
       "ditto": "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas",
       "reason": "The same sentence of the Friends page: Ditto's has no full stop at its end. (The files that still say \"group password\" are an older wording and are not taken.)"
+    },
+    {
+      "source": "When you receive a sent copy, if their IP or computer name is in this list then it will be put on the clipboard. Otherwise it will be in the saved clips to use at a later time.",
+      "ditto": "When you receive a sent copy if their ip or computer name is in this list then it will be put on the clipboard.  Otherwise it will be in the saved clips to use at a later time.",
+      "reason": "The same two sentences of the Friends page: Ditto's lack a comma, write \"ip\" in small letters and have two spaces between them."
+    },
+    {
+      "source": "days",
+      "ditto": "Days",
+      "reason": "The unit after the number of \"Paste entries expire after\", which is Ditto's \"Paste Entries Expire after [n] Days\"; ours is in small letters like the other units on the page."
     }
   ]
 }

@@ -164,7 +164,7 @@
     parts.push(D.formatBytes(clip.size_bytes));
     if (clip.group_id != null && groupName(clip.group_id)) parts.push(`${t('Group')}: ${groupName(clip.group_id)}`);
     if (clip.hotkey) parts.push(`${t('Hotkey')}: ${D.prettyAccelerator(clip.hotkey)}`);
-    if (clip.quick_paste_text) parts.push(t('Quick paste: {text}', { text: clip.quick_paste_text }));
+    if (clip.quick_paste_text) parts.push(`${t('Quick Paste Text')}: ${clip.quick_paste_text}`);
     row.title = parts.join(' - ');
     return row;
   }
@@ -412,8 +412,8 @@
     };
     if (!S.settings.prompt_on_delete) return doDelete();
     confirmDialog({
-      title: tn('Delete this clip?', 'Delete {count} clips?', ids.length),
-      message: t('This cannot be undone.'),
+      title: t('Delete selected clips?'),
+      message: tn('1 clip. This cannot be undone.', '{count} clips. This cannot be undone.', ids.length),
       confirm: t('Delete'),
       danger: true,
       onConfirm: doDelete,
@@ -845,7 +845,7 @@
         submenu: () => [
           { label: t('Move to Group'), submenu: moveToGroupItems },
           { label: t('New Group…'), shortcut: `${MOD}F7`, action: () => newGroupDialog([]) },
-          { label: t('New Group From Selection…'), shortcut: 'F7', action: () => newGroupDialog(selectedIds()) },
+          { label: t('New Group Selection…'), shortcut: 'F7', action: () => newGroupDialog(selectedIds()) },
         ],
       },
       ...(D.friends ? [D.friends.sendToMenu({ settings: S.settings, ids: selectedIds(), openDialog, field })] : []),
@@ -929,7 +929,7 @@
       { label: t('New Clip'), shortcut: `${MOD}N`, action: () => editorDialog(null) },
       { label: t('Import Ditto Database…'), action: importDitto },
       '-',
-      { label: t('Exit Ditto-RS'), action: () => invoke('quit') },
+      { label: t('Exit'), action: () => invoke('quit') },
     ];
   }
 
@@ -1163,7 +1163,7 @@
     if (clipIds.length) body.append(el('p', 'muted', t('{count} selected clip(s) will be moved into the new group.', { count: clipIds.length })));
     let dlg;
     dlg = openDialog({
-      title: clipIds.length ? t('New Group From Selection') : t('New Group'),
+      title: clipIds.length ? t('New Group Selection') : t('New Group'),
       body,
       buttons: [
         { label: t('Cancel'), action: () => dlg.close() },

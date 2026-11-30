@@ -2,7 +2,7 @@
 //
 //   Ditto.t('Paste Plain Text Only')                         -> the active language, or the English
 //   Ditto.t('Delete group “{name}”?', { name })              -> {name} is filled in afterwards
-//   Ditto.tn('Delete this clip?', 'Delete {count} clips?', n) -> the first for 1, else the second
+//   Ditto.tn('Paste', 'Paste {count} Clips', n) -> the first for 1, else the second
 //   Ditto.setLanguage('de')                                  -> switches now, and tells the listeners
 //
 // A catalogue (lang/<code>.json) holds the strings Ditto's translators wrote for the same English

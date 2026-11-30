@@ -229,7 +229,7 @@
       hint: t('If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas.'),
     }), t('Receive Passwords'));
     const onClipboard = named(text('network.put_on_clipboard', t('IP/Computer Names separated by commas'), {
-      hint: t('When you receive a sent copy, if their IP or computer name is in this list then it will be put on the clipboard. Otherwise it will be in the saved clips to use at a later time. * and ? stand for any characters.'),
+      hint: `${t('When you receive a sent copy, if their IP or computer name is in this list then it will be put on the clipboard. Otherwise it will be in the saved clips to use at a later time.')} ${t('* and ? stand for any characters.')}`,
     }), t('IP/Computer Names separated by commas'));
     const port = named(number('network.port', t('Port'), { min: 1, max: 65535 }), t('Port'));
     port.append(el('p', 'hint', t('Ditto uses 23443. This computer listens on this port and friends are reached on it unless their address names another, as in office-pc:23444.')));
