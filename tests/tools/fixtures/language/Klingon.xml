@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Nobody" Notes = "" LanguageCode = "tlh">
+	<Ditto_Options_General>
+		<Item English_Text = "General" ID = "-1" PropertyPage = "true">not carried</Item>
+	</Ditto_Options_General>
+</Ditto_Language_File>

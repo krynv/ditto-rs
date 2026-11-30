@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "3.24" Author = "Dick Schiferli" Notes = "13.12.2023, based on 28.11.2019. Initially based on 'German.xml' by Guido Schroeder (11.01.2012) and Stephan Jaeger" LanguageCode="ger">
+	<Ditto_Right_Click_Menu>
+		<Item English_Text = "Groups" ID = "-1">Gruppen</Item>
+		<Item English_Text = "New Group	Ctrl-F7" ID = "32811">Gruppe anlegen</Item>
+		<Item English_Text = "View Full Description	F3" ID = "32793">Vorschau anzeigen</Item>
+		<Item English_Text = "Paste Plain Text Only	Shift-Enter" ID = "32841">Als einfachen Text einfügen</Item>
+		<Item English_Text = "Properties" ID = "32776">Eigenschaften</Item>
+		<Item English_Text = "Never Auto Delete" ID = "32820">Nie löschen</Item>
+		<Item English_Text = "Options..." ID = "32805">Optionen...</Item>
+		<Item English_Text = "Help" ID = "32842">Hilfe</Item>
+		
+		//New strings added in 3.6 6-9-06
+		<Item English_Text = "Capitalize Case" ID = "32914">Erster Buchstabe Groß</Item>	
+		<Item English_Text = "Global Hot Keys" ID = "32933">Globale Hotkeys</Item>	
+		<Item English_Text = "CamelCase" ID = "32971">CamelCase</Item>
+		<Item English_Text = "Slugify" ID = " 32954">Verlangsamen</Item>		
+		<!-- <Item English_Text = "Exit" ID = "1">in a comment: not an item</Item> -->
+	</Ditto_Right_Click_Menu>
+	<Ditto_Clip_Properties>
+		<Item English_Text = "Hot Key" ID = "2039">Tastenkürzel</Item>
+		<Item English_Text = "Never Auto Delete" ID = "1025">Kein automatisches Löschen</Item>
+		<Item English_Text = "Delete" ID = "1021">Löschen</Item>
+		<Item English_Text = "Cancel" ID = "2">Abbrechen</Item>
+	</Ditto_Clip_Properties>
+	<Ditto_Options_General>
+		<Item English_Text = "Maximum Number of Saved Copies" ID = "2008">Maximal gespeicherte Einträge</Item>
+		<Item English_Text = "Days" ID = "2043">Tagen</Item>
+		<Item English_Text = "General" ID = "-1" PropertyPage = "true">Allgemein</Item>
+	</Ditto_Options_General>
+	<Ditto_Options_Supported_Types>
+		<Item English_Text = "Delete" ID = "1016">Entfernen</Item>
+	</Ditto_Options_Supported_Types>
+	<Ditto_Move_To_Groups>
+		<Item English_Text = "New Group" ID = "1040">Neue Gruppe</Item>
+		<Item English_Text = "Cancel" ID = "2">Abbrechen</Item>
+	</Ditto_Move_To_Groups>
+	<Ditto_String_Table>
+		<Item English_Text = "General" ID = "GeneralTitle">Allgemein</Item>
+		<Item English_Text = "This will remove all Copy Entries!\n\nContinue?" ID = "Remove_All">Sollen wirklich alle Einträge gelöscht werden?</Item>
+		<Item English_Text = "Updates available for Ditto.\nVisit ditto-cp.sourceforge.net for details\n\nRunning Version" ID = "Updates_Available">Neue Version von Ditto verfügbar\nDetails unter ditto-cp.sourceforge.net\n\nAktuell installierte Version</Item>
+		<Item English_Text = "clips" ID = "Clips">Einträge</Item>
+		<Item English_Text = "Save" ID = "Save">Eintrag speichern</Item>
+	</Ditto_String_Table>
+	<Ditto_Tray_Icon_Menu>
+		<Item English_Text = "Options" ID = "32771">Optionen...</Item>
+		<Item English_Text = "Exit" ID = "32772">Beenden</Item>
+		<Item English_Text = "Global Hot Keys" ID = "32872">Globale Tastenkürzel...</Item>
+	</Ditto_Tray_Icon_Menu>
+	<Ditto_GlobalHotKeys>
+		<Item English_Text = "Global Hot Keys" ID = "-1">Globale Tastenkürzel</Item>
+		<Item English_Text = "Yes" ID = "Yes">Ja</Item>
+	</Ditto_GlobalHotKeys>
+	<Ditto_DeleteClipData>
+		<Item English_Text = "Delete" ID = "2118">Löschen</Item>
+	</Ditto_DeleteClipData>
+	<Ditto_Options_Quick_Paste_Keyboard>
+		<Item English_Text = "View Full Description" ID = "1">Komplette Beschreibung anzeigen</Item>
+		<Item English_Text = "New Group" ID = "5">Neuer Gruppe</Item>
+	</Ditto_Options_Quick_Paste_Keyboard>
+</Ditto_Language_File>

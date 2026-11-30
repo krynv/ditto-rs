@@ -1,0 +1,67 @@
+{
+  "about": "Decisions of a reader about single strings, for tools/i18n_convert.py. The tool matches on English text alone, and one English word can stand for two things. \"withheld\" keeps a translation out of the catalogues (the string then stays English); \"not_from\" bars one item of Ditto's language files as the source of a string, so that another item with the same English text is taken; \"same_as\" says that an English text of Ditto's files is the same text as one of ours where the tool cannot see it (a misspelling in Ditto's file, a full stop only one of the two has): never for another wording. Every entry says why.",
+  "withheld": [
+    {
+      "source": "Yes",
+      "languages": "all",
+      "reason": "Ditto has \"Yes\" (whether a hot key is registered) but no \"No\": a translated \"Yes\" beside an English \"No\" would read oddly, and two files word it for that list (\"registered\")."
+    },
+    {
+      "source": "Save",
+      "languages": [
+        "de",
+        "es",
+        "he"
+      ],
+      "reason": "Ditto's \"Save\" is the button of its clip editor, and these three files say \"save the clip\". Ditto-RS also uses \"Save\" for the options and for a clip's properties."
+    }
+  ],
+  "not_from": [
+    {
+      "source": "Title",
+      "languages": [
+        "ru",
+        "uk"
+      ],
+      "item": [
+        "Ditto_DeleteClipData",
+        "1042"
+      ],
+      "reason": "The tick box of the title filter in Delete Clip Data, worded \"Text\" in these two files. The heading of the title column (ID Title) is the clip's title."
+    },
+    {
+      "source": "Description",
+      "languages": [
+        "ja"
+      ],
+      "item": [
+        "Ditto_GlobalHotKeys",
+        "Description"
+      ],
+      "reason": "The heading of the column that says what a hot key does, worded \"kind\" in this file."
+    },
+    {
+      "source": "Options…",
+      "languages": [
+        "zh-Hant"
+      ],
+      "item": [
+        "Ditto_Right_Click_Menu",
+        "32805"
+      ],
+      "reason": "This file's item starts with a stray \"O\", the letter of a menu accelerator that lost its & mark."
+    }
+  ],
+  "same_as": [
+    {
+      "source": "IP/Computer Names separated by commas",
+      "ditto": "IP/Computer Names seperated by commas",
+      "reason": "The same label of the Friends page: Ditto's files spell \"separated\" wrongly."
+    },
+    {
+      "source": "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas.",
+      "ditto": "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas",
+      "reason": "The same sentence of the Friends page: Ditto's has no full stop at its end. (The files that still say \"group password\" are an older wording and are not taken.)"
+    }
+  ]
+}

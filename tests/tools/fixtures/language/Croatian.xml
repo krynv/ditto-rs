@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Robert Dragicevic" Notes = "robidragic@gmail.com" LanguageCode = "hrv">
+	<Ditto_Clip_Properties>
+		<Item English_Text = "Hot Key" ID = "2039">Tipkovnièke kratice</Item>
+		<Item English_Text = "Delete" ID = "1021">Briši</Item>
+	</Ditto_Clip_Properties>
+	<Ditto_Options_General>
+		<Item English_Text = "General" ID = "-1" PropertyPage = "true">Opæenito</Item>
+	</Ditto_Options_General>
+	<Ditto_String_Table>
+		<Item English_Text = "Connect to Clipboard" ID = "Connect_Clipboard">Spoji s meðuspremnikom</Item>
+	</Ditto_String_Table>
+</Ditto_Language_File>

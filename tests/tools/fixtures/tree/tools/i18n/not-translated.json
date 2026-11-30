@@ -1,0 +1,16 @@
+{
+  "about": "The reviewed lists for the fixture tree, in the form of tools/i18n/not-translated.json.",
+  "not_shown": {
+    "use strict": "a directive of the scripts"
+  },
+  "same_in_every_language": {
+    "Ditto-RS Options": "the product name"
+  },
+  "shown": [
+    "clips"
+  ],
+  "rust_functions": {
+    "app/src/tray.rs": ["create", "NOT_INSTALLED"],
+    "crates/ditto-core/src/transform.rs": ["label"]
+  }
+}

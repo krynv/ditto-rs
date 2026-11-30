@@ -1,0 +1,11 @@
+{
+  "about": "A reader's decisions for the converter's tests, in the form of tools/i18n/review.json.",
+  "withheld": [
+    { "source": "Yes", "languages": "all", "reason": "there is no \"No\" to go with it" },
+    { "source": "Save", "languages": ["de"], "reason": "this file says \"save the entry\"" }
+  ],
+  "not_from": [
+    { "source": "Title", "languages": ["ru"], "item": ["Ditto_DeleteClipData", "1042"], "reason": "worded \"Text\" in this file" },
+    { "source": "Description", "languages": ["ja"], "item": ["Ditto_GlobalHotKeys", "Description"], "reason": "worded \"kind\" in this file" }
+  ]
+}

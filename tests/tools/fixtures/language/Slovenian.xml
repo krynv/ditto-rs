@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Jadran Rudec" Notes = "E-mail: jrudec@gmail.com" LanguageCode = "SI">
+	<Ditto_Right_Click_Menu>
+		<Item English_Text = "New Group	Ctrl-F7" ID = "32811">Nova skupina	Ctrl-F7</Item>
+		<Item English_Text = "Paste Plain Text Only	Shift-Enter" ID = "32841">Prilepi samo golo besedilo Shift-Enter</Item>
+	</Ditto_Right_Click_Menu>
+</Ditto_Language_File>

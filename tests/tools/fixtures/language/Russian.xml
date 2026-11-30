@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "2" Author = "Pavel Maryanov, phitewower" Notes = "acid@jack.kiev.ua, soroka.vorona@aol.com">
+	<Ditto_DeleteClipData>
+		<Item English_Text = "Title" ID = "1042">Текст</Item>
+		<Item English_Text = "Title" ID = "Title">Заголовок</Item>
+	</Ditto_DeleteClipData>
+	<Ditto_Options_Stats>
+		<Item English_Text = "Pastes" ID = "2055">Вставок</Item>
+	</Ditto_Options_Stats>
+</Ditto_Language_File>

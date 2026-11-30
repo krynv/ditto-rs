@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Carsten Bo Svitzer" Notes = "cbsvitzer@mail.dk" LanguageCode = "dan">
+	<Ditto_Right_Click_Menu>
+		<Item English_Text = "New Group	Ctrl-F7" ID = "32811">Ny gruppe Ctrl-F7</Item>
+		<Item English_Text = "Always on Top	Ctrl-Space" ID = "32784">Altid synlig: Ctrl-Mellemrum</Item>
+		<Item English_Text = "View Full Description	F3" ID = "32793">Vis hele indholdet</Item>
+		<Item English_Text = "Paste Plain Text Only	Shift-Enter" ID = "32841">Indsæt ren tekst: Shift-Enter</Item>
+	</Ditto_Right_Click_Menu>
+</Ditto_Language_File>

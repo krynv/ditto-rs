@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Yarca" Notes = "yarca@volny.cz" LanguageCode = "cze">
+	<Ditto_Clip_Properties>
+		<Item English_Text = "&Never Auto Delete" ID = "1025">&Nikdy automaticky nemazat</Item>
+		<Item English_Text = "Cancel" ID = "2">Storno</Item>
+	</Ditto_Clip_Properties>
+	<Ditto_Options_Supported_Types>
+		<Item English_Text = "&Add" ID = "1015">&Přidat</Item>
+		<Item English_Text = "&Delete" ID = "1016">&Smazat</Item>
+	</Ditto_Options_Supported_Types>
+</Ditto_Language_File>

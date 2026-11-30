@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "2" Author = "RainrooM" Notes = "rainroom69@gmail.com" LanguageCode = "dut">
+	<Ditto_Options_General>
+		<Item English_Text = "On copy play the sound" ID = "2045">Speel geluid af bij kopiëren</Item>		
+		<Item English_Text = "General" ID = "-1" PropertyPage = "true">Algemeen</Item>
+	</Ditto_Options_General>
+</Ditto_Language_File>

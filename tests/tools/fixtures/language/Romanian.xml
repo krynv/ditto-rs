@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Ditto_Language_File Version = "1" Author = "Alexandru Bogdan Munteanu" Notes = "http://muntealb.bravehost.com/" LanguageCode = "rum">
+	<Ditto_Right_Click_Menu>
+		<Item English_Text = "New Group	Ctrl-F7" ID = "32811">Grup Nou [Ctrl-F7]</Item>
+		<Item English_Text = "View Full Description	F3" ID = "32793">Vezi Eticheta Clipului [F3]</Item>
+		<Item English_Text = "Paste Plain Text Only	Shift-Enter" ID = "32841">Lipește ca Text Simplu [Shift-Enter]</Item>
+	</Ditto_Right_Click_Menu>
+</Ditto_Language_File>
