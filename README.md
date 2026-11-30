@@ -68,8 +68,8 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
   its own global hotkey or paste the clipboard as plain text.
 - **Send To your other computers**: add them as friends in *Options → Friends*, then use
-  *Send To* in a clip's menu or tick *Send All Copies* to pass every copy on as it is made. It
-  works between Windows, macOS and Linux in any mix. Ditto-RS speaks Ditto's own network protocol
+  *Send To* in a clip's menu or tick *Send All Copies* to pass every copy on as it is made. It is
+  made for Windows, macOS and Linux in any mix. Ditto-RS speaks Ditto's own network protocol
   and encryption, so the original Ditto on Windows can be a friend too. Receiving is off until you
   switch it on and there is no built-in password.
 - **Copy buffers**: five extra clipboards, each with its own Copy, Cut and Paste hotkey. Copy into
@@ -81,8 +81,8 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
   made on your own computer.
 - **Scripts**: Ditto's *On Copy Scripts* and *On Paste Scripts* work here too. They are small
   ChaiScript programs that look at a clip, change it, file it in a group or stop it from being
-  saved. A script made for Ditto runs unchanged. Scripts cannot reach files, the network or other
-  programs.
+  saved. Scripts made for Ditto run here too, apart from a few seldom used parts of the language.
+  They cannot reach files, the network or other programs.
 - **Private by design**: your history stays on your own disk. Nothing is sent anywhere unless you
   set up *Send To* for computers you name. Copies that password managers mark as secret are
   skipped and you can exclude apps by name.
@@ -91,9 +91,10 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - **Easy on the eyes**: an *Interface size* setting makes everything larger or smaller at once,
   from 75% to 300%: text, pictures and both windows. **Ctrl/⌘ +** and **Ctrl/⌘ -** do the same
   from the keyboard.
-- **Languages**: choose one of the 29 languages Ditto ships in *Options → General*. The
-  translations are the work of Ditto's translators and cover the text the two programs share. The
-  rest is shown in English.
+- **Languages**: choose one of 28 languages besides English in *Options → General*. Text the two
+  programs share comes from Ditto's translators. The rest was translated by machine and has not
+  been checked by speakers. Corrections are welcome: the texts are in
+  [`tools/i18n/machine`](tools/i18n/machine).
 - Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
   backup and compact.
 
@@ -204,13 +205,13 @@ site/                  the website; its live demo runs the files in ui/ (tools/b
 ## Roadmap
 
 Copied files over the network (Ditto's remote files), import and export of single clips, custom
-clipboard formats, shortcuts you can reassign inside the window, fuller translations and notarised
-macOS builds. Contributions are welcome!
+clipboard formats, shortcuts you can reassign inside the window, translations checked by speakers
+and notarised macOS builds. Contributions are welcome!
 
 ## Credits & licence
 
 Ditto-RS re-creates [Ditto](https://github.com/sabrogden/Ditto) by Scott Brogden and contributors
 in Rust, working from Ditto's source code and feature list. It is a separate project and is not
 affiliated with Ditto. Like Ditto, it is licensed under the
-[GNU General Public License v3.0](LICENSE). The translations in `ui/lang` are the work of Ditto's
-translators, who are named in each file and beside the language list in the options.
+[GNU General Public License v3.0](LICENSE). What Ditto's translators wrote is kept apart in
+`ui/lang`, where each of them is named. They are named beside the language list in the options too.

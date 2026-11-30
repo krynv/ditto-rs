@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ditto-RS: a clipboard manager for Windows, macOS and Linux</title>
-  <meta name="description" content="Ditto-RS keeps a searchable history of everything you copy: text, pictures and files. Press a hotkey, type a few letters, press Enter. Free and open source. Nothing leaves your computer.">
+  <meta name="description" content="Ditto-RS keeps a searchable history of everything you copy: text, pictures and files. Press a hotkey, type a few letters, press Enter. Free and open source. Nothing leaves your computer unless you send it.">
   <link rel="canonical" href="https://krynv.github.io/ditto-rs/">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ebedf1" media="(prefers-color-scheme: light)">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ditto-RS">
   <meta property="og:title" content="Ditto-RS: everything you copy, one keystroke away">
-  <meta property="og:description" content="A free, open-source clipboard manager for Windows, macOS and Linux. Searchable history of text, pictures and files. Nothing leaves your computer.">
+  <meta property="og:description" content="A free, open-source clipboard manager for Windows, macOS and Linux. Searchable history of text, pictures and files. Nothing leaves your computer unless you send it.">
   <meta property="og:url" content="https://krynv.github.io/ditto-rs/">
   <meta property="og:image" content="https://krynv.github.io/ditto-rs/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -163,7 +163,7 @@ Select anything here and copy it. It joins your clipboard history.
               <li class="tour-step">
                 <div class="tour-words">
                   <h3>It keeps everything you copy</h3>
-                  <p>Text, pictures and files, saved on your own disk and nowhere else. Copy the same thing again and it moves back to the top.</p>
+                  <p>Text, pictures and files, saved on your own disk. Copy the same thing again and it moves back to the top.</p>
                 </div>
                 <figure class="tour-still">
                   <picture>
@@ -466,15 +466,18 @@ Select anything here and copy it. It joins your clipboard history.
                       <span>Paste<small>Enter</small></span>
                       <span>Paste Plain Text Only<small>Shift+Enter</small></span>
                       <span class="pick">Special Paste<small>▸</small></span>
+                      <span>Compare<small>▸</small></span>
                       <span>Copy to Clipboard<small data-mac="⌘C">Ctrl+C</small></span>
                       <hr>
                       <span>View Full Description<small>F3</small></span>
                       <span>Edit Clip<small data-mac="⌘E">Ctrl+E</small></span>
                       <span>New Clip<small data-mac="⌘N">Ctrl+N</small></span>
+                      <span>View as QRCode</span>
                       <span>Save To File…</span>
                       <hr>
                       <span class="pick2">Clip Order<small>▸</small></span>
                       <span>Groups<small>▸</small></span>
+                      <span>Send To<small>▸</small></span>
                       <span>Quick Properties<small>▸</small></span>
                       <span>Properties…<small data-mac="⌥Enter">Alt+Enter</small></span>
                       <hr>
@@ -535,6 +538,37 @@ Select anything here and copy it. It joins your clipboard history.
           </div>
         </div>
 
+        <!-- What the tour does not show. -->
+        <section class="more" aria-labelledby="more-title">
+          <h3 id="more-title">And there is more</h3>
+          <dl>
+            <div>
+              <dt>Send To</dt>
+              <dd><span>Send a clip to your other computers or pass every copy on as you make it.</span> <span>It speaks Ditto's own protocol, so Ditto on Windows can be one of them.</span></dd>
+            </div>
+            <div>
+              <dt>Copy buffers</dt>
+              <dd><span>Five extra clipboards, each with its own hotkeys.</span> <span>Your normal clipboard stays as it was.</span></dd>
+            </div>
+            <div>
+              <dt>Compare</dt>
+              <dd><span>Two clips side by side, with the words that changed marked.</span></dd>
+            </div>
+            <div>
+              <dt>QR codes</dt>
+              <dd><span>Show a clip as a QR code and scan it with your phone.</span> <span>The code is made on your own computer.</span></dd>
+            </div>
+            <div>
+              <dt>Scripts</dt>
+              <dd><span>Small programs that change a clip as it is copied or pasted.</span> <span>Most scripts written for Ditto run here too.</span></dd>
+            </div>
+            <div>
+              <dt>28 languages</dt>
+              <dd><span>Besides English.</span> <span>Ditto's translators wrote part of the text and a machine translated the rest.</span></dd>
+            </div>
+          </dl>
+        </section>
+
         <aside class="callout" aria-labelledby="ditto-title">
           <h3 id="ditto-title">Moving from Ditto on Windows?</h3>
           <p>Bring your history with you. <strong>Options → Database → Import Ditto Database</strong> reads your <code>Ditto.db</code> and brings over your clips, groups, sticky clips, quick-paste text and hotkeys.</p>
@@ -562,6 +596,7 @@ Select anything here and copy it. It joins your clipboard history.
             <tr><th scope="row"><kbd>F3</kbd></th><td>Preview the whole clip</td></tr>
             <tr><th scope="row"><kbd>F2</kbd></th><td>Edit the clip</td></tr>
             <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>N</kbd></th><td>Write a new clip</td></tr>
+            <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>F2</kbd></th><td>Compare the two selected clips</td></tr>
             <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>G</kbd></th><td>Switch group</td></tr>
             <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>Space</kbd></th><td>Keep the window open</td></tr>
             <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>+</kbd> <kbd>-</kbd></th><td>Make everything larger or smaller</td></tr>
@@ -634,7 +669,7 @@ Select anything here and copy it. It joins your clipboard history.
           </details>
           <details>
             <summary>Does anything I copy leave my computer?</summary>
-            <p>No. Your history is a file on your own disk and Ditto-RS has no account, no sync and no telemetry. The source code is public, so you do not have to take that on trust.</p>
+            <p>Only what you send. Your history is a file on your own disk and Ditto-RS has no account and no telemetry. <strong>Send To</strong> passes clips to the computers you name in Options, straight to them and encrypted with a password you choose. Until you set that up, nothing is sent or received. The source code is public, so you do not have to take that on trust.</p>
           </details>
           <details>
             <summary>How does it find the text in pictures?</summary>

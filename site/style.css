@@ -239,6 +239,12 @@ kbd {
 .tour-still img { width: min(100%, 26.25rem); }
 .tour-stage { display: none; }
 .tour .callout { margin-top: 4rem; }
+/* What the tour does not show: a name and a line or two for each. */
+.tour .more { margin-top: 4rem; }
+.more dl { display: grid; gap: 1.75rem 3rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); margin: 1.5rem 0 0; }
+.more dt { font-weight: 650; }
+.more dd { margin: 0.35rem 0 0; color: var(--text-2); }
+.more dd span { display: block; }
 
 /* Where there is room and motion is allowed, site.js adds .is-live. The steps and the scene
    (.tour-frame) are then held in view while the page scrolls through the height of
@@ -331,7 +337,7 @@ kbd {
 .tour-menu[data-menu="clip"] { left: calc(var(--clip-x) - var(--clip-w)); top: var(--clip-y); width: var(--clip-w); }
 /* Special Paste opens to the left of its menu, where the room is. */
 .tour-menu[data-menu="special"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: var(--special-y); }
-.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: calc(var(--clip-y) + 35cqw); }
+.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: calc(var(--clip-y) + 39.5cqw); }
 .tour-stage:is([data-menu="4"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menus { --clip-y: 33.5cqw; }
 .tour-stage:is([data-menu="1"], [data-menu="2"], [data-menu="3"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menu[data-menu="clip"],
 .tour-stage:is([data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="special"],
@@ -347,8 +353,8 @@ kbd {
   --x: var(--clip-x); --y: calc(var(--clip-y) - 2cqw); }
 .tour-stage[data-menu="2"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 2.5 * var(--row)); }
 .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
-.tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 8.5 * var(--row) + 2 * var(--rule)); }
-.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + 35cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
+.tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 10.5 * var(--row) + 2 * var(--rule)); }
+.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + 39.5cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
 .tour-stage[data-menu="8"] .tour-pointer { --x: 64cqw; --y: 94cqw; }
 /* The pointer away from the menus, each place measured in the interface: 9 on the Text in
    Image tab, 10 and 11 at the start and the end of the line it selects, 12 on the first clip
