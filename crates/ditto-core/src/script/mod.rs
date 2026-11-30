@@ -344,11 +344,13 @@ fn execute(source: &str, base: &ScriptClip, env: &ScriptEnv, limits: &Limits, st
     let steps = interp.steps();
     let mut found = String::new();
     let outcome = match result {
-        Ok(value::Value::Bool(answer)) => Ok(Some(answer)),
-        Ok(other) => {
-            found = other.describe();
-            Ok(None)
-        }
+        Ok(last) => match &*last.get() {
+            value::Value::Bool(answer) => Ok(Some(*answer)),
+            other => {
+                found = other.describe();
+                Ok(None)
+            }
+        },
         Err(fault) => {
             let kind = match fault.kind {
                 interp::FaultKind::Limit => ErrorKind::Limit,
@@ -362,6 +364,7 @@ fn execute(source: &str, base: &ScriptClip, env: &ScriptEnv, limits: &Limits, st
     drop(program);
     // Whatever the script tied into a ring is taken apart; nothing of it may outlive the run.
     value::sweep();
+    value::set_limit(usize::MAX);
     debug_assert_eq!(value::live_bytes(), 0, "a value of the script outlived its run");
     Executed { outcome, found, changes, output, steps }
 }

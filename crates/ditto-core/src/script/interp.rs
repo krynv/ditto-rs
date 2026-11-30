@@ -133,6 +133,7 @@ impl<'a> Interp<'a> {
     /// really there, so that no script can run off the end of the stack whatever the size
     /// of the engine's own frames in this build.
     pub(crate) fn new(prog: &'a Program, clip: Work<'a>, env: &'a ScriptEnv, limits: &Limits, stack_room: usize) -> Self {
+        value::set_limit(limits.max_memory_bytes);
         // `clip` is a variable of the script's outermost scope, exactly as Ditto adds it.
         let root: Scope = prog.syms.find("clip").map(|sym| (sym, Slot::new(Value::Clip))).into_iter().collect();
         Interp {
@@ -158,7 +159,7 @@ impl<'a> Interp<'a> {
     }
 
     /// Run the script; its value is that of its last statement or of `return`.
-    pub(crate) fn run(&mut self) -> Result<Value, Box<Fault>> {
+    pub(crate) fn run(&mut self) -> Result<Val, Box<Fault>> {
         let prog = self.prog;
         let mut last = Val::void();
         for node in &prog.body {
@@ -171,7 +172,11 @@ impl<'a> Interp<'a> {
                 Err(stop) => return Err(Self::outside_loop(stop)),
             }
         }
-        Ok(last.into_value())
+        // A copy that was refused in the very last step.
+        match self.reserve(prog.body.last().map_or(Pos::default(), |node| node.pos), 0) {
+            Err(stop) => Err(Self::outside_loop(stop)),
+            Ok(()) => Ok(last),
+        }
     }
 
     /// `break` and `continue` that no loop took.
@@ -206,18 +211,18 @@ impl<'a> Interp<'a> {
     // ---- limits -----------------------------------------------------------------------
 
     fn tick(&mut self, pos: Pos) -> Eval<()> {
-        self.steps += 1;
+        // What was copied since the last step is paid for now.
+        self.steps = self.steps.saturating_add(1 + value::take_copied() / 16);
         if self.steps > self.limits.max_steps {
             return Err(limit_fault(pos, format!("The script was stopped after {} step{}: it may be going round in circles", grouped(self.limits.max_steps), if self.limits.max_steps == 1 { "" } else { "s" })));
         }
         // Steps come one at a time and, from built-in functions, many at once: whichever
-        // way the count passes the mark, the clock and the memory are looked at.
+        // way the count passes the mark, the clock is looked at.
         if self.steps >= self.next_look {
             self.next_look = self.steps.saturating_add(LOOK_EVERY);
             self.look_at_the_clock(pos)?;
-            self.reserve(pos, 0)?;
         }
-        Ok(())
+        self.reserve(pos, 0)
     }
 
     fn look_at_the_clock(&self, pos: Pos) -> Eval<()> {
@@ -253,7 +258,7 @@ impl<'a> Interp<'a> {
 
     /// Fail if `bytes` more would take the script over its memory limit.
     pub(super) fn reserve(&mut self, pos: Pos, bytes: usize) -> Eval<()> {
-        if value::live_bytes().saturating_add(bytes) > self.limits.max_memory_bytes {
+        if value::refused() || value::live_bytes().saturating_add(bytes) > self.limits.max_memory_bytes {
             return Err(limit_fault(pos, format!("The script was stopped: it needs more memory than the {} MB a script may use", self.limits.max_memory_bytes / (1024 * 1024))));
         }
         Ok(())
@@ -402,9 +407,10 @@ impl<'a> Interp<'a> {
                 self.index(pos, &base, &index)
             }
             Expr::Vector(items) => {
-                let mut slots = Vec::with_capacity(items.len());
+                let mut slots = value::List::new();
                 for item in items {
-                    slots.push(self.eval(item)?.into_own_slot());
+                    let slot = self.eval(item)?.into_own_slot();
+                    slots.edit(|places| places.push(slot));
                 }
                 Ok(Val::Temp(Value::Vector(slots)))
             }
@@ -507,7 +513,7 @@ impl<'a> Interp<'a> {
     }
 
     fn eval_map(&mut self, pairs: &[(Node, Node)]) -> Eval {
-        let mut map = std::collections::BTreeMap::new();
+        let mut map = value::Entries::default();
         for (key, item) in pairs {
             let slot = self.eval(item)?.into_own_slot();
             let key_value = self.eval(key)?;
@@ -619,7 +625,7 @@ impl<'a> Interp<'a> {
                     return Ok(Some(false));
                 }
                 self.work(pos, x.len() * 16)?;
-                for (p, q) in x.iter().zip(y) {
+                for (p, q) in x.iter().zip(y.iter()) {
                     // Elements ChaiScript cannot compare count as different (its `eq`).
                     if !Rc::ptr_eq(p, q) && self.equal(pos, &p.get(), &q.get(), depth + 1)? != Some(true) {
                         return Ok(Some(false));
@@ -632,7 +638,7 @@ impl<'a> Interp<'a> {
                     return Ok(Some(false));
                 }
                 self.work(pos, x.len() * 16)?;
-                for ((key_x, p), (key_y, q)) in x.iter().zip(y) {
+                for ((key_x, p), (key_y, q)) in x.iter().zip(y.iter()) {
                     if key_x != key_y || (!Rc::ptr_eq(p, q) && self.equal(pos, &p.get(), &q.get(), depth + 1)? != Some(true)) {
                         return Ok(Some(false));
                     }
@@ -885,7 +891,7 @@ impl<'a> Interp<'a> {
             };
             captures.push((*sym, slot));
         }
-        Ok(Val::Temp(Value::Func(Func::Lambda(Rc::new(Closure { def: def.clone(), captures })))))
+        Ok(Val::Temp(Value::Func(Func::Lambda(Rc::new(Closure::new(def.clone(), captures))))))
     }
 
     fn eval_def(&mut self, pos: Pos, def: &Rc<FnDef>) -> Eval {

@@ -6,15 +6,18 @@
 //! evaluates to a [`Val`]: a temporary of its own, or a reference to a slot.
 //!
 //! Two things a script must not be able to do are handled here rather than trusted to the
-//! evaluator. Memory: every slot and every character of text is counted while it is alive
-//! ([`live_bytes`]). Stack: a structure nested a million deep is freed from a queue instead
-//! of by recursion, and what a script ties into a ring (a Map that holds itself, a lambda
-//! that captures its own variable) is taken apart by [`sweep`] when the run ends.
+//! evaluator. Memory: every slot, every character of text and every place in a Vector or a
+//! Map is counted while it is alive ([`live_bytes`]), and a copy that does not fit under the
+//! limit is not made: an empty one takes its place and the run is marked ([`refused`]), so
+//! that the evaluator stops it at the next step. Stack: a structure nested a million deep is
+//! freed from a queue instead of by recursion, and what a script ties into a ring (a Map that
+//! holds itself, a lambda that captures its own variable) is taken apart by [`sweep`] when
+//! the run ends.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fmt;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 use std::rc::{Rc, Weak};
 
 use super::ast::{BinOp, FnDef, Sym, UnOp};
@@ -23,12 +26,20 @@ use super::ast::{BinOp, FnDef, Sym, UnOp};
 
 /// Text is kept as `char`s, so that a position in it is found in one step.
 const CHAR_BYTES: usize = std::mem::size_of::<char>();
-/// A round figure for one boxed value: the box, its counters and its place in a container.
-const SLOT_BYTES: usize = 64;
+/// A round figure for one boxed value: the box and its counters.
+const SLOT_BYTES: usize = 80;
+/// One place in a list: the reference to the box.
+const PLACE_BYTES: usize = std::mem::size_of::<Ref>();
+/// A round figure for a piece of text besides its characters: where it is kept, its own
+/// block of memory and, for the key of a Map, its place there.
+const TEXT_BYTES: usize = 64;
 
 // A script runs on one thread from start to finish, so the bookkeeping is per thread.
 thread_local! {
     static LIVE: Cell<usize> = const { Cell::new(0) };
+    static LIMIT: Cell<usize> = const { Cell::new(usize::MAX) };
+    static REFUSED: Cell<bool> = const { Cell::new(false) };
+    static COPIED: Cell<u64> = const { Cell::new(0) };
     static DRAINING: Cell<bool> = const { Cell::new(false) };
     static PENDING: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
     static TRACKED: RefCell<Vec<Weak<Slot>>> = const { RefCell::new(Vec::new()) };
@@ -47,9 +58,68 @@ fn release(bytes: usize) {
     let _ = LIVE.try_with(|live| live.set(live.get().saturating_sub(bytes)));
 }
 
+/// From now on no copy is made on this thread that would take the live bytes over `bytes`.
+pub(crate) fn set_limit(bytes: usize) {
+    let _ = LIMIT.try_with(|limit| limit.set(bytes));
+    let _ = REFUSED.try_with(|refused| refused.set(false));
+    let _ = COPIED.try_with(|copied| copied.set(0));
+}
+
+/// Whether a copy was not made for want of room. Whatever the script goes on to do is not
+/// what it says, so the run has to be stopped.
+pub(crate) fn refused() -> bool {
+    REFUSED.try_with(Cell::get).unwrap_or(true)
+}
+
+/// How many characters and places have been copied since the last time this was asked.
+/// Copies are made in many places, so they are paid for here and not where they are made.
+pub(crate) fn take_copied() -> u64 {
+    COPIED.try_with(|copied| copied.replace(0)).unwrap_or(0)
+}
+
+/// Whether `items` characters or places that take `bytes` may be copied.
+fn may_copy(items: usize, bytes: usize) -> bool {
+    let _ = COPIED.try_with(|copied| copied.set(copied.get().saturating_add(items as u64)));
+    let fits = live_bytes().saturating_add(bytes) <= LIMIT.try_with(Cell::get).unwrap_or(0);
+    if !fits {
+        let _ = REFUSED.try_with(|refused| refused.set(true));
+    }
+    fits
+}
+
+/// Bytes a function holds on to while it works, besides the values that count themselves.
+pub(crate) struct Held(usize);
+
+impl Held {
+    pub fn new() -> Self {
+        Held(0)
+    }
+
+    pub fn add(&mut self, bytes: usize) {
+        charge(bytes);
+        self.0 = self.0.saturating_add(bytes);
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        release(self.0);
+    }
+}
+
 /// What `chars` characters of text cost.
 pub(crate) fn text_bytes(chars: usize) -> usize {
     chars.saturating_mul(CHAR_BYTES)
+}
+
+/// What a list of `count` values costs, besides the values.
+pub(crate) fn place_bytes(count: usize) -> usize {
+    count.saturating_mul(PLACE_BYTES)
+}
+
+/// What holding `count` values that are not in a container yet costs.
+pub(crate) fn val_bytes(count: usize) -> usize {
+    count.saturating_mul(std::mem::size_of::<Val>())
 }
 
 /// What `count` boxed values cost.
@@ -125,12 +195,18 @@ pub(crate) struct Text(Vec<char>);
 
 impl Text {
     pub fn new() -> Self {
-        Text(Vec::new())
+        Self::from_chars(Vec::new())
     }
 
     pub fn from_chars(chars: Vec<char>) -> Self {
-        charge(text_bytes(chars.len()));
+        charge(TEXT_BYTES + text_bytes(chars.len()));
         Text(chars)
+    }
+
+    /// A copy of `chars`, or an empty text when there is no room for one ([`refused`]).
+    pub fn copy_of(chars: &[char]) -> Self {
+        // Characters are copied in one go, so they cost a script less time than as many places.
+        if may_copy(chars.len() / 4, TEXT_BYTES + text_bytes(chars.len())) { Self::from_chars(chars.to_vec()) } else { Self::new() }
     }
 
     #[cfg(test)]
@@ -191,13 +267,13 @@ impl Default for Text {
 
 impl Clone for Text {
     fn clone(&self) -> Self {
-        Self::from_chars(self.0.clone())
+        Self::copy_of(&self.0)
     }
 }
 
 impl Drop for Text {
     fn drop(&mut self) {
-        release(text_bytes(self.0.len()));
+        release(TEXT_BYTES + text_bytes(self.0.len()));
     }
 }
 
@@ -511,6 +587,112 @@ pub(crate) struct ErrorInfo {
 pub(crate) struct Closure {
     pub def: Rc<FnDef>,
     pub captures: Vec<(Sym, Ref)>,
+    _held: Held,
+}
+
+impl Closure {
+    pub fn new(def: Rc<FnDef>, captures: Vec<(Sym, Ref)>) -> Self {
+        let mut held = Held::new();
+        held.add(SLOT_BYTES + captures.len().saturating_mul(std::mem::size_of::<(Sym, Ref)>()));
+        Closure { def, captures, _held: held }
+    }
+}
+
+// ---- containers -----------------------------------------------------------------------
+
+/// The elements of a Vector or a range. Every place in it is counted while the list is
+/// alive, whoever else shares the elements.
+pub(crate) struct List {
+    items: Vec<Ref>,
+    counted: usize,
+}
+
+impl List {
+    pub fn new() -> Self {
+        List { items: Vec::new(), counted: 0 }
+    }
+
+    pub fn from_vec(items: Vec<Ref>) -> Self {
+        let mut list = List { items, counted: 0 };
+        list.count();
+        list
+    }
+
+    /// A list of its own with the elements of `items`, or an empty one when there is no room
+    /// for it ([`refused`]).
+    pub fn copy_of(items: &[Ref]) -> Self {
+        if may_copy(items.len(), place_bytes(items.len())) { Self::from_vec(items.to_vec()) } else { Self::new() }
+    }
+
+    /// Change the list in place.
+    pub fn edit<R>(&mut self, change: impl FnOnce(&mut Vec<Ref>) -> R) -> R {
+        let result = change(&mut self.items);
+        self.count();
+        result
+    }
+
+    fn count(&mut self) {
+        let now = place_bytes(self.items.len());
+        if now >= self.counted {
+            charge(now - self.counted);
+        } else {
+            release(self.counted - now);
+        }
+        self.counted = now;
+    }
+}
+
+impl Clone for List {
+    fn clone(&self) -> Self {
+        Self::copy_of(&self.items)
+    }
+}
+
+impl Drop for List {
+    fn drop(&mut self) {
+        release(self.counted);
+    }
+}
+
+impl Deref for List {
+    type Target = [Ref];
+
+    fn deref(&self) -> &[Ref] {
+        &self.items
+    }
+}
+
+/// The entries of a Map. The keys count themselves.
+#[derive(Default)]
+pub(crate) struct Entries(BTreeMap<Text, Ref>);
+
+impl Entries {
+    /// What a copy costs: the keys and their places, not the elements, which are shared.
+    pub fn copy_cost(&self) -> usize {
+        self.0.keys().map(|key| TEXT_BYTES + text_bytes(key.len())).sum()
+    }
+}
+
+impl Clone for Entries {
+    fn clone(&self) -> Self {
+        let chars = self.0.keys().map(Text::len).sum::<usize>();
+        // Refused as a whole: a Map with some of its keys missing would not be in order.
+        if may_copy(self.0.len().saturating_mul(8).saturating_add(chars), self.copy_cost()) { Entries(self.0.clone()) } else { Entries::default() }
+    }
+}
+
+impl Deref for Entries {
+    type Target = BTreeMap<Text, Ref>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Entries {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
 }
 
 #[derive(Clone)]
@@ -533,7 +715,7 @@ pub(crate) struct RangeVal {
 
 #[derive(Clone)]
 pub(crate) enum RangeItems {
-    Slots(Rc<Vec<Ref>>),
+    Slots(Rc<List>),
     Chars(Rc<Text>),
 }
 
@@ -560,8 +742,8 @@ pub(crate) enum Value {
     Str(Text),
     /// Copying a Vector copies the list, not the elements: both lists then share them, as
     /// in ChaiScript.
-    Vector(Vec<Ref>),
-    Map(BTreeMap<Text, Ref>),
+    Vector(List),
+    Map(Entries),
     Pair(Ref, Ref),
     Func(Func),
     Range(RangeVal),
@@ -883,23 +1065,24 @@ mod tests {
         let before = live_bytes();
         {
             let mut t = Text::from_str("héllo");
-            assert_eq!(live_bytes() - before, text_bytes(5));
+            let one = live_bytes() - before;
+            assert_eq!(one, TEXT_BYTES + text_bytes(5));
             t.push('!');
             t.push_chars(&['a', 'b']);
             t.insert(0, '>');
             t.remove(1);
             t.set(0, '<');
             assert_eq!(t.to_string(), "<éllo!ab");
-            assert_eq!(live_bytes() - before, text_bytes(8));
+            assert_eq!(live_bytes() - before, TEXT_BYTES + text_bytes(8));
             t.clear();
             t.push_chars(&['<', 'é', 'l']);
-            assert_eq!(live_bytes() - before, text_bytes(3));
+            assert_eq!(live_bytes() - before, TEXT_BYTES + text_bytes(3));
             let copy = t.clone();
             let slot = Slot::new(Value::Str(copy));
-            assert_eq!(live_bytes() - before, text_bytes(6) + slot_bytes(1));
+            assert_eq!(live_bytes() - before, 2 * TEXT_BYTES + text_bytes(6) + slot_bytes(1));
             drop(slot);
             t.clear();
-            assert_eq!(live_bytes(), before);
+            assert_eq!(live_bytes() - before, TEXT_BYTES);
         }
         assert_eq!(live_bytes(), before);
     }
@@ -909,7 +1092,7 @@ mod tests {
         let before = live_bytes();
         let mut inner = Slot::new(Value::int(1));
         for _ in 0..200_000 {
-            inner = Slot::new(Value::Vector(vec![inner]));
+            inner = Slot::new(Value::Vector(List::from_vec(vec![inner])));
         }
         assert!(live_bytes() - before >= slot_bytes(200_000));
         drop(inner);
@@ -921,7 +1104,7 @@ mod tests {
         let before = live_bytes();
         // A Map whose entry is the Map itself.
         let entry = Slot::new(Value::Undef);
-        let mut map = BTreeMap::new();
+        let mut map = Entries::default();
         map.insert(Text::from_str("self"), entry.clone());
         Slot::set(&entry, Value::Map(map));
         drop(entry);
@@ -938,7 +1121,7 @@ mod tests {
     #[test]
     fn copying_a_value_shares_only_what_chaiscript_shares() {
         let element = Slot::new(Value::int(1));
-        let original = Val::Ref(Slot::new(Value::Vector(vec![element.clone()])));
+        let original = Val::Ref(Slot::new(Value::Vector(List::from_vec(vec![element.clone()]))));
         let Val::Ref(original_slot) = &original else { unreachable!() };
         let keep = original_slot.clone();
         let copy = original.into_own_slot();

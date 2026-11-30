@@ -12,13 +12,13 @@
 //! * `replace` with nothing to look for is an error. In Ditto it never returns.
 //! * Positions and sizes count characters, not the bytes of the Windows code page.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use super::ast::{BinOp, Pos};
 use super::clip;
 use super::interp::{Eval, Fault, FaultKind, Interp, MAX_VALUE_DEPTH, Stop, arith_fault, eval_fault, fault, limit_fault};
-use super::value::{self, ErrorClass, ErrorInfo, Num, NumKind, RangeItems, RangeVal, Ref, Slot, Text, Val, Value};
+use super::value::{self, Entries, ErrorClass, ErrorInfo, Held, List, Num, NumKind, RangeItems, RangeVal, Ref, Slot, Text, Val, Value};
 
 /// Every built-in function, apart from Ditto's own and the number types (`int(...)`,
 /// `to_int(...)` and so on, which follow from [`NumKind::from_type_name`]).
@@ -153,8 +153,8 @@ fn unsupported(name: &str) -> Option<String> {
 /// Items to go through one by one: a snapshot, so that a script may change the container
 /// while it goes through it.
 pub(crate) enum Seq {
-    Slots(Vec<Ref>),
-    Chars(Vec<char>),
+    Slots(List),
+    Chars(Text),
 }
 
 impl Seq {
@@ -170,7 +170,7 @@ impl Seq {
     pub fn get(&self, index: usize) -> Val {
         match self {
             Seq::Slots(slots) => Val::Ref(slots[index].clone()),
-            Seq::Chars(chars) => Val::Temp(Value::char(chars[index])),
+            Seq::Chars(chars) => Val::Temp(Value::char(chars.chars()[index])),
         }
     }
 
@@ -179,8 +179,13 @@ impl Seq {
     }
 }
 
-fn pair_slots(entries: &BTreeMap<Text, Ref>) -> Vec<Ref> {
-    entries.iter().map(|(key, value)| Slot::new(Value::Pair(Slot::new(Value::Str(key.clone())), value.clone()))).collect()
+fn pair_slots(entries: &Entries) -> List {
+    List::from_vec(entries.iter().map(|(key, value)| Slot::new(Value::Pair(Slot::new(Value::Str(key.clone())), value.clone()))).collect())
+}
+
+/// What [`pair_slots`] makes of a Map costs.
+fn pairs_cost(entries: &Entries) -> usize {
+    value::slot_bytes(entries.len().saturating_mul(2)).saturating_add(value::place_bytes(entries.len())).saturating_add(entries.copy_cost())
 }
 
 /// What `for (x : value)` and the algorithms go through: the elements of a Vector, the
@@ -188,17 +193,14 @@ fn pair_slots(entries: &BTreeMap<Text, Ref>) -> Vec<Ref> {
 pub(crate) fn sequence(it: &mut Interp<'_>, pos: Pos, source: &Val) -> Eval<Seq> {
     let seq = match &*source.get() {
         Value::Vector(items) => Seq::Slots(items.clone()),
-        Value::Str(text) => {
-            it.reserve(pos, value::text_bytes(text.len()))?;
-            Seq::Chars(text.chars().to_vec())
-        }
+        Value::Str(text) => Seq::Chars(text.clone()),
         Value::Map(entries) => {
-            it.reserve(pos, value::slot_bytes(entries.len() * 2))?;
+            it.reserve(pos, pairs_cost(entries))?;
             Seq::Slots(pair_slots(entries))
         }
         Value::Range(range) => match &range.items {
-            RangeItems::Slots(slots) => Seq::Slots(slots.get(range.front..range.back).unwrap_or_default().to_vec()),
-            RangeItems::Chars(text) => Seq::Chars(text.chars().get(range.front..range.back).unwrap_or_default().to_vec()),
+            RangeItems::Slots(slots) => Seq::Slots(List::copy_of(slots.get(range.front..range.back).unwrap_or_default())),
+            RangeItems::Chars(text) => Seq::Chars(Text::copy_of(text.chars().get(range.front..range.back).unwrap_or_default())),
         },
         other => return Err(eval_fault(pos, format!("{} cannot be gone through item by item (a Vector, a Map, a string or a range can)", capitalised(&other.describe())))),
     };
@@ -217,12 +219,9 @@ fn capitalised(text: &str) -> String {
 fn make_range(it: &mut Interp<'_>, pos: Pos, source: &Val) -> Eval<RangeVal> {
     let items = match &*source.get() {
         Value::Vector(items) => RangeItems::Slots(Rc::new(items.clone())),
-        Value::Str(text) => {
-            it.reserve(pos, value::text_bytes(text.len()))?;
-            RangeItems::Chars(Rc::new(text.clone()))
-        }
+        Value::Str(text) => RangeItems::Chars(Rc::new(text.clone())),
         Value::Map(entries) => {
-            it.reserve(pos, value::slot_bytes(entries.len() * 2))?;
+            it.reserve(pos, pairs_cost(entries))?;
             RangeItems::Slots(Rc::new(pair_slots(entries)))
         }
         Value::Range(range) => return Ok(range.clone()),
@@ -242,13 +241,16 @@ pub(crate) fn generate_range(it: &mut Interp<'_>, pos: Pos, first: &Val, last: &
         return Err(eval_fault(pos, "Unable to generate range vector: [a..b] needs a number on each side"));
     };
     let mut items = Vec::new();
+    let mut held = Held::new();
     while matches!(Num::binary(BinOp::Le, current, end), Ok(Value::Bool(true))) {
         it.work(pos, 16)?;
-        it.reserve(pos, value::slot_bytes(1))?;
+        it.reserve(pos, value::slot_bytes(1) + value::place_bytes(1))?;
+        held.add(value::place_bytes(1));
         items.push(Slot::new(Value::Num(current)));
         current = current.step(true).map_err(|e| arith_fault(pos, "++", e))?;
     }
-    Ok(Val::Temp(Value::Vector(items)))
+    drop(held);
+    Ok(Val::Temp(Value::Vector(List::from_vec(items))))
 }
 
 /// What `to_string(value)` gives, which is also what `print` shows and `"${...}"` inserts.
@@ -539,16 +541,16 @@ fn edit_text<R>(target: &mut Val, change: impl FnOnce(&mut Text) -> R) -> Option
 
 fn edit_vector<R>(target: &mut Val, change: impl FnOnce(&mut Vec<Ref>) -> R) -> Option<R> {
     match target {
-        Val::Temp(Value::Vector(items)) => Some(change(items)),
+        Val::Temp(Value::Vector(items)) => Some(items.edit(change)),
         Val::Ref(slot) => match &mut *slot.get_mut() {
-            Value::Vector(items) => Some(change(items)),
+            Value::Vector(items) => Some(items.edit(change)),
             _ => None,
         },
         _ => None,
     }
 }
 
-fn edit_map<R>(target: &mut Val, change: impl FnOnce(&mut BTreeMap<Text, Ref>) -> R) -> Option<R> {
+fn edit_map<R>(target: &mut Val, change: impl FnOnce(&mut Entries) -> R) -> Option<R> {
     match target {
         Val::Temp(Value::Map(entries)) => Some(change(entries)),
         Val::Ref(slot) => match &mut *slot.get_mut() {
@@ -715,7 +717,7 @@ fn vector_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Eva
         }
         // ChaiScript's push_back stores a copy; push_back_ref the value itself.
         ("push_back" | "push_back_ref", 2) => {
-            it.reserve(pos, value::slot_bytes(1))?;
+            it.reserve(pos, value::slot_bytes(1) + value::place_bytes(1))?;
             let item = if name == "push_back" { take(args, 1).into_own_slot() } else { take(args, 1).into_shared_slot() };
             edit_vector(&mut args[0], |items| items.push(item));
             Val::void()
@@ -739,7 +741,7 @@ fn vector_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Eva
             let Some(at) = usize::try_from(at).ok().filter(|at| *at <= len) else {
                 return Err(fault(ErrorClass::Runtime, pos, "Cannot insert past end of range"));
             };
-            it.reserve(pos, value::slot_bytes(1))?;
+            it.reserve(pos, value::slot_bytes(1) + value::place_bytes(1))?;
             it.work(pos, len)?;
             let item = if name == "insert_at" { take(args, 2).into_own_slot() } else { take(args, 2).into_shared_slot() };
             edit_vector(&mut args[0], |items| items.insert(at, item));
@@ -758,8 +760,11 @@ fn vector_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Eva
         ("resize", 2 | 3) => {
             let Some(wanted) = size_arg(&args[1]) else { return Ok(None) };
             if wanted > len {
-                it.reserve(pos, value::slot_bytes(wanted - len))?;
-                it.work(pos, (wanted - len).saturating_mul(16))?;
+                let added = wanted - len;
+                // Every new element is a copy of its own of the filler.
+                let each = args.get(2).map_or(0, |filler| copy_cost(&filler.get()));
+                it.reserve(pos, value::slot_bytes(added).saturating_add(value::place_bytes(added)).saturating_add(each.saturating_mul(added)))?;
+                it.work(pos, added.saturating_mul(16).saturating_add(each.saturating_mul(added) / 4))?;
                 let fill = args.get(2).map(|filler| filler.get().clone());
                 let added: Vec<Ref> = (len..wanted).map(|_| Slot::new(fill.clone().unwrap_or(Value::Undef))).collect();
                 edit_vector(&mut args[0], |items| items.extend(added));
@@ -816,13 +821,13 @@ fn map_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Eval<O
         }
         // Like std::map::insert: an entry that is already there is kept.
         ("insert", 2) => {
-            let others: Vec<(Text, Ref)> = match &*args[1].get() {
-                Value::Map(entries) => entries.iter().map(|(key, item)| (key.clone(), item.clone())).collect(),
+            let mut others = match &*args[1].get() {
+                Value::Map(entries) => entries.clone(),
                 _ => return Ok(None),
             };
             it.work(pos, others.len().saturating_mul(16))?;
             edit_map(&mut args[0], |entries| {
-                for (key, item) in others {
+                for (key, item) in std::mem::take(&mut *others) {
                     entries.entry(key).or_insert(item);
                 }
             });
@@ -887,12 +892,40 @@ fn thrown(pos: Pos, what: Value) -> Stop {
     Stop::Fault(Box::new(Fault { kind: FaultKind::Error(class), pos, message, thrown: Some(what) }))
 }
 
-/// Build what `map`, `filter` and their relations return: a string from a string, else a Vector.
-fn collect(it: &mut Interp<'_>, pos: Pos, as_text: bool, items: Vec<Val>) -> Eval {
-    if !as_text {
-        it.reserve(pos, value::slot_bytes(items.len()))?;
-        return Ok(Val::Temp(Value::Vector(items.into_iter().map(Val::into_own_slot).collect())));
+/// Values a function of the prelude gathers before it makes a container of them.
+struct Gathered {
+    items: Vec<Val>,
+    held: Held,
+}
+
+impl Gathered {
+    fn new() -> Self {
+        Gathered { items: Vec::new(), held: Held::new() }
     }
+
+    /// The elements of `seq` at `places`, all at once.
+    fn pick(it: &mut Interp<'_>, pos: Pos, seq: &Seq, places: impl ExactSizeIterator<Item = usize>) -> Eval<Self> {
+        let mut gathered = Self::new();
+        it.reserve(pos, value::val_bytes(places.len()))?;
+        gathered.held.add(value::val_bytes(places.len()));
+        gathered.items.extend(places.map(|index| seq.get(index)));
+        Ok(gathered)
+    }
+
+    fn push(&mut self, item: Val) {
+        self.held.add(value::val_bytes(1));
+        self.items.push(item);
+    }
+}
+
+/// Build what `map`, `filter` and their relations return: a string from a string, else a Vector.
+fn collect(it: &mut Interp<'_>, pos: Pos, as_text: bool, gathered: Gathered) -> Eval {
+    let Gathered { items, held: _held } = gathered;
+    if !as_text {
+        it.reserve(pos, value::slot_bytes(items.len()) + value::place_bytes(items.len()))?;
+        return Ok(Val::Temp(Value::Vector(List::from_vec(items.into_iter().map(Val::into_own_slot).collect()))));
+    }
+    it.reserve(pos, value::text_bytes(items.len()))?;
     let mut chars = Vec::with_capacity(items.len());
     for item in &items {
         match char_arg(item) {
@@ -907,8 +940,8 @@ fn collect(it: &mut Interp<'_>, pos: Pos, as_text: bool, items: Vec<Val>) -> Eva
 fn copy_cost(source: &Value) -> usize {
     match source {
         Value::Str(text) => value::text_bytes(text.len()),
-        Value::Vector(items) => items.len().saturating_mul(std::mem::size_of::<Ref>()),
-        Value::Map(entries) => entries.keys().map(|key| value::text_bytes(key.len()) + 2 * std::mem::size_of::<Ref>()).sum(),
+        Value::Vector(items) => value::place_bytes(items.len()),
+        Value::Map(entries) => entries.copy_cost(),
         _ => 0,
     }
 }
@@ -1003,8 +1036,8 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
             _ => return Ok(None),
         },
         ("string", 0) => Val::Temp(Value::Str(Text::new())),
-        ("Vector", 0) => Val::Temp(Value::Vector(Vec::new())),
-        ("Map", 0) => Val::Temp(Value::Map(BTreeMap::new())),
+        ("Vector", 0) => Val::Temp(Value::Vector(List::new())),
+        ("Map", 0) => Val::Temp(Value::Map(Entries::default())),
         ("Pair" | "Map_Pair", 0) => Val::Temp(Value::Pair(Slot::new(Value::Undef), Slot::new(Value::Undef))),
         ("Pair" | "Map_Pair", 2) => {
             let second = take(args, 1).into_own_slot();
@@ -1026,8 +1059,8 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         // An empty value of the same type (the prelude's `new`).
         ("new", 1) => match &*args[0].get() {
             Value::Str(_) => Val::Temp(Value::Str(Text::new())),
-            Value::Vector(_) => Val::Temp(Value::Vector(Vec::new())),
-            Value::Map(_) => Val::Temp(Value::Map(BTreeMap::new())),
+            Value::Vector(_) => Val::Temp(Value::Vector(List::new())),
+            Value::Map(_) => Val::Temp(Value::Map(Entries::default())),
             _ => return Ok(None),
         },
         ("range", 1) => Val::Temp(Value::Range(make_range(it, pos, &args[0])?)),
@@ -1035,7 +1068,7 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         ("collate", 2) => {
             let second = take(args, 1).into_own_slot();
             let first = take(args, 0).into_own_slot();
-            Val::Temp(Value::Vector(vec![first, second]))
+            Val::Temp(Value::Vector(List::from_vec(vec![first, second])))
         }
         ("for_each", 2) if is_function(&args[1]) => {
             let items = sequence(it, pos, &args[0])?;
@@ -1079,7 +1112,7 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         }
         ("map", 2) if is_function(&args[1]) => {
             let items = sequence(it, pos, &args[0])?;
-            let mut out = Vec::with_capacity(items.len());
+            let mut out = Gathered::new();
             for index in 0..items.len() {
                 out.push(it.call_value(pos, &args[1], vec![items.get(index)])?);
             }
@@ -1087,7 +1120,7 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         }
         ("filter" | "take_while" | "drop_while", 2) if is_function(&args[1]) => {
             let items = sequence(it, pos, &args[0])?;
-            let mut out = Vec::new();
+            let mut out = Gathered::new();
             // drop_while keeps everything from the first item the function says no to.
             let mut dropping = name == "drop_while";
             for index in 0..items.len() {
@@ -1115,17 +1148,21 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
             let items = sequence(it, pos, &args[0])?;
             let n = usize::try_from(n.to_i64()).unwrap_or(0).min(items.len());
             let kept = if name == "take" { 0..n } else { n..items.len() };
-            collect(it, pos, items.is_text(), kept.map(|index| items.get(index)).collect())?
+            let picked = Gathered::pick(it, pos, &items, kept)?;
+            collect(it, pos, items.is_text(), picked)?
         }
         ("reverse", 1) => {
             let items = sequence(it, pos, &args[0])?;
-            collect(it, pos, items.is_text(), (0..items.len()).rev().map(|index| items.get(index)).collect())?
+            let picked = Gathered::pick(it, pos, &items, (0..items.len()).rev())?;
+            collect(it, pos, items.is_text(), picked)?
         }
         ("concat", 2) => {
             let first = sequence(it, pos, &args[0])?;
             let second = sequence(it, pos, &args[1])?;
-            let mut all: Vec<Val> = (0..first.len()).map(|index| first.get(index)).collect();
-            all.extend((0..second.len()).map(|index| second.get(index)));
+            let mut all = Gathered::pick(it, pos, &first, 0..first.len())?;
+            let mut rest = Gathered::pick(it, pos, &second, 0..second.len())?;
+            all.held.add(value::val_bytes(rest.items.len()));
+            all.items.append(&mut rest.items);
             collect(it, pos, first.is_text(), all)?
         }
         ("foldl", 3) if is_function(&args[1]) => {
@@ -1180,7 +1217,7 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         ("zip_with", 3) if is_function(&args[0]) => {
             let first = sequence(it, pos, &args[1])?;
             let second = sequence(it, pos, &args[2])?;
-            let mut out = Vec::new();
+            let mut out = Gathered::new();
             for index in 0..first.len().min(second.len()) {
                 out.push(it.call_value(pos, &args[0], vec![first.get(index), second.get(index)])?);
             }
@@ -1189,10 +1226,12 @@ fn general_fn(it: &mut Interp<'_>, name: &str, args: &mut [Val], pos: Pos) -> Ev
         ("zip", 2) => {
             let first = sequence(it, pos, &args[0])?;
             let second = sequence(it, pos, &args[1])?;
-            let pairs: Vec<Val> = (0..first.len().min(second.len()))
-                .map(|index| Val::Temp(Value::Vector(vec![first.get(index).into_own_slot(), second.get(index).into_own_slot()])))
-                .collect();
-            it.reserve(pos, value::slot_bytes(pairs.len() * 3))?;
+            let count = first.len().min(second.len());
+            it.reserve(pos, value::slot_bytes(count * 3).saturating_add(value::place_bytes(count * 3)).saturating_add(value::val_bytes(count)))?;
+            let mut pairs = Gathered::new();
+            for index in 0..count {
+                pairs.push(Val::Temp(Value::Vector(List::from_vec(vec![first.get(index).into_own_slot(), second.get(index).into_own_slot()]))));
+            }
             collect(it, pos, false, pairs)?
         }
         // The prelude's find over a container: a range that starts at the first match, or an empty one.
