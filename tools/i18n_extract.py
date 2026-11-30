@@ -1125,7 +1125,8 @@ def _ui_files(root, extension):
     folder = os.path.join(root, "ui")
     if not os.path.isdir(folder):
         return []
-    return sorted(os.path.join("ui", name) for name in os.listdir(folder) if name.endswith(extension))
+    # With "/" on every system: these names are compared, listed and written into strings.json.
+    return sorted(f"ui/{name}" for name in os.listdir(folder) if name.endswith(extension))
 
 
 def _rust_files(root):
@@ -1300,4 +1301,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Windows gives a program its own code page for what it prints, and ends lines its own way.
+    # The lists hold text in many scripts, so what is printed is UTF-8 with "\n" on every system.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
     sys.exit(main())

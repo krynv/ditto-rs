@@ -799,4 +799,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Windows gives a program its own code page for what it prints, and ends lines its own way.
+    # The lists hold text in many scripts, so what is printed is UTF-8 with "\n" on every system.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", newline="\n")
     sys.exit(main())
