@@ -241,6 +241,22 @@ kbd {
 .tour .callout { margin-top: 4rem; }
 /* What the tour does not show: a name and a line or two for each. */
 .tour .more { margin-top: 4rem; }
+/* A feature with its picture: the words beside it where there is room, above it where there is not. */
+.show { display: grid; gap: 1.5rem; margin: 2.5rem 0 0; align-items: center; }
+.show h4 { margin: 0; font-size: 1.25rem; }
+.show p { margin: 0.5rem 0 0; color: var(--text-2); }
+.show p span { display: block; }
+.show img { display: block; width: 100%; height: auto; }
+.show .framed { border-radius: 12px; background: var(--card); box-shadow: var(--lift); }
+.show .small { max-width: 420px; margin-inline: auto; }
+/* On a phone the two wide scenes give way to one window each, at a size that can be read. */
+@media (max-width: 40rem) {
+  .show .scene { border-radius: 12px; background: var(--card); box-shadow: var(--lift); }
+}
+@media (min-width: 60rem) {
+  .show { grid-template-columns: 18rem minmax(0, 1fr); gap: 3.5rem; margin-top: 3.5rem; }
+}
+.more .show + dl { margin-top: 4rem; }
 .more dl { display: grid; gap: 1.75rem 3rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); margin: 1.5rem 0 0; }
 .more dt { font-weight: 650; }
 .more dd { margin: 0.35rem 0 0; color: var(--text-2); }

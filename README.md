@@ -49,6 +49,23 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 <td align="center">Right-click a clip for Special Paste</td>
 <td align="center">Pinned clips, groups and hotkeys, in the dark theme</td>
 </tr>
+<tr>
+<td colspan="2"><picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark.png">
+<img src="docs/screenshots/compare-light.png" alt="The compare window with two versions of a travel plan side by side: the changed words are marked, one line was removed and one was added">
+</picture></td>
+</tr>
+<tr>
+<td align="center" colspan="2">Two clips compared, with the words that changed marked</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/qr-code.png" alt="A clip shown as a QR code in the dark theme, with the buttons Copy Image, Save Image and Close"></td>
+<td width="50%"><img src="docs/screenshots/ukrainian.png" alt="The list of clips and the Special Paste menu in Ukrainian"></td>
+</tr>
+<tr>
+<td align="center">A clip as a QR code (go on, scan it)</td>
+<td align="center">28 languages besides English: here Ukrainian</td>
+</tr>
 </table>
 
 - **Everything you copy, kept**: plain text, HTML, RTF, images (with thumbnails) and file lists,
@@ -92,9 +109,7 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
   from 75% to 300%: text, pictures and both windows. **Ctrl/⌘ +** and **Ctrl/⌘ -** do the same
   from the keyboard.
 - **Languages**: choose one of 28 languages besides English in *Options → General*. Text the two
-  programs share comes from Ditto's translators. The rest was translated by machine and has not
-  been checked by speakers. Corrections are welcome: the texts are in
-  [`tools/i18n/machine`](tools/i18n/machine).
+  programs share comes from Ditto's translators. Corrections are welcome.
 - Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
   backup and compact.
 
@@ -205,8 +220,7 @@ site/                  the website; its live demo runs the files in ui/ (tools/b
 ## Roadmap
 
 Copied files over the network (Ditto's remote files), import and export of single clips, custom
-clipboard formats, shortcuts you can reassign inside the window, translations checked by speakers
-and notarised macOS builds. Contributions are welcome!
+clipboard formats, shortcuts you can reassign inside the window and notarised macOS builds. Contributions are welcome!
 
 ## Credits & licence
 
