@@ -228,6 +228,102 @@ test('counts choose between two strings', async () => {
   assert.equal(t.tn('Delete this clip?', 'Delete {count} clips?', 5), '[de] 5 many');
 });
 
+test('which form stands with a number is what Unicode says, in every language offered', () => {
+  const plurals = JSON.parse(read('./fixtures/plural-cases.json'));
+  const codes = readdirSync(new URL('../../ui/lang/', import.meta.url)).filter((name) => name.endsWith('.json') && name !== 'index.json').map((name) => name.slice(0, -'.json'.length));
+  assert.deepEqual(Object.keys(plurals.languages).sort(), [...codes].sort(), 'the shared cases cover the languages there are');
+  for (const [code, expected] of Object.entries(plurals.languages)) {
+    assert.deepEqual(plurals.numbers.map((n) => i18n.pluralCategory(code, n)), expected, code);
+  }
+  // Node carries the Unicode data itself: every whole number up to 3000 agrees with it.
+  for (const code of codes) {
+    const rules = new Intl.PluralRules(code);
+    for (let n = 0; n <= 3000; n += 1) assert.equal(i18n.pluralCategory(code, n), rules.select(n), `${code}: ${n}`);
+  }
+  // What is not a whole number has no form of its own, and a language nobody knows counts like English.
+  for (const odd of [1.5, -1, NaN, Infinity, '1', null, undefined]) assert.equal(i18n.pluralCategory('pl', odd), 'other', String(odd));
+  assert.deepEqual([0, 1, 2].map((n) => i18n.pluralCategory('xx', n)), ['other', 'one', 'other']);
+  assert.deepEqual(i18n.CATEGORIES, ['one', 'two', 'few', 'many', 'other']);
+});
+
+/** A translator with one catalogue in use. */
+async function speaking(data) {
+  const t = i18n.createI18n({ loadCatalogue: async () => data });
+  assert.equal(await t.setLanguage(data.language.code), data.language.code);
+  return t;
+}
+
+test('a count takes the form its language has for it', async () => {
+  const one = '{count} line in {name}';
+  const other = '{count} lines in {name}';
+  const t = await speaking({ ...catalogue('sl', {}), machine: { [one]: '{count} vrstica v {name}', [other]: { one: '{count} VRSTICA v {name}', two: '{count} vrstici v {name}', few: '{count} vrstice v {name}', other: '{count} vrstic v {name}' } } });
+  const say = (n) => t.tn(one, other, n, { name: 'A' });
+  // 1 has a string of its own; 101 takes the form for one of the other string.
+  assert.deepEqual([1, 2, 3, 4, 5, 0, 100, 101, 102, 103].map(say), [
+    '1 vrstica v A', '2 vrstici v A', '3 vrstice v A', '4 vrstice v A', '5 vrstic v A', '0 vrstic v A', '100 vrstic v A', '101 VRSTICA v A', '102 vrstici v A', '103 vrstice v A',
+  ]);
+  // The number may be shown in another way than it is counted.
+  assert.equal(t.tn(one, other, 1002, { name: 'A', count: '1.002' }), '1.002 vrstici v A');
+  // A fraction, and text that is a number.
+  assert.equal(say(1.5), '1.5 vrstic v A');
+  assert.equal(say('2'), '2 vrstici v A');
+  // The same string for both: 1 is told apart by its form alone.
+  const both = await speaking({ ...catalogue('cs', {}), machine: { '{count} added': { one: 'přidán {count}', few: 'přidány {count}', other: 'přidáno {count}' } } });
+  assert.deepEqual([1, 2, 5].map((n) => both.tn('{count} added', '{count} added', n)), ['přidán 1', 'přidány 2', 'přidáno 5']);
+  // Looked up without a number, a text with forms gives the one for "other".
+  assert.equal(both.t('{count} added', { count: 2 }), 'přidáno 2');
+  // A form that is missing is the one for "other", never English and never nothing.
+  const few = await speaking({ ...catalogue('pl', {}), machine: { [other]: { few: '{count} wiersze {name}', other: '{count} wiersza {name}' } } });
+  assert.deepEqual([2, 5].map((n) => few.tn(one, other, n, { name: 'A' })), ['2 wiersze A', '5 wiersza A']);
+  assert.equal(few.tn(one, other, 1, { name: 'A' }), '1 line in A', 'what is not translated is English');
+});
+
+test('forms that cannot be used are left out', () => {
+  const other = '{count} lines';
+  const usable = { few: '{count} a', other: '{count} b' };
+  const odd = {
+    'no "other"': { few: '{count} a' },
+    'a category that does not exist': { ...usable, several: '{count} c' },
+    'a form that lost the number': { ...usable, few: 'a' },
+    'a form with another placeholder': { ...usable, few: '{count} {name}' },
+    'an empty form': { ...usable, few: ' ' },
+    'a form that is not text': { ...usable, few: 7 },
+    'forms inside a form': { ...usable, few: usable },
+    'no forms': {},
+    'a list': ['{count} a', '{count} b'],
+  };
+  for (const [why, value] of Object.entries(odd)) {
+    assert.equal(i18n.readCatalogue({ ...catalogue('cs', {}), machine: { [other]: value } }).strings.has(other), false, why);
+  }
+  assert.deepEqual(i18n.readCatalogue({ ...catalogue('cs', {}), machine: { [other]: usable } }).strings.get(other), new Map(Object.entries(usable)));
+  // Forms may stand among what people wrote as well.
+  assert.deepEqual(i18n.readCatalogue(catalogue('cs', { [other]: usable })).strings.get(other), new Map(Object.entries(usable)));
+});
+
+test('what a person translated goes before what a machine did', async () => {
+  const data = { ...catalogue('de', { Paste: '[person] Paste', 'Moved to {name}': 'the placeholder is lost', Blank: ' ' }), machine: { Paste: '[machine] Paste', Menu: '[machine] Menu', 'Moved to {name}': '[machine] {name}', Blank: '[machine] Blank' } };
+  const t = await speaking(data);
+  assert.equal(t.t('Paste'), '[person] Paste');
+  assert.equal(t.t('Menu'), '[machine] Menu');
+  // A person's text that cannot be shown leaves the place to the machine's.
+  assert.equal(t.t('Moved to {name}', { name: 'A' }), '[machine] A');
+  assert.equal(t.t('Blank'), '[machine] Blank');
+  assert.equal(t.t('Cancel'), 'Cancel');
+  // A catalogue without that part, or with something else in its place, is one that people wrote alone.
+  for (const machine of [undefined, null, 7, 'text', true]) {
+    assert.deepEqual([...i18n.readCatalogue({ ...catalogue('de', { Paste: 'x' }), machine }).strings], [['Paste', 'x']], String(machine));
+  }
+});
+
+test('numbers are written as the language writes them', async () => {
+  const { t } = translator();
+  assert.equal(t.number(1234567), '1,234,567');
+  await t.setLanguage('de');
+  assert.equal(t.number(1234567), '1.234.567');
+  await t.setLanguage('en');
+  assert.equal(t.number(0), '0');
+});
+
 test('the list of languages comes from the loader, and is English alone without one', async () => {
   let calls = 0;
   const list = { strings: 10, languages: [{ code: 'en', name: 'English', english_name: 'English', direction: 'ltr', translated: 10 }, { code: 'de', name: 'Deutsch', english_name: 'German', direction: 'ltr', translators: 'Somebody', translated: 4 }, { code: '../x', name: 'Bad' }, { code: 'fr' }, null] };
@@ -406,6 +502,17 @@ test('the catalogue comes from the program, or from the file beside the page', a
     assert.equal(await window.Ditto.setLanguage('de'), 'en');
     assert.equal((await window.Ditto.i18n.languages()).languages.length, 1);
   }
+});
+
+test('what the program words itself is looked up where a page shows it', () => {
+  // The script reference, the state of text recognition and errors arrive in English from the program.
+  const scripts = read('../../ui/scripts.js');
+  assert.match(scripts, /el\('dd', null, t\(entry\.does\)\)/);
+  assert.match(scripts, /const title = t\(example\.title\);/);
+  assert.equal(scripts.match(/example\.title/g).length, 1, 'the title of an example is shown in the language only');
+  assert.match(read('../../ui/settings.js'), /t\(s\.detail, \{ languages: /);
+  assert.match(read('../../ui/common.js'), /t\(String\(message\)\)/);
+  assert.match(read('../../ui/settings.js'), /updateSaveBar\(t\(String\(e\)\)/);
 });
 
 test('every page loads the translator straight after the helpers, before any script that shows text', () => {

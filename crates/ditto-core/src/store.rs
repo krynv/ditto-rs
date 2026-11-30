@@ -13,6 +13,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::mark;
 use crate::model::{ClipContent, ClipKind, ClipSummary, Group, formats};
 use crate::search::{CompiledSearch, SearchFields};
 use crate::{Error, Result, imaging, now_ms};
@@ -271,7 +272,7 @@ impl Store {
 
     pub fn add_clip(&mut self, content: &ClipContent, opts: &AddOptions) -> Result<AddOutcome> {
         if content.is_empty() {
-            return Err(Error::Invalid("nothing to save: the clip is empty".into()));
+            return Err(Error::Invalid(mark("nothing to save: the clip is empty").into()));
         }
         let hash = content.content_hash();
         if opts.count_as_copy {
@@ -549,7 +550,7 @@ impl Store {
 
     pub fn replace_content(&mut self, id: i64, content: &ClipContent, description_chars: usize) -> Result<()> {
         if content.is_empty() {
-            return Err(Error::Invalid("a clip cannot be empty".into()));
+            return Err(Error::Invalid(mark("a clip cannot be empty").into()));
         }
         self.ensure_exists(id)?;
         let thumbnail = content.png().and_then(|p| imaging::thumbnail_png(p, THUMB_MAX_W, THUMB_MAX_H).ok());
@@ -709,7 +710,7 @@ impl Store {
     pub fn create_group(&mut self, name: &str, parent: Option<i64>) -> Result<i64> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(Error::Invalid("a group needs a name".into()));
+            return Err(Error::Invalid(mark("a group needs a name").into()));
         }
         if let Some(p) = parent {
             self.ensure_group(p)?;
@@ -724,7 +725,7 @@ impl Store {
     pub fn rename_group(&mut self, id: i64, name: &str) -> Result<()> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(Error::Invalid("a group needs a name".into()));
+            return Err(Error::Invalid(mark("a group needs a name").into()));
         }
         let n = self.conn.execute("UPDATE groups SET name = ?1 WHERE id = ?2", params![name, id])?;
         if n == 0 {

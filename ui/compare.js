@@ -43,7 +43,7 @@
 
   // ---- wording --------------------------------------------------------------------------
 
-  const count = (n) => n.toLocaleString('en-GB');
+  const count = (n) => D.i18n.number(n);
   const lines = (n) => tn('{count} line', '{count} lines', n, { count: count(n) });
   // Translated where they are shown.
   const ENDINGS = { lf: mark('Unix line endings (LF)'), crlf: mark('Windows line endings (CRLF)'), cr: mark('old Mac line endings (CR)'), mixed: mark('mixed line endings') };
@@ -71,7 +71,7 @@
     ];
     const parts = [];
     for (const [n, one, other, later] of kinds) {
-      if (n) parts.push(parts.length ? t(later, { count: count(n) }) : tn(one, other, n, { count: count(n) }));
+      if (n) parts.push(parts.length ? tn(later, later, n, { count: count(n) }) : tn(one, other, n, { count: count(n) }));
     }
     return parts.join(', ');
   }

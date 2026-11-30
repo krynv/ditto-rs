@@ -5,7 +5,7 @@
     { "source": "Save", "languages": ["de"], "reason": "this file says \"save the entry\"" }
   ],
   "not_from": [
-    { "source": "Title", "languages": ["ru"], "item": ["Ditto_DeleteClipData", "1042"], "reason": "worded \"Text\" in this file" },
+    { "source": "Title", "languages": ["uk"], "item": ["Ditto_DeleteClipData", "1042"], "reason": "worded \"Text\" in this file" },
     { "source": "Description", "languages": ["ja"], "item": ["Ditto_GlobalHotKeys", "Description"], "reason": "worded \"kind\" in this file" }
   ]
 }

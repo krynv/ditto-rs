@@ -5,5 +5,5 @@
    Sizes are in em so that they follow the text. */
 .buffer-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 6px 18px; }
 .buffer-keys .row { flex-wrap: nowrap; margin-top: 0; }
-.buffer-keys .row > .label { flex: 0 0 4.5em; min-width: 4.5em; }
+.buffer-keys .row > .label { flex: 0 0 6.6em; min-width: 6.6em; }
 .buffer-keys .hotkey-input { flex: 1; min-width: 0; }

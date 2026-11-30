@@ -10,7 +10,7 @@ use super::Status;
 use crate::{PlatformError, Result};
 
 pub fn status() -> Status {
-    Status { engine: "Apple Vision", available: true, detail: "Built into macOS; the language is detected automatically.".into() }
+    Status::new("Apple Vision", true, ditto_core::i18n::mark("Built into macOS; the language is detected automatically."))
 }
 
 pub fn recognize(png: &[u8]) -> Result<String> {

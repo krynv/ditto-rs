@@ -10,8 +10,10 @@ tools/i18n_extract.py), after setting aside what differs for technical reasons:
   - American against British spelling (Ditto says "Capitalize Case", Ditto-RS "Capitalise Case");
   - capital letters ("Never Auto Delete" on a menu, "Never auto delete" beside a tick box).
 
-Nothing is translated here and nothing is guessed: a string Ditto's translators did not translate
-stays out of the catalogue, and the interface then shows it in English.
+Nothing is translated here and nothing is guessed. What Ditto's translators did not translate comes
+from tools/i18n/machine/<code>.json, where Ditto-RS keeps what was translated by machine: it goes
+into the catalogue under "machine", apart from what people wrote, and never in place of it. A
+string that is in neither is shown in English.
 
 Where English text alone cannot decide, a reader does, in tools/i18n/review.json: a translation
 can be withheld, one item of Ditto's files can be barred as the source of a string, and a text of
@@ -41,6 +43,7 @@ DITTO_LICENCE = "GPL-3.0"
 
 STRINGS_FILE = "tools/i18n/strings.json"
 REVIEW_FILE = "tools/i18n/review.json"
+MACHINE_FOLDER = "tools/i18n/machine"
 CATALOGUE_FOLDER = "ui/lang"
 SOURCE_LANGUAGE = {"code": "en", "name": "English", "english_name": "English", "direction": "ltr"}
 
@@ -70,7 +73,6 @@ LANGUAGES = {
     "Portuguese (Brazil)": ("pt-BR", "Português (Brasil)", "Portuguese (Brazil)", "ltr"),
     "Portuguese": ("pt-PT", "Português (Portugal)", "Portuguese (Portugal)", "ltr"),
     "Romanian": ("ro", "Română", "Romanian", "ltr"),
-    "Russian": ("ru", "Русский", "Russian", "ltr"),
     "Slovak": ("sk", "Slovenčina", "Slovak", "ltr"),
     "Slovenian": ("sl", "Slovenščina", "Slovenian", "ltr"),
     "Spanish": ("es", "Español", "Spanish", "ltr"),
@@ -80,6 +82,8 @@ LANGUAGES = {
     "Ukrainian": ("uk", "Українська", "Ukrainian", "ltr"),
 }
 SOURCE_FILE = "English"
+# Files of Ditto that Ditto-RS does not offer, by its owner's choice. They are passed over in silence.
+LEFT_OUT = {"Russian"}
 
 # When two items of a file fit one of our strings equally well but are translated differently,
 # the one from the section higher in this list is taken (menus first: most of our labels are
@@ -621,6 +625,26 @@ def catalogue_text(catalogue):
     return spell_out_invisible(json.dumps(catalogue, ensure_ascii=False, indent=2)) + "\n"
 
 
+def load_machine(folder):
+    """What was translated by machine, by language code: {code: {English: translation}}.
+
+    A translation is text or, for a text that stands with a number, its forms by the plural
+    categories of Unicode: {"few": "...", "other": "..."}.
+    """
+    found = {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".json"):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                found[name[:-len(".json")]] = json.load(f)["strings"]
+    return found
+
+
+def machine_part(code, people, sources, machine):
+    """What goes under "machine" in a catalogue: only strings the interface uses that nobody translated."""
+    mine = machine.get(code, {})
+    return {source: mine[source] for source in sorted(sources, key=lambda s: (s.lower(), s)) if source in mine and source not in people}
+
+
 def index_text(catalogues, total):
     """ui/lang/index.json: the languages there are, for the list in the options."""
     languages = [dict(SOURCE_LANGUAGE, translated=total)]
@@ -628,7 +652,7 @@ def index_text(catalogues, total):
         info = catalogue["language"]
         languages.append({
             "code": info["code"], "name": info["name"], "english_name": info["english_name"], "direction": info["direction"],
-            "translators": info["translators"], "translated": len(catalogue["strings"]),
+            "translators": info["translators"], "translated": len(catalogue["strings"]), "machine": len(catalogue.get("machine", {})),
         })
     languages.sort(key=lambda entry: entry["english_name"])
     lines = ["{", '  "about": "The languages of Ditto-RS, with how many of its strings each one translates. Written by tools/i18n_convert.py: do not edit by hand.",',
@@ -644,7 +668,7 @@ def load_sources(path):
     return list(document["strings"])
 
 
-def convert(folder, sources, ditto_version=DITTO_VERSION, loose_case=True, review=None):
+def convert(folder, sources, ditto_version=DITTO_VERSION, loose_case=True, review=None, machine=None):
     """Read every language file of `folder`.
 
     Returns (files, report, details): the text of each file to write by name, lines about files
@@ -661,7 +685,7 @@ def convert(folder, sources, ditto_version=DITTO_VERSION, loose_case=True, revie
     if SOURCE_FILE not in names:
         report.append(f"note: {SOURCE_FILE}.xml is not in {folder}")
     for name in names:
-        if name == SOURCE_FILE:
+        if name == SOURCE_FILE or name in LEFT_OUT:
             continue
         if name not in LANGUAGES:
             report.append(f"skipped: {name}.xml is not in the table of languages (LANGUAGES): add its code and names there")
@@ -677,6 +701,7 @@ def convert(folder, sources, ditto_version=DITTO_VERSION, loose_case=True, revie
         if not language_file.attributes.get("Author", "").strip():
             report.append(f"{name}.xml: no Author to credit")
         catalogue, matches = build_catalogue(name, language_file, sources, ditto_version, loose_case, review)
+        catalogue["machine"] = machine_part(catalogue["language"]["code"], catalogue["strings"], sources, machine or {})
         catalogues.append(catalogue)
         details[catalogue["language"]["code"]] = (name, language_file, matches)
         files[catalogue["language"]["code"] + ".json"] = catalogue_text(catalogue)
@@ -701,8 +726,9 @@ def coverage_table(details, total):
     return lines
 
 
-def prune(out, sources):
-    """Without Ditto's files: take out of the catalogues in `out` what the interface no longer uses.
+def prune(out, sources, machine=None):
+    """Without Ditto's files: take out of the catalogues in `out` what the interface no longer uses, and
+    put in what was translated by machine since.
 
     Returns (files, removed): the text of each file to write by name, and what was taken out per
     catalogue. A string the interface has gained cannot be added this way: that needs Ditto's files.
@@ -719,6 +745,7 @@ def prune(out, sources):
             removed[name] = gone
         kept = sorted(catalogue["strings"].items(), key=lambda entry: (entry[0].lower(), entry[0]))
         catalogue["strings"] = {source: value for source, value in kept if source in wanted}
+        catalogue["machine"] = machine_part(catalogue["language"]["code"], catalogue["strings"], sources, machine or {})
         catalogues.append(catalogue)
         files[name] = catalogue_text(catalogue)
     files["index.json"] = index_text(catalogues, len(sources))
@@ -734,6 +761,7 @@ def main(argv=None):
     parser.add_argument("--root", default=os.path.join(here, ".."), help="the Ditto-RS repository (default: the one this tool is in)")
     parser.add_argument("--strings", help=f"the list of our strings (default: {STRINGS_FILE})")
     parser.add_argument("--review", help=f"a reader's decisions about single strings (default: {REVIEW_FILE})")
+    parser.add_argument("--machine", help=f"what was translated by machine (default: {MACHINE_FOLDER})")
     parser.add_argument("--out", help=f"where the catalogues go (default: {CATALOGUE_FOLDER})")
     parser.add_argument("--loose-case", choices=["yes", "no"], default="yes", help="also match text that differs only in capital letters (default: yes)")
     parser.add_argument("--check", action="store_true", help="write nothing: fail when the catalogues on disk differ")
@@ -743,8 +771,9 @@ def main(argv=None):
     root = os.path.abspath(args.root)
     sources = load_sources(args.strings or os.path.join(root, STRINGS_FILE))
     out = args.out or os.path.join(root, CATALOGUE_FOLDER)
+    machine = load_machine(args.machine or os.path.join(root, MACHINE_FOLDER))
     if args.prune:
-        files, removed = prune(out, sources)
+        files, removed = prune(out, sources, machine)
         for name, text in sorted(files.items()):
             with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
@@ -755,7 +784,7 @@ def main(argv=None):
     if not args.folder:
         parser.error("name the folder with Ditto's language files, or use --prune")
     review = load_review(args.review or os.path.join(root, REVIEW_FILE))
-    files, report, details = convert(args.folder, sources, args.ditto_version, args.loose_case == "yes", review)
+    files, report, details = convert(args.folder, sources, args.ditto_version, args.loose_case == "yes", review, machine)
     for line in report:
         print(line, file=sys.stderr)
     if args.report:

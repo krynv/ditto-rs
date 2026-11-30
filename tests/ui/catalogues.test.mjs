@@ -24,6 +24,14 @@ const known = new Set(Object.keys(strings.strings));
 const REMAKE = "run python3 -I tools/i18n_extract.py, then python3 -I tools/i18n_convert.py with the folder of Ditto's language files (or with --prune, which needs none and only takes out what is no longer used)";
 /** The character a decoder puts where bytes could not be read (U+FFFD). */
 const UNREADABLE = String.fromCodePoint(0xfffd);
+/** Texts that stand with any number but 1, so a language with several plurals needs forms of them. */
+const COUNTED = [
+  'Copied {count} clips', 'Delete {count} Clips', 'Paste {count} Clips', 'Reading {count} more images in the background.',
+  'Sent {count} clips to {to}', 'Show more ({count} lines to go)', 'Show {count} unchanged lines', '{count} clips. This cannot be undone.',
+  '{count} differences', '{count} images read.', '{count} lines', '{count} lines added', '{count} lines changed', '{count} lines removed',
+];
+/** The languages with more than one form for the numbers above 1. */
+const SEVERAL_PLURALS = ['cs', 'hr', 'pl', 'ro', 'sk', 'sl', 'uk'];
 
 /** Rust sources: every .rs file under the three crates. */
 function rustFiles(dir) {
@@ -39,7 +47,8 @@ const interfaceFiles = [
   ...readdirSync(root + 'ui').filter((name) => /\.(js|html)$/.test(name)).map((name) => `ui/${name}`),
   ...['app/src', 'crates/ditto-core/src', 'crates/ditto-platform/src'].flatMap(rustFiles),
 ];
-const interfaceText = interfaceFiles.map(text).join('\n');
+// A Rust string may run over the end of a line: a backslash there joins it to the next line's text.
+const interfaceText = interfaceFiles.map((path) => (path.endsWith('.rs') ? text(path).replace(/\\\r?\n\s*/g, '') : text(path))).join('\n');
 
 /** The ways a string is written down in a script, a page or Rust source. */
 function written(key) {
@@ -47,15 +56,18 @@ function written(key) {
   return [`'${escaped("'")}'`, `"${escaped('"')}"`, `\`${escaped('`')}\``, `>${key}<`];
 }
 
-test('there is a catalogue for every language of Ditto but English', () => {
-  assert.equal(catalogues.length, 29);
+test('there is a catalogue for every language of Ditto but English and Russian', () => {
+  assert.equal(catalogues.length, 28);
+  // Russian is left out by the owner's choice; Ukrainian is offered.
+  assert.ok(!catalogues.some((c) => c.code === 'ru') && !index.languages.some((l) => l.code === 'ru'));
+  assert.ok(catalogues.some((c) => c.code === 'uk') && index.languages.some((l) => l.code === 'uk'));
   assert.deepEqual(catalogues.map((c) => c.code), [...new Set(catalogues.map((c) => c.code))], 'no code twice');
   assert.equal(existsSync(root + folder + 'en.json'), false, 'English is the text of the interface itself and has no catalogue');
 });
 
 for (const { name, code, data } of catalogues) {
   test(`${name}: says what language it is and who translated it`, () => {
-    assert.deepEqual(Object.keys(data).sort(), ['language', 'strings']);
+    assert.deepEqual(Object.keys(data), ['language', 'strings', 'machine']);
     const language = data.language;
     assert.equal(language.code, code, 'the code is the name of the file');
     // A BCP 47 code in its usual spelling ("pt-BR", "zh-Hans").
@@ -82,20 +94,17 @@ for (const { name, code, data } of catalogues) {
   });
 
   test(`${name}: every entry translates a string the interface uses`, () => {
-    const entries = Object.entries(data.strings);
-    assert.ok(entries.length > 0, 'it translates nothing');
-    // In the order tools/i18n_convert.py writes them: by the lower-case text, then the text.
     const before = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-    assert.deepEqual(Object.keys(data.strings), Object.keys(data.strings).sort((a, b) => before(a.toLowerCase(), b.toLowerCase()) || before(a, b)), 'the keys are in the order the converter writes');
-    for (const [english, translated] of entries) {
+    const inOrder = (keys) => [...keys].sort((a, b) => before(a.toLowerCase(), b.toLowerCase()) || before(a, b));
+    const checkText = (english, translated) => {
       const where = `${JSON.stringify(english)} -> ${JSON.stringify(translated)}`;
-      assert.ok(known.has(english), `${JSON.stringify(english)} is not a string of the interface (tools/i18n/strings.json): ${REMAKE}`);
       assert.equal(typeof translated, 'string', where);
       assert.ok(translated.trim(), `empty: ${where}`);
       assert.equal(translated, translated.trim(), `spaces at the ends: ${where}`);
-      assert.notEqual(translated, english, `the same as the English, so it says nothing: ${where}`);
       assert.deepEqual(i18n.placeholders(translated), i18n.placeholders(english), `placeholders: ${where}`);
       assert.equal(translated, translated.normalize('NFC'), where);
+      // What is set apart from the direction of the text around it (code in Hebrew) is closed again.
+      assert.equal(translated.split('\u2066').length, translated.split('\u2069').length, `direction isolates: ${where}`);
       // What belongs to Ditto's menus, not to the words: accelerator marks, a tab and a shortcut,
       // the two characters \n for a line break, a three-dot ellipsis where ours is one character.
       assert.doesNotMatch(translated, /&\w/u, `an accelerator mark: ${where}`);
@@ -105,14 +114,70 @@ for (const { name, code, data } of catalogues) {
       // Marks that steer the direction of text may follow the ellipsis: the translator put them there.
       if (english.endsWith('…')) assert.ok(translated.replace(/\p{Bidi_Control}+$/u, '').endsWith('…'), `our ellipsis: ${where}`);
       else assert.doesNotMatch(translated, /(\.\.\.|…)\p{Bidi_Control}*$/u, `an ellipsis the English does not have: ${where}`);
+    };
+    const checkKnown = (english) => assert.ok(known.has(english), `${JSON.stringify(english)} is not a string of the interface (tools/i18n/strings.json): ${REMAKE}`);
+
+    // What Ditto's translators wrote.
+    const people = Object.entries(data.strings);
+    assert.ok(people.length > 0, 'it translates nothing');
+    assert.deepEqual(Object.keys(data.strings), inOrder(Object.keys(data.strings)), 'the keys are in the order the converter writes');
+    for (const [english, translated] of people) {
+      checkKnown(english);
+      checkText(english, translated);
+      assert.notEqual(translated, english, `the same as the English, so it says nothing: ${english}`);
     }
+
+    // What was translated by machine, for the strings no translator of Ditto's has.
+    const machine = Object.entries(data.machine);
+    assert.deepEqual(Object.keys(data.machine), inOrder(Object.keys(data.machine)), 'the keys are in the order the converter writes');
+    const possible = new Set(Array.from({ length: 1001 }, (_, n) => i18n.pluralCategory(code, n)));
+    for (const [english, value] of machine) {
+      checkKnown(english);
+      assert.equal(Object.hasOwn(data.strings, english), false, `${english}: what a person translated goes first and needs no machine`);
+      const forms = typeof value === 'string' ? { other: value } : value;
+      for (const translated of Object.values(forms)) {
+        checkText(english, translated);
+        assert.doesNotMatch(translated, /[\u2013\u2014]/, `a long dash: ${translated}`);
+      }
+      if (typeof value === 'string') continue;
+      assert.match(english, /\{(count|seconds)\}/, `${english}: forms are for a text that stands with a number`);
+      assert.deepEqual(Object.keys(forms), i18n.CATEGORIES.filter((c) => c in forms), `${english}: the plural categories, in their order`);
+      assert.ok('other' in forms && Object.keys(forms).length > 1, `${english}: "other" and at least one more`);
+      for (const category of Object.keys(forms)) assert.ok(category === 'other' || possible.has(category), `${english}: ${code} has no "${category}"`);
+      // Every number but 1 finds its own form (1 has a string of its own).
+      for (let n = 0; n <= 1000; n += 1) {
+        if (n === 1) continue;
+        const category = i18n.pluralCategory(code, n);
+        assert.ok(category in forms, `${english}: no form "${category}", which ${n} takes`);
+      }
+    }
+    for (const english of COUNTED) {
+      const value = data.machine[english] ?? data.strings[english];
+      if (SEVERAL_PLURALS.includes(code)) assert.equal(typeof value, 'object', `${english} needs the forms of ${code}`);
+      else assert.equal(typeof value, 'string', `${english} needs no forms in ${code}`);
+    }
+
     // The translator of the interface takes every entry as it is.
     const read = i18n.readCatalogue(data);
-    assert.equal(read.strings.size, entries.length);
+    assert.equal(read.strings.size, people.length + machine.length);
+  });
+
+  test(`${name}: nothing is left in English`, () => {
+    const translated = new Set([...Object.keys(data.strings), ...Object.keys(data.machine)]);
+    const missing = [...known].filter((english) => !translated.has(english));
+    assert.deepEqual(missing, [], `translate these in tools/i18n/machine/${name}, then ${REMAKE}`);
+  });
+
+  test(`${name}: the machine part is the one in tools/i18n/machine`, () => {
+    const source = json(`tools/i18n/machine/${name}`);
+    assert.deepEqual(Object.keys(source), ['about', 'strings']);
+    assert.match(source.about, /translated by machine/);
+    assert.match(source.about, /not checked by a speaker/);
+    assert.deepEqual(source.strings, data.machine, REMAKE);
   });
 
   test(`${name}: holds no string the interface has stopped using`, () => {
-    for (const english of Object.keys(data.strings)) {
+    for (const english of [...Object.keys(data.strings), ...Object.keys(data.machine)]) {
       assert.ok(written(english).some((form) => interfaceText.includes(form)), `${JSON.stringify(english)} is translated but no longer written anywhere in ui/ or the Rust sources: ${REMAKE}`);
     }
   });
@@ -127,10 +192,14 @@ test('the list of languages agrees with the catalogues', () => {
   assert.equal(index.languages.length, catalogues.length + 1);
   for (const { code, data } of catalogues) {
     const { name, english_name, direction, translators } = data.language;
-    assert.deepEqual(index.languages.find((l) => l.code === code), { code, name, english_name, direction, translators, translated: Object.keys(data.strings).length }, code);
+    assert.deepEqual(index.languages.find((l) => l.code === code), { code, name, english_name, direction, translators, translated: Object.keys(data.strings).length, machine: Object.keys(data.machine).length }, code);
   }
   // Hebrew and Persian are the two that run from right to left.
   assert.deepEqual(index.languages.filter((l) => l.direction === 'rtl').map((l) => l.code).sort(), ['fa', 'he']);
+});
+
+test('there is a machine file for every catalogue and for nothing else', () => {
+  assert.deepEqual(readdirSync(root + 'tools/i18n/machine').sort(), files);
 });
 
 test('the list of strings names real files and holds text only', () => {

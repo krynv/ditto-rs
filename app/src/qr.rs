@@ -40,7 +40,7 @@ pub struct QrView {
 /// of files has no code.
 fn code_of(store: &Store, id: i64) -> CmdResult<QrCode> {
     let content = store.content(id).map_err(err)?;
-    qr::encode(qr::clip_text(&content).map_err(err)?).map_err(err)
+    qr::clip_text(&content).and_then(qr::encode).map_err(|e| e.message().translated(&crate::i18n::now()))
 }
 
 /// The picture of a clip's code, 8 pixels to a module as in Ditto. Always the same bytes for

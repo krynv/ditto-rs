@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use ditto_core::i18n::{Translator, mark};
+use ditto_core::i18n::{Message, Translator, mark};
 use ditto_core::model::{ClipContent, png_dimensions};
 use ditto_core::net::formats as wire_formats;
 use ditto_core::net::session::{self, Budget, Identity, Limits, OutgoingClip, Received, Sender, WireFormat};
@@ -331,7 +331,7 @@ impl Listening {
 enum Listen {
     Off,
     NoPassword,
-    BadAddress(String),
+    BadAddress(Message),
     Failed { port: u16, error: String },
     On(SocketAddr),
 }
@@ -366,20 +366,36 @@ struct Prepared {
     formats: Vec<WireFormat>,
 }
 
+/// Why no connection could be opened: something to say, or what the system said.
+enum Trouble {
+    Said(Message),
+    System(String),
+}
+
+impl Trouble {
+    fn explain(&self, tr: &Translator) -> String {
+        match self {
+            Trouble::Said(message) => message.translated(tr),
+            Trouble::System(text) => text.clone(),
+        }
+    }
+}
+
 enum SendFailure {
     /// Ditto: "Error opening connection to ..."
-    Connect(String),
+    Connect(Trouble),
     /// Ditto: "Error sending clip to ..."
     Transfer(NetError),
 }
 
 impl SendFailure {
-    fn explain(&self) -> String {
+    /// For the user, in the language of `tr`; for the log with an English one.
+    fn explain(&self, tr: &Translator) -> String {
         match self {
-            SendFailure::Connect(why) => format!("could not open a connection ({why})"),
+            SendFailure::Connect(why) => tr.t_with("could not open a connection ({why})", &[("why", &why.explain(tr))]),
             // The receiver says nothing when it turns a sender away; it just hangs up.
-            SendFailure::Transfer(NetError::Closed) => "the other computer closed the connection without taking the clip. Check that both use the same network password".to_string(),
-            SendFailure::Transfer(e) => e.to_string(),
+            SendFailure::Transfer(NetError::Closed) => tr.t("the other computer closed the connection without taking the clip. Check that both use the same network password").into(),
+            SendFailure::Transfer(e) => e.translated(tr),
         }
     }
 }
@@ -756,13 +772,13 @@ impl Node {
                             }
                         }
                     };
-                    self.trace(net, || format!("no connection to {to}, {failures} time(s) in a row: {}", failure.explain()));
+                    self.trace(net, || format!("no connection to {to}, {failures} time(s) in a row: {}", failure.explain(&Translator::new("en"))));
                     if failures == 1 {
-                        self.host.notify(Notice { text: tr.t_with("Error opening connection to {to} - {error}", &[("to", &to), ("error", &failure.explain())]), error: true });
+                        self.host.notify(Notice { text: tr.t_with("Error opening connection to {to} - {error}", &[("to", &to), ("error", &failure.explain(&tr))]), error: true });
                     }
                 }
                 Err(failure) => {
-                    self.host.notify(Notice { text: tr.t_with("Error sending clip to {to} - {error}", &[("to", &to), ("error", &failure.explain())]), error: true });
+                    self.host.notify(Notice { text: tr.t_with("Error sending clip to {to} - {error}", &[("to", &to), ("error", &failure.explain(&tr))]), error: true });
                 }
             }
         }
@@ -779,7 +795,7 @@ impl Node {
         if !net.has_password() {
             return Err(tr.t(NO_PASSWORD).into());
         }
-        parse_address(address, net.port)?;
+        parse_address(address, net.port).map_err(|why| why.translated(&tr))?;
         let Some(node) = self.me.upgrade() else { return Err(tr.t("Ditto-RS is closing.").into()) };
         if self.manual_sends.fetch_add(1, Ordering::SeqCst) >= MAX_MANUAL_SENDS {
             self.manual_sends.fetch_sub(1, Ordering::SeqCst);
@@ -820,7 +836,7 @@ impl Node {
                 self.host.notify(Notice { text, error: false });
             }
             // Ditto: "Error Sending data to ..."
-            Err(failure) => self.host.notify(Notice { text: tr.t_with("Error sending data to {to} - {error}", &[("to", &to), ("error", &failure.explain())]), error: true }),
+            Err(failure) => self.host.notify(Notice { text: tr.t_with("Error sending data to {to} - {error}", &[("to", &to), ("error", &failure.explain(&tr))]), error: true }),
         }
     }
 
@@ -834,7 +850,7 @@ impl Node {
 
     /// One connection to one computer: every clip, then goodbye (Ditto: `CClient`).
     fn deliver(&self, to: &str, clips: &[Prepared], manual_send: bool, net: &NetworkSettings) -> Result<usize, SendFailure> {
-        let (host, port) = parse_address(to, net.port).map_err(SendFailure::Connect)?;
+        let (host, port) = parse_address(to, net.port).map_err(|why| SendFailure::Connect(Trouble::Said(why)))?;
         let stream = self.connect(&host, port).map_err(SendFailure::Connect)?;
         let identity = Identity {
             computer_name: wire::computer_name(&self.host.host_name()),
@@ -856,16 +872,16 @@ impl Node {
 
     /// Ditto connects over IPv4 only: an address is used as it is, a name is looked up
     /// (`CClient::OpenConnection`).
-    fn connect(&self, host: &str, port: u16) -> Result<TcpStream, String> {
+    fn connect(&self, host: &str, port: u16) -> Result<TcpStream, Trouble> {
         let addresses: Vec<SocketAddr> = match host.parse::<Ipv4Addr>() {
             Ok(ip) => vec![SocketAddr::from((ip, port))],
-            Err(_) => (host, port).to_socket_addrs().map_err(|e| format!("{host} was not found: {e}"))?.filter(SocketAddr::is_ipv4).take(MAX_ADDRESSES_TRIED).collect(),
+            Err(_) => (host, port).to_socket_addrs().map_err(|e| Trouble::Said(Message::new(mark("{host} was not found: {error}")).with("host", host).with("error", e)))?.filter(SocketAddr::is_ipv4).take(MAX_ADDRESSES_TRIED).collect(),
         };
-        let mut last_error = format!("{host} has no IPv4 address");
+        let mut last_error = Trouble::Said(Message::new(mark("{host} has no IPv4 address")).with("host", host));
         for address in addresses {
             match TcpStream::connect_timeout(&address, self.tuning.connect_timeout) {
                 Ok(stream) => return Ok(stream),
-                Err(e) => last_error = e.to_string(),
+                Err(e) => last_error = Trouble::System(e.to_string()),
             }
         }
         Err(last_error)
@@ -909,7 +925,7 @@ impl Node {
         let (status, problem) = match &listen {
             Listen::Off => (tr.t("Not receiving clips. This computer is not listening on the network.").to_string(), false),
             Listen::NoPassword => (tr.t("Not listening: enter a network password first.").to_string(), true),
-            Listen::BadAddress(why) => (tr.t_with("Not listening: {why}", &[("why", &why)]), true),
+            Listen::BadAddress(why) => (tr.t_with("Not listening: {why}", &[("why", &why.translated(&tr))]), true),
             Listen::Failed { port, error } => (tr.t_with("Cannot listen on port {port}: {error}", &[("port", &port), ("error", &error)]), true),
             Listen::On(local) if local.ip().is_unspecified() => (tr.t_with("Listening on port {port}", &[("port", &local.port())]), false),
             Listen::On(local) => (tr.t_with("Listening on port {port} at {address}", &[("port", &local.port()), ("address", &local.ip())]), false),
@@ -1048,7 +1064,7 @@ pub fn network_send(app: AppHandle, ids: Vec<i64>, to: String, description: Opti
     if !net.has_password() {
         return Err(crate::i18n::translator(&app).t(NO_PASSWORD).into());
     }
-    parse_address(&to, net.port)?;
+    parse_address(&to, net.port).map_err(|why| why.translated(&crate::i18n::translator(&app)))?;
     if remember {
         st.update_settings(|s| {
             s.network.remember_custom_friend(&to, description.as_deref().unwrap_or_default());

@@ -605,7 +605,7 @@
           [t('Formats'), d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
         ];
         if (s.kind === 'image') {
-          const found = d.image_text == null ? t('Not read yet') : d.image_text ? t('{count} characters, searchable', { count: d.image_text.length.toLocaleString() }) : t('None found');
+          const found = d.image_text == null ? t('Not read yet') : d.image_text ? t('{count} characters, searchable', { count: D.i18n.number(d.image_text.length) }) : t('None found');
           rows.push([t('Text in image'), found]);
         }
         for (const [k, v] of rows) {
@@ -962,7 +962,7 @@
   async function importDitto() {
     const report = await call('import_ditto_database');
     if (report) {
-      toast(t('Imported {clips} clip(s), {groups} group(s); skipped {duplicates} duplicate(s)', { clips: report.clips_imported, groups: report.groups_imported, duplicates: report.duplicates_skipped }));
+      toast(t('Imported {clips} clip(s) and {groups} group(s); skipped {duplicates} duplicate(s)', { clips: report.clips_imported, groups: report.groups_imported, duplicates: report.duplicates_skipped }));
       await loadGroups();
     }
   }

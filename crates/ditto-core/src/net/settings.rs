@@ -11,6 +11,7 @@ use std::net::Ipv4Addr;
 use serde::{Deserialize, Serialize};
 
 use super::wire::DEFAULT_PORT;
+use crate::i18n::{Message, mark};
 use crate::settings::wildcard_match;
 
 /// `MAX_SEND_CLIENTS`: the rows of Ditto's friends list.
@@ -154,10 +155,10 @@ impl NetworkSettings {
     }
 
     /// The address to bind the listening socket to.
-    pub fn bind_ip(&self) -> Result<Ipv4Addr, String> {
+    pub fn bind_ip(&self) -> Result<Ipv4Addr, Message> {
         match self.bind_address.trim() {
             "" | "*" => Ok(Ipv4Addr::UNSPECIFIED),
-            other => other.parse().map_err(|_| format!("“{other}” is not an IPv4 address (use * for every address of this computer)")),
+            other => other.parse().map_err(|_| Message::new(mark("“{address}” is not an IPv4 address (use * for every address of this computer)")).with("address", other)),
         }
     }
 
@@ -187,25 +188,25 @@ pub fn menu_label(address: &str, description: &str) -> String {
 
 /// Split a friend's address into host and port (`CClient::OpenConnection`): `host` uses
 /// `default_port`, `host:port` its own. Ditto connects over IPv4 only, and so does this.
-pub fn parse_address(address: &str, default_port: u16) -> Result<(String, u16), String> {
+pub fn parse_address(address: &str, default_port: u16) -> Result<(String, u16), Message> {
     let address = address.trim();
     if address.is_empty() {
-        return Err("Enter the name or the address of the other computer.".into());
+        return Err(Message::new(mark("Enter the name or the address of the other computer.")));
     }
     let mut parts = address.split(':');
     let host = parts.next().unwrap_or_default().trim();
     let port = parts.next();
     if parts.next().is_some() {
-        return Err(format!("“{address}” is not a name or an IPv4 address (IPv6 addresses are not supported)."));
+        return Err(Message::new(mark("“{address}” is not a name or an IPv4 address (IPv6 addresses are not supported).")).with("address", address));
     }
     if host.is_empty() || host.len() > 253 || host.chars().any(|c| c.is_whitespace() || c.is_control() || c == '/') {
-        return Err(format!("“{address}” is not the name or the address of a computer."));
+        return Err(Message::new(mark("“{address}” is not the name or the address of a computer.")).with("address", address));
     }
     let port = match port.map(str::trim) {
         None => default_port,
         Some(text) => match text.parse::<u16>() {
             Ok(port) if port != 0 => port,
-            _ => return Err(format!("“{text}” is not a port number (1 to 65535).")),
+            _ => return Err(Message::new(mark("“{text}” is not a port number (1 to 65535).")).with("text", text)),
         },
     };
     Ok((host.to_string(), port))

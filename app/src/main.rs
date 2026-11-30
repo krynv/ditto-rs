@@ -149,6 +149,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
 
             let handle = app.handle().clone();
             scripts::init(&handle);
+            i18n::init(&handle);
             popup::create_popup(&handle)?;
             if let Some(percent) = zoom {
                 // `--zoom` on the launch that starts the app.

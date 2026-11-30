@@ -36,6 +36,8 @@ pub mod formats;
 
 pub use settings::{CustomFriend, Friend, NetworkSettings};
 
+use crate::i18n::Translator;
+
 /// What can go wrong on the network side. The messages are shown to the user.
 #[derive(Debug, thiserror::Error)]
 pub enum NetError {
@@ -61,6 +63,22 @@ pub enum NetError {
     Random(String),
     #[error("{0}")]
     Io(std::io::Error),
+}
+
+impl NetError {
+    /// What to tell the user, in the language of `t` as far as there are words for it: the
+    /// faults a person can do something about. The rest are a matter for the log.
+    pub fn translated(&self, t: &Translator) -> String {
+        match self {
+            NetError::NoPassword => t.t("no network password is set").into(),
+            NetError::WrongPassword => t.t("the network password does not match or the data was damaged on the way").into(),
+            NetError::Busy => t.t("too much is being received at once").into(),
+            NetError::Closed => t.t("the connection was closed before the transfer was complete").into(),
+            NetError::TimedOut => t.t("the other computer did not answer in time").into(),
+            NetError::TooLarge { .. } => t.t("the clip is too large to send").into(),
+            other => other.to_string(),
+        }
+    }
 }
 
 impl From<std::io::Error> for NetError {

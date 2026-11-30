@@ -22,8 +22,21 @@ pub struct Status {
     /// "Apple Vision", "Windows OCR" or "Tesseract".
     pub engine: &'static str,
     pub available: bool,
-    /// The languages it reads, or what to do when it is unavailable. Shown in the options window.
-    pub detail: String,
+    /// The languages it reads, or what to do when it is unavailable. Shown in the options window,
+    /// translated: a key of the catalogues, in which `{languages}` stands for [`Status::languages`].
+    pub detail: &'static str,
+    pub languages: String,
+}
+
+impl Status {
+    fn new(engine: &'static str, available: bool, detail: &'static str) -> Status {
+        Status { engine, available, detail, languages: String::new() }
+    }
+
+    /// The detail in English, for the log and the command line.
+    pub fn detail_text(&self) -> String {
+        ditto_core::i18n::format(self.detail, &[("languages", &self.languages)])
+    }
 }
 
 /// Which engine would be used and whether it can run. Cheap enough to call before each image.
@@ -42,7 +55,7 @@ pub fn status() -> Status {
     }
     #[cfg(not(any(unix, windows)))]
     {
-        Status { engine: "none", available: false, detail: "Text recognition is not supported on this system.".into() }
+        Status::new("none", false, ditto_core::i18n::mark("Text recognition is not supported on this system."))
     }
 }
 
@@ -135,7 +148,7 @@ mod tests {
     #[test]
     fn recognizes_the_sample_image() {
         let status = status();
-        eprintln!("OCR engine: {} (available: {}; {})", status.engine, status.available, status.detail);
+        eprintln!("OCR engine: {} (available: {}; {})", status.engine, status.available, status.detail_text());
         if !status.available {
             eprintln!("skipped: no text recognition engine on this machine");
             return;

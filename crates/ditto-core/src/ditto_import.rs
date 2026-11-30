@@ -23,6 +23,7 @@ use std::path::Path;
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
+use crate::i18n::{Message, mark};
 use crate::model::{ClipContent, ClipKind, formats};
 use crate::store::{AddOptions, AddOutcome, DuplicatePolicy, ListScope, StickyOp, Store};
 use crate::{Error, Result, imaging, text};
@@ -79,7 +80,7 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
     let src = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
     let columns = table_columns(&src, "Main")?;
     if !columns.contains("lid") || table_columns(&src, "Data")?.is_empty() {
-        return Err(Error::Invalid(format!("{} is not a Ditto database", path.display())));
+        return Err(Error::Message(Message::new(mark("{file} is not a Ditto database")).with("file", path.display())));
     }
     let col = |name: &str| -> String {
         if columns.contains(&name.to_ascii_lowercase()) { name.to_string() } else { format!("NULL AS {name}") }
@@ -504,7 +505,7 @@ mod tests {
         let path = dir.path().join("other.db");
         Connection::open(&path).unwrap().execute_batch("CREATE TABLE t(x)").unwrap();
         let mut store = Store::open_in_memory().unwrap();
-        assert!(matches!(import_ditto_db(&path, &mut store, &ImportOptions::default()), Err(Error::Invalid(_))));
+        assert!(matches!(import_ditto_db(&path, &mut store, &ImportOptions::default()), Err(Error::Message(_))));
     }
 
     #[test]

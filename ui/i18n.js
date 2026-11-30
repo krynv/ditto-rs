@@ -5,8 +5,13 @@
 //   Ditto.tn('Paste', 'Paste {count} Clips', n) -> the first for 1, else the second
 //   Ditto.setLanguage('de')                                  -> switches now, and tells the listeners
 //
-// A catalogue (lang/<code>.json) holds the strings Ditto's translators wrote for the same English
-// text. A string that is not in it is shown in English, so nothing is ever blank.
+// A catalogue (lang/<code>.json) holds under "strings" what Ditto's translators wrote for the same
+// English text, and under "machine" what was translated by machine for the rest. What a person
+// wrote goes first. A string that is in neither is shown in English, so nothing is ever blank.
+//
+// Many languages have more forms than one for "lines" in "2 lines" and "5 lines". The string for
+// "other" counts may therefore be a set of forms by the plural categories of Unicode (CLDR):
+// { "few": "{count} řádky", "other": "{count} řádků" }.
 'use strict';
 
 (function (root, factory) {
@@ -20,6 +25,30 @@
   /** Attributes whose text people read: data-i18n-title and so on mark them for translation. */
   const TEXT_ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt'];
   const PLACEHOLDER = /\{([A-Za-z0-9_]+)\}/g;
+  const CATEGORIES = ['one', 'two', 'few', 'many', 'other'];
+
+  /**
+   * Which form of a word a whole number takes in a language: one of CATEGORIES. The rules are
+   * Unicode's (CLDR) for the languages of Ditto; ditto_core::i18n has the same ones.
+   */
+  function pluralCategory(code, n) {
+    if (!Number.isInteger(n) || n < 0) return 'other';
+    const ten = n % 10;
+    const hundred = n % 100;
+    const twoToFour = ten >= 2 && ten <= 4 && !(hundred >= 12 && hundred <= 14);
+    switch (code) {
+      case 'ja': case 'ko': case 'zh-Hans': case 'zh-Hant': return 'other';
+      case 'cs': case 'sk': return n === 1 ? 'one' : n >= 2 && n <= 4 ? 'few' : 'other';
+      case 'pl': return n === 1 ? 'one' : twoToFour ? 'few' : 'many';
+      case 'uk': return ten === 1 && hundred !== 11 ? 'one' : twoToFour ? 'few' : 'many';
+      case 'hr': return ten === 1 && hundred !== 11 ? 'one' : twoToFour ? 'few' : 'other';
+      case 'sl': return hundred === 1 ? 'one' : hundred === 2 ? 'two' : hundred === 3 || hundred === 4 ? 'few' : 'other';
+      case 'ro': return n === 1 ? 'one' : n === 0 || (hundred >= 1 && hundred <= 19) ? 'few' : 'other';
+      case 'he': return n === 1 ? 'one' : n === 2 ? 'two' : 'other';
+      case 'fa': case 'fr': case 'pt-BR': return n <= 1 ? 'one' : 'other';
+      default: return n === 1 ? 'one' : 'other';
+    }
+  }
 
   /** The {name} placeholders of a string, sorted. */
   function placeholders(text) {
@@ -40,6 +69,19 @@
     return /^[A-Za-z0-9]{1,8}(-[A-Za-z0-9]{1,8}){0,3}$/.test(text) ? text : '';
   }
 
+  /** A translation as it is kept: text, or forms that hold at least "other". Otherwise null. */
+  function readText(english, value) {
+    const usable = (text) => typeof text === 'string' && text.trim() !== '' && placeholders(english).join() === placeholders(text).join();
+    if (usable(value)) return value;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const forms = new Map();
+    for (const [category, text] of Object.entries(value)) {
+      if (!CATEGORIES.includes(category) || !usable(text)) return null;
+      forms.set(category, text);
+    }
+    return forms.has('other') ? forms : null;
+  }
+
   /**
    * A catalogue as it is used: its language and a map of its strings. Entries that are not text,
    * that are empty or that lost a placeholder of their English are left out, so they fall back.
@@ -51,10 +93,12 @@
     const code = cleanCode(language.code);
     if (!code) return null;
     const strings = new Map();
-    for (const [english, translated] of Object.entries(data.strings)) {
-      if (typeof translated !== 'string' || !translated.trim()) continue;
-      if (placeholders(english).join() !== placeholders(translated).join()) continue;
-      strings.set(english, translated);
+    for (const part of [data.strings, data.machine]) {
+      if (!part || typeof part !== 'object') continue;
+      for (const [english, value] of Object.entries(part)) {
+        const text = strings.has(english) ? null : readText(english, value);
+        if (text !== null) strings.set(english, text);
+      }
     }
     return { language: { ...language, code, direction: language.direction === 'rtl' ? 'rtl' : 'ltr' }, strings };
   }
@@ -76,12 +120,30 @@
       if (english == null) return '';
       const key = String(english);
       const translated = active ? active.strings.get(key) : undefined;
-      return format(translated === undefined ? key : translated, params);
+      if (translated === undefined) return format(key, params);
+      return format(typeof translated === 'string' ? translated : translated.get('other'), params);
     }
 
-    /** For a count: `one` when it is 1, otherwise `other`. Both may use {count}. */
+    /**
+     * For a count: `one` when it is 1, otherwise `other`, in the form the language has for that
+     * number. Both may use {count}.
+     */
     function tn(one, other, count, params) {
-      return t(Number(count) === 1 ? one : other, { count, ...params });
+      const n = Number(count);
+      const key = String(n === 1 ? one : other);
+      const values = { count, ...params };
+      const forms = active ? active.strings.get(key) : undefined;
+      if (forms instanceof Map) return format(forms.get(pluralCategory(active.language.code, n)) || forms.get('other'), values);
+      return t(key, values);
+    }
+
+    /** A whole number as the language writes it: 1,234 in English, 1.234 in German. */
+    function number(n) {
+      try {
+        return Number(n).toLocaleString(active ? active.language.code : 'en-GB');
+      } catch (e) {
+        return String(n);
+      }
     }
 
     /** Marks a string for translation where it is written down; t() is called where it is shown. */
@@ -164,7 +226,7 @@
     }
 
     return {
-      t, tn, mark, format, setLanguage, onChange, languages, info,
+      t, tn, mark, number, format, setLanguage, onChange, languages, info,
       get language() { return info().code; },
       get direction() { return info().direction; },
     };
@@ -240,5 +302,5 @@
     return i18n;
   }
 
-  return { SOURCE_LANGUAGE, TEXT_ATTRIBUTES, placeholders, format, cleanCode, readCatalogue, createI18n, translatePage, install };
+  return { SOURCE_LANGUAGE, TEXT_ATTRIBUTES, CATEGORIES, placeholders, format, cleanCode, pluralCategory, readCatalogue, createI18n, translatePage, install };
 });

@@ -169,7 +169,8 @@
       node.id = 'toast';
       document.body.append(node);
     }
-    node.textContent = message;
+    // What the program reports as an error is English text: a fixed one has a translation.
+    node.textContent = kind === 'error' ? t(String(message)) : message;
     node.className = `toast${kind === 'error' ? ' error' : ''}`;
     node.hidden = false;
     clearTimeout(toastTimer);

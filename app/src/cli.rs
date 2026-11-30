@@ -145,7 +145,7 @@ pub fn run(cmd: Command, paths: &Paths) -> i32 {
         }
         Command::Ocr(file) => {
             let status = ditto_platform::ocr::status();
-            eprintln!("engine: {} ({})", status.engine, status.detail);
+            eprintln!("engine: {} ({})", status.engine, status.detail_text());
             if !status.available {
                 return 1;
             }

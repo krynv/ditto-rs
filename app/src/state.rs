@@ -79,6 +79,7 @@ impl AppState {
     pub fn set_settings(&self, mut settings: Settings) -> ditto_core::Result<Settings> {
         settings.normalize();
         settings.save(&self.paths.settings)?;
+        crate::i18n::set_language(&settings.language);
         *self.settings.write().unwrap_or_else(|p| p.into_inner()) = settings.clone();
         Ok(settings)
     }

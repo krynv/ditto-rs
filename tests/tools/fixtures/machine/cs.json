@@ -1,0 +1,10 @@
+{
+  "about": "Made up for the tests.",
+  "strings": {
+    "Delete {count} clips?": {
+      "few": "Smazat {count} klipy?",
+      "other": "Smazat {count} klipů?"
+    },
+    "Yes": "Ano"
+  }
+}

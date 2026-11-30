@@ -23,6 +23,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{Message, mark};
 use crate::model::ClipContent;
 use crate::{Error, Result};
 
@@ -217,15 +218,15 @@ pub struct Started {
 pub fn start(settings: &CompareSettings, dir: &Path, left: (i64, &str), right: (i64, &str)) -> Result<Started> {
     let program = settings.diff_app.trim();
     if program.is_empty() {
-        return Err(Error::Invalid("no diff application is set".into()));
+        return Err(Error::Invalid(mark("no diff application is set").into()));
     }
     remove_files(dir, Some(KEEP_FILES_FOR));
     let save = |(id, text): (i64, &str)| {
-        write_file(dir, id, text, settings.save_as_utf8).map_err(|e| Error::Invalid(format!("Could not save the clip for the diff application in {}: {e}", dir.display())))
+        write_file(dir, id, text, settings.save_as_utf8).map_err(|e| Error::Message(Message::new(mark("Could not save the clip for the diff application in {folder}: {error}")).with("folder", dir.display()).with("error", e)))
     };
     let (left, right) = (save(left)?, save(right)?);
     let command = DiffCommand::new(program, &left, &right);
-    let child = command.spawn().map_err(|e| Error::Invalid(format!("Could not start the diff application {program}: {e}")))?;
+    let child = command.spawn().map_err(|e| Error::Message(Message::new(mark("Could not start the diff application {program}: {error}")).with("program", program).with("error", e)))?;
     Ok(Started { child, command, left, right })
 }
 

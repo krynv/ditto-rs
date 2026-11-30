@@ -184,7 +184,7 @@
       render();
       updateSaveBar();
     } catch (e) {
-      updateSaveBar(String(e), 'error');
+      updateSaveBar(t(String(e)), 'error');
     }
   }
 
@@ -215,13 +215,13 @@
     invoke('image_text_status')
       .then((s) => {
         if (!s.available) {
-          line.textContent = s.detail;
+          line.textContent = t(s.detail, { languages: s.languages });
           return;
         }
         const progress = s.waiting
-          ? ` ${tn('Reading {count} more image in the background.', 'Reading {count} more images in the background.', s.waiting, { count: s.waiting.toLocaleString() })}`
-          : s.read ? ` ${tn('{count} image read.', '{count} images read.', s.read, { count: s.read.toLocaleString() })}` : '';
-        line.textContent = `${s.engine}: ${s.detail}${progress}`;
+          ? ` ${tn('Reading {count} more image in the background.', 'Reading {count} more images in the background.', s.waiting, { count: D.i18n.number(s.waiting) })}`
+          : s.read ? ` ${tn('{count} image read.', '{count} images read.', s.read, { count: D.i18n.number(s.read) })}` : '';
+        line.textContent = `${s.engine}: ${t(s.detail, { languages: s.languages })}${progress}`;
       })
       .catch(() => {});
     return line;
@@ -239,9 +239,15 @@
     credit.setAttribute('role', 'status');
     const showCredit = () => {
       const chosen = languages.languages.find((l) => l.code === draft.language);
-      credit.textContent = chosen && chosen.translators
-        ? t('Translation from Ditto. Credit: {translators}. {translated} of {strings} texts are in this language; the rest is shown in English.', { translators: chosen.translators, translated: chosen.translated, strings: languages.strings })
-        : '';
+      const parts = [];
+      if (chosen && chosen.translators) {
+        const { translators, translated, machine } = chosen;
+        const strings = languages.strings;
+        parts.push(t("{translated} of {strings} texts come from Ditto's translators. Credit: {translators}.", { translated, strings, translators }));
+        if (machine) parts.push(t('The others were translated by machine and have not been checked by a speaker.'));
+        if (translated + (machine || 0) < strings) parts.push(t('The rest is shown in English.'));
+      }
+      credit.textContent = parts.join(' ');
       credit.hidden = !credit.textContent;
     };
     // After the list's own listener, which puts the choice in the draft.
@@ -575,7 +581,7 @@
       else updateSaveBar(t('Saved'));
       render();
     } catch (e) {
-      updateSaveBar(String(e), 'error');
+      updateSaveBar(t(String(e)), 'error');
     }
   }
 
@@ -608,7 +614,7 @@
         render();
         updateSaveBar(t('Defaults restored'));
       } catch (e) {
-        updateSaveBar(String(e), 'error');
+        updateSaveBar(t(String(e)), 'error');
       }
     });
     document.addEventListener('keydown', (e) => {

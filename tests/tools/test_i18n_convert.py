@@ -27,6 +27,7 @@ import i18n_convert as convert  # noqa: E402
 LANGUAGE = os.path.join(HERE, "fixtures", "language")
 STRINGS = os.path.join(HERE, "fixtures", "strings.json")
 REVIEW = os.path.join(HERE, "fixtures", "review.json")
+MACHINE = os.path.join(HERE, "fixtures", "machine")
 
 # Characters that cannot be seen have names here, so that none hides in a string below: the zero
 # width non-joiner of Persian, the right-to-left mark and embedding, and the replacement character.
@@ -278,10 +279,10 @@ class ChoosingBetweenItems(unittest.TestCase):
 
     def test_a_reader_can_bar_an_item_or_withhold_a_string(self):
         entries = [("Ditto_DeleteClipData", "Title", "1042", "Текст"), ("Ditto_DeleteClipData", "Title", "Title", "Заголовок")]
-        review = convert.Review({"not_from": [{"source": "Title", "languages": ["ru"], "item": ["Ditto_DeleteClipData", 1042], "reason": "r"}],
+        review = convert.Review({"not_from": [{"source": "Title", "languages": ["uk"], "item": ["Ditto_DeleteClipData", 1042], "reason": "r"}],
                                  "withheld": [{"source": "Yes", "languages": "all", "reason": "no No"}, {"source": "Save", "languages": ["de"], "reason": "r"}]})
-        self.assertEqual(self.chosen("Title", *entries, code="ru", review=review), ("Заголовок", []))
-        self.assertEqual(self.chosen("Title", *entries, code="uk", review=review)[0], "Текст")
+        self.assertEqual(self.chosen("Title", *entries, code="uk", review=review), ("Заголовок", []))
+        self.assertEqual(self.chosen("Title", *entries, code="cs", review=review)[0], "Текст")
         yes = convert.match_strings(one_file("Yes", "Ja"), ["Yes"], code="de", review=review)["Yes"]
         self.assertEqual((yes.value, yes.withheld), ("", "no No"))
         self.assertEqual(convert.match_strings(one_file("Save", "Eintrag speichern"), ["Save"], code="de", review=review)["Save"].value, "")
@@ -323,7 +324,7 @@ class WholeFolder(unittest.TestCase):
         return self.catalogues[code]["strings"]
 
     def test_one_catalogue_for_each_language_file_but_english(self):
-        self.assertEqual(sorted(self.catalogues), ["cs", "da", "de", "fa", "hr", "hu", "ja", "nl", "ro", "ru", "sl", "zh-Hans"])
+        self.assertEqual(sorted(self.catalogues), ["cs", "da", "de", "fa", "hr", "hu", "ja", "nl", "ro", "sl", "uk", "zh-Hans"])
         self.assertNotIn("en.json", self.files)
 
     def test_a_file_without_a_code_in_the_table_is_skipped_and_said(self):
@@ -338,7 +339,7 @@ class WholeFolder(unittest.TestCase):
         self.assertEqual(self.catalogues["fa"]["language"]["direction"], "rtl")
         self.assertEqual(self.catalogues["fa"]["language"]["translators"], "[ iriman *at* chmail * ir ]")
         self.assertEqual(self.catalogues["zh-Hans"]["language"]["name"], "简体中文")
-        self.assertEqual(self.catalogues["ru"]["language"]["source"]["file"], "Russian.xml")  # a file that names no LanguageCode
+        self.assertEqual(self.catalogues["uk"]["language"]["source"]["file"], "Ukrainian.xml")  # a file that names no LanguageCode
 
     def test_german(self):
         self.assertEqual(self.strings("de"), {
@@ -381,7 +382,7 @@ class WholeFolder(unittest.TestCase):
         self.assertEqual(self.strings("sl"), {"New Group": "Nova skupina", "New Group…": "Nova skupina…", "Paste Plain Text Only": "Prilepi samo golo besedilo"})
         self.assertEqual(self.strings("ro"), {"New Group": "Grup Nou", "New Group…": "Grup Nou…", "Paste Plain Text Only": "Lipește ca Text Simplu", "View Full Description": "Vezi Eticheta Clipului"})
         self.assertEqual(self.strings("fa"), {"Groups": f"گروه{ZWNJ}ها", "Options…": f"گزینه{ZWNJ}ها…{RLM}", "View Full Description": RLE + "نمایش کامل توضیحات"})
-        self.assertEqual(self.strings("ru"), {"Pastes": "Вставок", "Title": "Заголовок"})
+        self.assertEqual(self.strings("uk"), {"Pastes": "Вставок", "Title": "Заголовок"})
         self.assertEqual(self.strings("hu"), {"General": "Általános"})
 
     def test_a_file_in_another_encoding_is_read_and_noted(self):
@@ -404,9 +405,9 @@ class WholeFolder(unittest.TestCase):
     def test_the_list_of_languages(self):
         index = json.loads(self.files["index.json"])
         self.assertEqual(index["strings"], len(self.sources))
-        self.assertEqual([entry["code"] for entry in index["languages"]], ["zh-Hans", "hr", "cs", "da", "nl", "en", "de", "hu", "ja", "fa", "ro", "ru", "sl"])
+        self.assertEqual([entry["code"] for entry in index["languages"]], ["zh-Hans", "hr", "cs", "da", "nl", "en", "de", "hu", "ja", "fa", "ro", "sl", "uk"])
         self.assertEqual(index["languages"][5], {"code": "en", "name": "English", "english_name": "English", "direction": "ltr", "translated": len(self.sources)})
-        self.assertEqual(index["languages"][6], {"code": "de", "name": "Deutsch", "english_name": "German", "direction": "ltr", "translators": "Dick Schiferli", "translated": 21})
+        self.assertEqual(index["languages"][6], {"code": "de", "name": "Deutsch", "english_name": "German", "direction": "ltr", "translators": "Dick Schiferli", "translated": 21, "machine": 0})
         self.assertEqual(index["languages"][9]["direction"], "rtl")
 
     def test_the_coverage_table_counts_each_language(self):
@@ -441,11 +442,88 @@ class WholeFolder(unittest.TestCase):
         self.assertTrue(any('"No longer there"' in line and "no longer uses" in line for line in report))
 
 
+class MachineTranslations(unittest.TestCase):
+    """What nobody translated for Ditto comes from tools/i18n/machine, and is kept apart."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sources = convert.load_sources(STRINGS)
+        cls.machine = convert.load_machine(MACHINE)
+        cls.review = convert.load_review(REVIEW)
+        cls.files, _report, _details = convert.convert(LANGUAGE, cls.sources, "9.9.9.0", review=cls.review, machine=cls.machine)
+        cls.catalogues = {name[:-5]: json.loads(text) for name, text in cls.files.items() if name != "index.json"}
+
+    def test_they_never_take_the_place_of_what_a_person_wrote(self):
+        german = self.catalogues["de"]
+        self.assertEqual(german["strings"]["Groups"], "Gruppen")
+        self.assertNotIn("Groups", german["machine"])
+        self.assertEqual(list(german), ["language", "strings", "machine"])
+        # What people wrote is the same with and without a machine's help.
+        without, _report, _details = convert.convert(LANGUAGE, self.sources, "9.9.9.0", review=self.review)
+        for code, catalogue in self.catalogues.items():
+            self.assertEqual(catalogue["strings"], json.loads(without[code + ".json"])["strings"], code)
+            self.assertEqual(json.loads(without[code + ".json"])["machine"], {}, code)
+
+    def test_only_strings_of_the_interface_are_carried_in_order(self):
+        # "No longer a string" is dropped, "Clips" stays although German writes it as English does.
+        self.assertEqual(list(self.catalogues["de"]["machine"].items()), [("Clips", "Clips"), ("days", "Tage"), ("Yes", "Ja")])
+
+    def test_what_a_reader_withheld_may_be_translated_by_machine(self):
+        self.assertNotIn("Yes", self.catalogues["de"]["strings"])
+        self.assertEqual(self.catalogues["de"]["machine"]["Yes"], "Ja")
+
+    def test_the_forms_of_a_counted_text_are_carried_as_they_are(self):
+        self.assertEqual(self.catalogues["cs"]["machine"]["Delete {count} clips?"], {"few": "Smazat {count} klipy?", "other": "Smazat {count} klipů?"})
+
+    def test_invisible_characters_are_spelt_out_there_too(self):
+        self.assertIn("\\u200c", self.files["fa.json"].split('"machine"')[1])
+        self.assertEqual(self.catalogues["fa"]["machine"]["Add"], f"افزودن{ZWNJ}ها")
+
+    def test_a_language_without_a_file_has_none_and_a_file_without_a_language_is_not_used(self):
+        self.assertEqual(self.catalogues["ja"]["machine"], {})
+        self.assertIn("xx", self.machine)
+        self.assertNotIn("xx", self.catalogues)
+        self.assertEqual(convert.load_machine(os.path.join(HERE, "no such folder")), {})
+
+    def test_the_list_of_languages_counts_them_apart(self):
+        languages = {entry["code"]: entry for entry in json.loads(self.files["index.json"])["languages"]}
+        self.assertEqual((languages["de"]["translated"], languages["de"]["machine"]), (21, 3))
+        self.assertEqual((languages["cs"]["translated"], languages["cs"]["machine"]), (5, 2))
+        self.assertEqual((languages["ja"]["translated"], languages["ja"]["machine"]), (7, 0))
+        self.assertNotIn("machine", languages["en"])
+
+    def test_they_can_be_put_in_without_dittos_files(self):
+        with tempfile.TemporaryDirectory() as out:
+            for name, text in convert.convert(LANGUAGE, self.sources, "9.9.9.0", review=self.review)[0].items():
+                with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+            files, removed = convert.prune(out, self.sources, self.machine)
+        self.assertEqual(removed, {})
+        self.assertEqual(files, self.files)
+
+
+class LeftOut(unittest.TestCase):
+    def test_russian_is_passed_over_in_silence(self):
+        self.assertNotIn("Russian", convert.LANGUAGES)
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("Czech", "English"):
+                source = os.path.join(LANGUAGE, name + ".xml")
+                if os.path.exists(source):
+                    shutil.copy(source, folder)
+            shutil.copy(os.path.join(LANGUAGE, "Czech.xml"), os.path.join(folder, "Russian.xml"))
+            files, report, _details = convert.convert(folder, convert.load_sources(STRINGS))
+        self.assertEqual(sorted(files), ["cs.json", "index.json"])
+        self.assertFalse([line for line in report if "Russian" in line])
+
+
 class CommandLine(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.out = os.path.join(self.folder.name, "lang")
-        self.arguments = [LANGUAGE, "--strings", STRINGS, "--review", REVIEW, "--out", self.out, "--ditto-version", "9.9.9.0"]
+        # An empty folder instead of this repository's own machine translations.
+        self.none = os.path.join(self.folder.name, "none")
+        os.mkdir(self.none)
+        self.arguments = [LANGUAGE, "--strings", STRINGS, "--review", REVIEW, "--machine", self.none, "--out", self.out, "--ditto-version", "9.9.9.0"]
 
     def tearDown(self):
         self.folder.cleanup()
@@ -456,7 +534,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("12 catalogues and index.json written", out)
         self.assertIn("de       German", out)
         self.assertIn("skipped: Klingon.xml", err)
-        self.assertEqual(sorted(os.listdir(self.out)), ["cs.json", "da.json", "de.json", "fa.json", "hr.json", "hu.json", "index.json", "ja.json", "nl.json", "ro.json", "ru.json", "sl.json", "zh-Hans.json"])
+        self.assertEqual(sorted(os.listdir(self.out)), ["cs.json", "da.json", "de.json", "fa.json", "hr.json", "hu.json", "index.json", "ja.json", "nl.json", "ro.json", "sl.json", "uk.json", "zh-Hans.json"])
         with open(os.path.join(self.out, "de.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["strings"]["Groups"], "Gruppen")
         self.assertEqual(run(self.arguments + ["--check"])[0], 0)
@@ -485,7 +563,7 @@ class CommandLine(unittest.TestCase):
         run(self.arguments)
         before = files()
         # Nothing to take out: the files stay exactly as the converter wrote them.
-        status, out, _err = run(["--prune", "--strings", STRINGS, "--out", self.out])
+        status, out, _err = run(["--prune", "--strings", STRINGS, "--machine", self.none, "--out", self.out])
         self.assertEqual(status, 0)
         self.assertIn("0 entries taken out", out)
         self.assertEqual(files(), before)
@@ -497,7 +575,7 @@ class CommandLine(unittest.TestCase):
         fewer = os.path.join(self.folder.name, "strings.json")
         with open(fewer, "w", encoding="utf-8") as f:
             json.dump(document, f, ensure_ascii=False)
-        status, out, _err = run(["--prune", "--strings", fewer, "--out", self.out])
+        status, out, _err = run(["--prune", "--strings", fewer, "--machine", self.none, "--out", self.out])
         self.assertEqual(status, 0)
         self.assertIn('de.json: took out "Groups", "Options…"', out)
         # German, Persian, Japanese and Chinese had both.
@@ -512,10 +590,21 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(index["strings"], 33)
         self.assertEqual(next(entry for entry in index["languages"] if entry["code"] == "de")["translated"], 19)
         # It is what the converter itself writes for the shorter list.
-        self.assertEqual(run([LANGUAGE, "--strings", fewer, "--review", REVIEW, "--out", self.out, "--ditto-version", "9.9.9.0", "--check"])[0], 0)
+        self.assertEqual(run([LANGUAGE, "--strings", fewer, "--review", REVIEW, "--machine", self.none, "--out", self.out, "--ditto-version", "9.9.9.0", "--check"])[0], 0)
         # Neither Ditto's folder nor --prune: an error of usage.
         with self.assertRaises(SystemExit):
             run(["--strings", STRINGS, "--out", self.out])
+
+    def test_the_folder_of_machine_translations_can_be_named(self):
+        arguments = self.arguments + ["--machine", MACHINE]
+        self.assertEqual(run(arguments)[0], 0)
+        with open(os.path.join(self.out, "de.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["machine"], {"Clips": "Clips", "days": "Tage", "Yes": "Ja"})
+        self.assertEqual(run(arguments + ["--check"])[0], 0)
+        # A machine translation that changed makes the catalogue out of date, and --prune brings it in.
+        self.assertEqual(run(self.arguments + ["--check"])[0], 1)
+        self.assertEqual(run(["--prune", "--strings", STRINGS, "--machine", self.none, "--out", self.out])[0], 0)
+        self.assertEqual(run(self.arguments + ["--check"])[0], 0)
 
     def test_capitals_can_be_made_to_count_from_the_command_line(self):
         run(self.arguments + ["--loose-case", "no"])
@@ -554,6 +643,29 @@ class ThisRepository(unittest.TestCase):
             self.assertEqual((language["name"], language["english_name"], language["direction"]), (own, english, direction), code)
             self.assertEqual(language["source"]["file"], codes[code] + ".xml")
             self.assertEqual(language["source"]["licence"], convert.DITTO_LICENCE)
+
+    def test_every_machine_file_belongs_to_a_catalogue_and_is_in_order(self):
+        codes = sorted(code for code, _own, _english, _direction in convert.LANGUAGES.values())
+        folder = os.path.join(ROOT, convert.MACHINE_FOLDER)
+        self.assertEqual(sorted(os.listdir(folder)), [code + ".json" for code in codes])
+        for code in codes:
+            with open(os.path.join(folder, code + ".json"), encoding="utf-8") as f:
+                text = f.read()
+            document = json.loads(text)
+            keys = list(document["strings"])
+            self.assertEqual(keys, sorted(keys, key=lambda s: (s.lower(), s)), code)
+            # Invisible characters are written as escapes here as well, so a reader sees them.
+            self.assertFalse([ch for ch in text if ch in (ZWNJ, RLM, RLE, chr(0xA0), chr(0x202F))], code)
+
+    def test_pruning_the_catalogues_changes_nothing(self):
+        """The machine part of ui/lang is what tools/i18n/machine holds now."""
+        sources = convert.load_sources(os.path.join(ROOT, convert.STRINGS_FILE))
+        out = os.path.join(ROOT, convert.CATALOGUE_FOLDER)
+        files, removed = convert.prune(out, sources, convert.load_machine(os.path.join(ROOT, convert.MACHINE_FOLDER)))
+        self.assertEqual(removed, {})
+        for name, text in files.items():
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                self.assertEqual(f.read(), text, name)
 
     def test_the_catalogues_are_what_the_converter_writes(self):
         """Only where Ditto's source is at hand: set DITTO_LANGUAGE_DIR to its Debug/Language folder."""

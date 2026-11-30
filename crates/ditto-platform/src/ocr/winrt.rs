@@ -1,5 +1,6 @@
 //! Windows: `Windows.Media.Ocr`.
 
+use ditto_core::i18n::mark;
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::{
     BitmapAlphaMode, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform, ColorManagementMode,
@@ -11,8 +12,8 @@ use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 use super::{Status, second_pass_scale};
 use crate::{PlatformError, Result};
 
-const NO_LANGUAGE: &str = "No text recognition language is installed. Add one in Settings → Time & language → \
-                           Language & region (the language's optional features include text recognition).";
+const NO_LANGUAGE: &str = mark("No text recognition language is installed. Add one in Settings → Time & language → \
+                           Language & region (the language's optional features include text recognition).");
 
 impl From<windows::core::Error> for PlatformError {
     fn from(e: windows::core::Error) -> Self {
@@ -33,9 +34,9 @@ pub fn status() -> Status {
     match engine() {
         Some(engine) => {
             let language = engine.RecognizerLanguage().and_then(|l| l.DisplayName()).map(|n| n.to_string()).unwrap_or_default();
-            Status { engine: "Windows OCR", available: true, detail: format!("Built into Windows; reads {language}.") }
+            Status { languages: language, ..Status::new("Windows OCR", true, mark("Built into Windows; reads {languages}.")) }
         }
-        None => Status { engine: "Windows OCR", available: false, detail: NO_LANGUAGE.into() },
+        None => Status::new("Windows OCR", false, NO_LANGUAGE),
     }
 }
 

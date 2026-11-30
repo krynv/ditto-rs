@@ -75,7 +75,7 @@ fn read_waiting(app: &AppHandle, failed: &mut Vec<i64>) {
             // engine is installed.
             failed.pop();
             if !UNAVAILABLE_LOGGED.swap(true, Ordering::Relaxed) {
-                log::info!("not reading the text in images: {} is unavailable. {}", status.engine, status.detail);
+                log::info!("not reading the text in images: {} is unavailable. {}", status.engine, status.detail_text());
             }
             break;
         }

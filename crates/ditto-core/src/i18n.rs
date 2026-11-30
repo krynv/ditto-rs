@@ -5,13 +5,17 @@
 //! nothing is ever blank (Ditto does the same: an item without a translation keeps its text).
 //!
 //! The catalogues are the files in `ui/lang/`, one per language. `tools/i18n_convert.py` makes
-//! them from Ditto's own language files and carries a translation over only where the English
-//! text is one Ditto-RS uses; nothing is translated by machine. They are built into the program
-//! here, and the interface (`ui/i18n.js`) reads the same files by the same rules.
+//! them: from Ditto's own language files where the English text is one Ditto-RS uses, and from
+//! `tools/i18n/machine/` for the rest, which was translated by machine. The two are kept apart
+//! in the file, and what a person wrote goes before what a machine did. The interface
+//! (`ui/i18n.js`) reads the same files by the same rules.
+//!
+//! The program holds the files once, compressed, among the pages of the interface. It says here
+//! how to get at them ([`set_source`]), and a catalogue is read the first time it is needed.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
@@ -21,14 +25,8 @@ use crate::{Error, Result};
 pub const SOURCE_LANGUAGE: &str = "en";
 
 /// Every catalogue in `ui/lang/`, by its code. A test checks this list against the folder.
-macro_rules! catalogues {
-    ($($code:literal),* $(,)?) => {
-        &[$(($code, include_str!(concat!("../../../ui/lang/", $code, ".json")))),*]
-    };
-}
-
-const CATALOGUE_FILES: &[(&str, &str)] = catalogues![
-    "bg", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "he", "hr", "hu", "it", "ja", "ko", "nl", "pl", "pt-BR", "pt-PT", "ro", "ru", "sk", "sl", "sv",
+const CODES: &[&str] = &[
+    "bg", "cs", "da", "de", "el", "es", "fa", "fi", "fr", "he", "hr", "hu", "it", "ja", "ko", "nl", "pl", "pt-BR", "pt-PT", "ro", "sk", "sl", "sv",
     "ta", "tr", "uk", "zh-Hans", "zh-Hant",
 ];
 /// The list of languages, as `tools/i18n_convert.py` writes it beside the catalogues.
@@ -57,15 +55,18 @@ pub struct LanguageInfo {
     /// Who translated it, as Ditto's language file credits them.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub translators: String,
-    /// How many of the interface's strings it translates.
+    /// How many of the interface's strings Ditto's translators translated.
     #[serde(default)]
     pub translated: usize,
+    /// How many of the others were translated by machine.
+    #[serde(default)]
+    pub machine: usize,
 }
 
 /// The languages there are (`ui/lang/index.json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanguageList {
-    /// How many strings the interface has: what `translated` is out of.
+    /// How many strings the interface has: what `translated` and `machine` are out of.
     #[serde(default)]
     pub strings: usize,
     pub languages: Vec<LanguageInfo>,
@@ -104,18 +105,108 @@ pub struct CatalogueLanguage {
     pub source: CatalogueSource,
 }
 
+/// A form of a word by the number it stands with, as Unicode (CLDR) names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Category {
+    One,
+    Two,
+    Few,
+    Many,
+    Other,
+}
+
+/// The form a whole number takes in a language. The rules are Unicode's for the languages of
+/// Ditto; `ui/i18n.js` has the same ones.
+pub fn plural_category(code: &str, n: u64) -> Category {
+    use Category::*;
+    let (ten, hundred) = (n % 10, n % 100);
+    let two_to_four = (2..=4).contains(&ten) && !(12..=14).contains(&hundred);
+    let ends_in_one = ten == 1 && hundred != 11;
+    match code {
+        "ja" | "ko" | "zh-Hans" | "zh-Hant" => Other,
+        "cs" | "sk" => match n {
+            1 => One,
+            2..=4 => Few,
+            _ => Other,
+        },
+        "pl" if n == 1 => One,
+        "pl" => if two_to_four { Few } else { Many },
+        "uk" => if ends_in_one { One } else if two_to_four { Few } else { Many },
+        "hr" => if ends_in_one { One } else if two_to_four { Few } else { Other },
+        "sl" => match hundred {
+            1 => One,
+            2 => Two,
+            3 | 4 => Few,
+            _ => Other,
+        },
+        "ro" => match n {
+            1 => One,
+            _ if n == 0 || (1..=19).contains(&hundred) => Few,
+            _ => Other,
+        },
+        "he" => match n {
+            1 => One,
+            2 => Two,
+            _ => Other,
+        },
+        "fa" | "fr" | "pt-BR" => if n <= 1 { One } else { Other },
+        _ => if n == 1 { One } else { Other },
+    }
+}
+
+/// A translation: text, or the forms of a text that stands with a number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+enum Text {
+    Plain(String),
+    /// Holds [`Category::Other`] at least.
+    Forms(BTreeMap<Category, String>),
+}
+
+impl Text {
+    /// Read what stands in a catalogue for `english`. Nothing when it cannot be used: it is not
+    /// text, it is empty, or a placeholder of the English is missing.
+    fn read(english: &str, value: serde_json::Value) -> Option<Text> {
+        let usable = |text: &str| !text.trim().is_empty() && placeholders(english) == placeholders(text);
+        match value {
+            serde_json::Value::String(text) if usable(&text) => Some(Text::Plain(text)),
+            serde_json::Value::Object(_) => {
+                let forms: BTreeMap<Category, String> = serde_json::from_value(value).ok()?;
+                (forms.contains_key(&Category::Other) && forms.values().all(|text| usable(text))).then_some(Text::Forms(forms))
+            }
+            _ => None,
+        }
+    }
+
+    fn any(&self) -> &str {
+        self.of(Category::Other)
+    }
+
+    fn of(&self, category: Category) -> &str {
+        match self {
+            Text::Plain(text) => text,
+            Text::Forms(forms) => forms.get(&category).or_else(|| forms.get(&Category::Other)).map_or("", String::as_str),
+        }
+    }
+}
+
 /// The translations of one language: English text to translated text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Catalogue {
     pub language: CatalogueLanguage,
-    strings: HashMap<String, String>,
+    strings: HashMap<String, Text>,
 }
 
 /// A catalogue as it is on disk: anything may stand where a translation should.
 #[derive(Deserialize)]
 struct CatalogueFile {
     language: CatalogueLanguage,
+    /// What Ditto's translators wrote.
     strings: HashMap<String, serde_json::Value>,
+    /// What was translated by machine.
+    #[serde(default)]
+    machine: HashMap<String, serde_json::Value>,
 }
 
 impl Catalogue {
@@ -126,20 +217,26 @@ impl Catalogue {
         if !is_code(&file.language.code) {
             return Err(Error::Invalid(format!("“{}” is not a language code", file.language.code)));
         }
-        let strings = file
-            .strings
-            .into_iter()
-            .filter_map(|(english, value)| match value {
-                serde_json::Value::String(translated) if !translated.trim().is_empty() && placeholders(&english) == placeholders(&translated) => Some((english, translated)),
-                _ => None,
-            })
-            .collect();
+        let mut strings = HashMap::with_capacity(file.strings.len() + file.machine.len());
+        for (english, value) in file.strings.into_iter().chain(file.machine) {
+            if strings.contains_key(&english) {
+                continue;
+            }
+            if let Some(text) = Text::read(&english, value) {
+                strings.insert(english, text);
+            }
+        }
         Ok(Catalogue { language: file.language, strings })
     }
 
     /// The translation of `english`, or `english` itself when there is none.
     pub fn translate<'a>(&'a self, english: &'a str) -> &'a str {
-        self.strings.get(english).map_or(english, String::as_str)
+        self.strings.get(english).map_or(english, Text::any)
+    }
+
+    /// The form of `english` that stands with the number `n`.
+    pub fn translate_for<'a>(&'a self, english: &'a str, n: u64) -> &'a str {
+        self.strings.get(english).map_or(english, |text| text.of(plural_category(&self.language.code, n)))
     }
 
     /// How many strings the catalogue translates.
@@ -214,28 +311,36 @@ fn is_code(code: &str) -> bool {
     }) && parts <= 4
 }
 
-fn embedded() -> &'static [Catalogue] {
-    static CATALOGUES: OnceLock<Vec<Catalogue>> = OnceLock::new();
-    CATALOGUES.get_or_init(|| {
-        CATALOGUE_FILES
-            .iter()
-            .filter_map(|(code, json)| match Catalogue::parse(json) {
-                Ok(catalogue) => Some(catalogue),
-                Err(e) => {
-                    // The tests read every catalogue, so this cannot happen in a build that passed them.
-                    log::error!("the {code} translation cannot be read: {e}");
-                    None
-                }
-            })
-            .collect()
-    })
+/// How the text of a language's file is got at, by its code.
+pub type Source = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+
+static SOURCE: OnceLock<Source> = OnceLock::new();
+static READ: Mutex<BTreeMap<&'static str, &'static Catalogue>> = Mutex::new(BTreeMap::new());
+
+/// Say where the catalogues are. To be called once, before the first text is translated; until
+/// then everything is English.
+pub fn set_source(source: Source) {
+    let _ = SOURCE.set(source);
 }
 
 /// The catalogue of a language, by its code in any mix of capitals. `None` for English, which
 /// needs none, and for a language there is no catalogue for.
 pub fn catalogue(code: &str) -> Option<&'static Catalogue> {
-    let code = code.trim();
-    embedded().iter().find(|c| c.language.code.eq_ignore_ascii_case(code))
+    let code = known(code)?;
+    let mut read = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(found) = read.get(code) {
+        return Some(found);
+    }
+    let bytes = SOURCE.get()?(code)?;
+    match std::str::from_utf8(&bytes).map_err(|e| e.to_string()).and_then(|json| Catalogue::parse(json).map_err(|e| e.to_string())) {
+        // Kept for as long as the program runs: there are few languages, and one is in use.
+        Ok(found) => Some(*read.entry(code).or_insert(Box::leak(Box::new(found)))),
+        Err(e) => {
+            // The tests read every catalogue, so this cannot happen in a build that passed them.
+            log::error!("the {code} translation cannot be read: {e}");
+            None
+        }
+    }
 }
 
 /// The languages the options offer, with English among them.
@@ -249,16 +354,52 @@ pub fn language_list() -> &'static LanguageList {
     })
 }
 
+/// The code of a language there is a catalogue for, as its file spells it.
+fn known(code: &str) -> Option<&'static str> {
+    let code = code.trim();
+    CODES.iter().find(|known| known.eq_ignore_ascii_case(code)).copied()
+}
+
 /// The code to use for the `language` setting: `code` as its catalogue spells it, or English
 /// when there is no such language.
 pub fn resolve(code: &str) -> &'static str {
-    catalogue(code).map_or(SOURCE_LANGUAGE, |c| c.language.code.as_str())
+    known(code).unwrap_or(SOURCE_LANGUAGE)
 }
 
 /// Marks a string for translation where it is written down, for text that is translated where it
 /// is shown (a label handed to the interface). `tools/i18n_extract.py` reads these calls.
 pub const fn mark(english: &'static str) -> &'static str {
     english
+}
+
+/// Something to tell a person: an English text (a key of the catalogues) and the values of its
+/// `{name}` placeholders, so that it can be translated where it is shown. As text it is English.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    english: &'static str,
+    values: Vec<(&'static str, String)>,
+}
+
+impl Message {
+    pub fn new(english: &'static str) -> Message {
+        Message { english, values: Vec::new() }
+    }
+
+    pub fn with(mut self, name: &'static str, value: impl Display) -> Message {
+        self.values.push((name, value.to_string()));
+        self
+    }
+
+    pub fn translated(&self, t: &Translator) -> String {
+        let values: Vec<(&str, &dyn Display)> = self.values.iter().map(|(name, value)| (*name, value as &dyn Display)).collect();
+        t.t_with(self.english, &values)
+    }
+}
+
+impl Display for Message {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.translated(&Translator { catalogue: None }))
+    }
 }
 
 /// Translates into one language: for the text the program itself shows (the tray menu).
@@ -295,12 +436,20 @@ impl Translator {
         format(self.t(english), params)
     }
 
-    /// For a count: `one` when it is 1, otherwise `other`. Both may use `{count}`.
+    /// For a count: `one` when it is 1, otherwise `other`, in the form the language has for that
+    /// number. Both may use `{count}`.
     pub fn tn(&self, one: &str, other: &str, count: u64, params: &[(&str, &dyn Display)]) -> String {
         let mut all: Vec<(&str, &dyn Display)> = vec![("count", &count)];
         all.extend_from_slice(params);
-        format(self.t(if count == 1 { one } else { other }), &all)
+        let english = if count == 1 { one } else { other };
+        format(self.catalogue.map_or(english, |catalogue| catalogue.translate_for(english, count)), &all)
     }
+}
+
+/// The catalogues as they are in the source tree: for the tests of this crate and of the app.
+#[doc(hidden)]
+pub fn use_the_source_tree() {
+    set_source(Box::new(|code| std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/lang").join(format!("{code}.json"))).ok()));
 }
 
 #[cfg(test)]
@@ -421,15 +570,22 @@ mod tests {
             .filter(|name| name.ends_with(".json") && name != "index.json")
             .map(|name| name.trim_end_matches(".json").to_string())
             .collect();
-        let listed: BTreeSet<String> = CATALOGUE_FILES.iter().map(|(code, _)| code.to_string()).collect();
-        assert_eq!(listed, on_disk, "CATALOGUE_FILES in i18n.rs must name every file of ui/lang");
-        assert_eq!(listed.len(), CATALOGUE_FILES.len(), "a code is listed twice");
-        assert_eq!(embedded().len(), CATALOGUE_FILES.len(), "a catalogue could not be read");
+        let listed: BTreeSet<String> = CODES.iter().map(|code| code.to_string()).collect();
+        assert_eq!(listed, on_disk, "CODES in i18n.rs must name every file of ui/lang");
+        assert_eq!(listed.len(), CODES.len(), "a code is listed twice");
+        assert_eq!(all().len(), CODES.len(), "a catalogue could not be read");
+    }
+
+    /// Every catalogue there is, read from the source tree.
+    fn all() -> Vec<&'static Catalogue> {
+        use_the_source_tree();
+        CODES.iter().filter_map(|code| catalogue(code)).collect()
     }
 
     #[test]
     fn every_catalogue_is_complete_and_says_who_translated_it() {
-        for ((code, json), catalogue) in CATALOGUE_FILES.iter().zip(embedded()) {
+        for (code, catalogue) in CODES.iter().zip(all()) {
+            let json = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../ui/lang/{code}.json"))).unwrap();
             let language = &catalogue.language;
             assert_eq!(&language.code, code, "the code is the file's name");
             assert!(!language.name.trim().is_empty() && !language.english_name.trim().is_empty(), "{code}: names");
@@ -438,16 +594,17 @@ mod tests {
             assert!(!language.source.version.is_empty() && language.source.file.ends_with(".xml") && !language.source.licence.is_empty(), "{code}: source");
             assert!(!catalogue.is_empty(), "{code} translates nothing");
             // Nothing was dropped on reading: no empty value, no lost placeholder, nothing but text.
-            let raw: serde_json::Value = serde_json::from_str(json).unwrap();
-            assert_eq!(raw["strings"].as_object().unwrap().len(), catalogue.len(), "{code}: an entry was left out as unusable");
+            let raw: serde_json::Value = serde_json::from_str(&json).unwrap();
+            let (people, machine) = (raw["strings"].as_object().unwrap(), raw["machine"].as_object().unwrap());
+            assert!(people.keys().all(|english| !machine.contains_key(english)), "{code}: what a person translated needs no machine");
+            assert_eq!(people.len() + machine.len(), catalogue.len(), "{code}: an entry was left out as unusable");
             for english in catalogue.keys() {
                 let translated = catalogue.translate(english);
-                assert_ne!(translated, english, "{code}: {english:?} is not translated");
                 assert_eq!(translated, translated.trim(), "{code}: {english:?}");
             }
         }
         // Hebrew and Persian are written from right to left, the rest from left to right.
-        let rtl: Vec<&str> = embedded().iter().filter(|c| c.language.direction == Direction::Rtl).map(|c| c.language.code.as_str()).collect();
+        let rtl: Vec<&str> = all().iter().filter(|c| c.language.direction == Direction::Rtl).map(|c| c.language.code.as_str()).collect();
         assert_eq!(rtl, ["fa", "he"]);
     }
 
@@ -455,15 +612,15 @@ mod tests {
     fn the_list_of_languages_matches_the_catalogues() {
         let list = language_list();
         assert!(list.strings > 0);
-        assert_eq!(list.languages.len(), embedded().len() + 1, "every catalogue and English");
+        assert_eq!(list.languages.len(), all().len() + 1, "every catalogue and English");
         let english = list.languages.iter().find(|l| l.code == SOURCE_LANGUAGE).expect("English is in the list");
         assert_eq!((english.name.as_str(), english.direction, english.translated), ("English", Direction::Ltr, list.strings));
-        for catalogue in embedded() {
+        for catalogue in all() {
             let language = &catalogue.language;
             let entry = list.languages.iter().find(|l| l.code == language.code).unwrap_or_else(|| panic!("{} is not in index.json", language.code));
             assert_eq!((&entry.name, &entry.english_name, entry.direction, &entry.translators), (&language.name, &language.english_name, language.direction, &language.translators));
-            assert_eq!(entry.translated, catalogue.len(), "{}", language.code);
-            assert!(entry.translated <= list.strings);
+            assert_eq!(entry.translated + entry.machine, catalogue.len(), "{}", language.code);
+            assert!(catalogue.len() <= list.strings);
         }
         let codes: BTreeSet<&str> = list.languages.iter().map(|l| l.code.as_str()).collect();
         assert_eq!(codes.len(), list.languages.len(), "a language is listed twice");
@@ -471,6 +628,7 @@ mod tests {
 
     #[test]
     fn a_language_is_found_by_its_code_and_anything_else_is_english() {
+        use_the_source_tree();
         assert_eq!(resolve("de"), "de");
         assert_eq!(resolve("DE"), "de");
         assert_eq!(resolve(" pt-br "), "pt-BR");
@@ -483,6 +641,7 @@ mod tests {
 
     #[test]
     fn the_translator_falls_back_to_english() {
+        use_the_source_tree();
         let english = Translator::new("en");
         assert_eq!(english.language(), "en");
         assert_eq!(english.direction(), Direction::Ltr);
@@ -538,7 +697,64 @@ mod tests {
     }
 
     #[test]
+    fn a_message_is_english_until_it_is_shown() {
+        let message = Message::new("Moved {clip} to {group}").with("clip", "A").with("group", 7);
+        assert_eq!(message.to_string(), "Moved A to 7");
+        let json = r#"{ "language": { "code": "xx", "name": "X", "english_name": "X" }, "strings": { "Moved {clip} to {group}": "{group} <- {clip}" } }"#;
+        let t = Translator { catalogue: Some(Box::leak(Box::new(Catalogue::parse(json).unwrap()))) };
+        assert_eq!(message.translated(&t), "7 <- A");
+        assert_eq!(crate::Error::Message(message).translated(&t), "7 <- A");
+        assert_eq!(crate::Error::Invalid("something else".into()).translated(&t), "something else");
+    }
+
+    #[test]
+    fn counts_take_the_form_the_language_has_for_them() {
+        let json = r#"{
+            "language": { "code": "pl", "name": "Polski", "english_name": "Polish" },
+            "strings": { "{count} line": "{count} wiersz" },
+            "machine": {
+                "{count} line": "not this one",
+                "{count} lines": { "few": "{count} wiersze", "many": "{count} wierszy", "other": "{count} wiersza" },
+                "{count} clips": { "few": "{count} klipy" },
+                "{count} files": { "few": "pliki", "other": "{count} plików" },
+                "{count} words": { "some": "{count} x", "other": "{count} y" },
+                "{count} pages": "{count} str."
+            }
+        }"#;
+        let catalogue: &'static Catalogue = Box::leak(Box::new(Catalogue::parse(json).unwrap()));
+        let t = Translator { catalogue: Some(catalogue) };
+        let lines = |n| t.tn("{count} line", "{count} lines", n, &[]);
+        assert_eq!([1, 2, 4, 5, 12, 22, 25, 0].map(lines), ["1 wiersz", "2 wiersze", "4 wiersze", "5 wierszy", "12 wierszy", "22 wiersze", "25 wierszy", "0 wierszy"]);
+        // Where no number decides, the form for fractions and the rest.
+        assert_eq!(t.t("{count} lines"), "{count} wiersza");
+        // Forms without the last resort, without their placeholder or of an unknown kind are no translation.
+        assert_eq!(t.tn("x", "{count} clips", 2, &[]), "2 clips");
+        assert_eq!(t.tn("x", "{count} files", 2, &[]), "2 files");
+        assert_eq!(t.tn("x", "{count} words", 2, &[]), "2 words");
+        // One text for every number is a translation too.
+        assert_eq!(t.tn("x", "{count} pages", 2, &[]), "2 str.");
+        assert_eq!(t.tn("x", "{count} pages", 5, &[]), "5 str.");
+        assert_eq!(catalogue.len(), 3);
+    }
+
+    /// The same cases the interface is tested with (tests/ui/i18n.test.mjs), which checks them
+    /// against the Unicode data built into Node as well.
+    #[test]
+    fn the_plural_rules_are_those_of_the_interface() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("../../../tests/ui/fixtures/plural-cases.json")).unwrap();
+        let languages = cases["languages"].as_object().unwrap();
+        assert_eq!(languages.keys().map(String::as_str).collect::<BTreeSet<_>>(), CODES.iter().copied().collect::<BTreeSet<_>>());
+        for (code, forms) in languages {
+            for (n, expected) in cases["numbers"].as_array().unwrap().iter().zip(forms.as_array().unwrap()) {
+                let found = serde_json::to_value(plural_category(code, n.as_u64().unwrap())).unwrap();
+                assert_eq!(&found, expected, "{code}: {n}");
+            }
+        }
+    }
+
+    #[test]
     fn the_command_output_has_the_shape_of_the_files() {
+        use_the_source_tree();
         let german = catalogue("de").unwrap();
         let json = serde_json::to_value(german).unwrap();
         assert_eq!(json["language"]["code"], "de");

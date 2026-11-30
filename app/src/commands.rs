@@ -437,8 +437,9 @@ pub struct ImageTextStatus {
     /// "Apple Vision", "Windows OCR" or "Tesseract".
     engine: &'static str,
     available: bool,
-    /// The languages it reads, or what to install.
-    detail: String,
+    /// The languages it reads, or what to install: a text to translate, with a place for `languages`.
+    detail: &'static str,
+    languages: String,
     /// Image clips whose text has been read, and those still waiting.
     read: i64,
     waiting: i64,
@@ -449,7 +450,7 @@ pub struct ImageTextStatus {
 pub async fn image_text_status(app: AppHandle) -> CmdResult<ImageTextStatus> {
     let status = ditto_platform::ocr::status();
     let (read, waiting) = state(&app).store().image_text_progress().map_err(err)?;
-    Ok(ImageTextStatus { engine: status.engine, available: status.available, detail: status.detail, read, waiting })
+    Ok(ImageTextStatus { engine: status.engine, available: status.available, detail: status.detail, languages: status.languages, read, waiting })
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -498,7 +499,7 @@ pub async fn import_ditto_database(app: AppHandle) -> CmdResult<Option<ImportRep
 pub fn import_from(app: &AppHandle, path: &std::path::Path) -> CmdResult<ImportReport> {
     let st = state(app);
     let opts = ImportOptions { description_chars: st.settings().description_chars as usize, ..Default::default() };
-    let report = ditto_import::import_ditto_db(path, &mut st.store(), &opts).map_err(err)?;
+    let report = ditto_import::import_ditto_db(path, &mut st.store(), &opts).map_err(|e| e.translated(&crate::i18n::now()))?;
     log::info!("imported {path:?}: {report:?}");
     hotkeys::register_all(app);
     emit_groups_changed(app);

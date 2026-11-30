@@ -17,6 +17,19 @@ pub enum Error {
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
+    /// Said to the user, in the language of the interface where it is shown.
+    #[error("{0}")]
+    Message(crate::i18n::Message),
+}
+
+impl Error {
+    /// What the error says, in the language of `t` as far as there are words for it.
+    pub fn translated(&self, t: &crate::i18n::Translator) -> String {
+        match self {
+            Error::Message(message) => message.translated(t),
+            other => t.t(&other.to_string()).to_string(),
+        }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

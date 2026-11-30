@@ -95,6 +95,9 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
   -webkit-user-select: text;
 }
 
+/* A hint that is longer than its field ends in "…" (some languages have long ones). */
+input::placeholder { text-overflow: ellipsis; }
+input:placeholder-shown { text-overflow: ellipsis; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, .hotkey-input:focus-visible {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -113,6 +116,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .hotkey-input
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn.primary:hover { filter: brightness(1.06); }
 .btn.danger { color: var(--danger); }
+/* Red on the accent colour cannot be read: the button that goes ahead and deletes is red itself. */
+.btn.primary.danger { background: var(--danger); border-color: var(--danger); color: var(--accent-text); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
 kbd {
@@ -155,7 +160,7 @@ kbd {
   z-index: 100;
   pointer-events: none;
 }
-.toast.error { background: var(--danger); color: #fff; }
+.toast.error { background: var(--danger); color: var(--accent-text); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 10px; border: 2px solid var(--bg); }
@@ -176,7 +181,7 @@ kbd {
 :root[dir="rtl"] body { text-align: right; }
 /* What people wrote themselves lines up by what it says as well: a clip in English starts at the left. */
 :root[dir="rtl"] .clip .text, :root[dir="rtl"] .preview-body pre, :root[dir="rtl"] .preview-body .file-line, :root[dir="rtl"] textarea,
-:root[dir="rtl"] input[type="text"], :root[dir="rtl"] .qr-name, :root[dir="rtl"] .script-pre { text-align: start; }
+:root[dir="rtl"] input[type="text"], :root[dir="rtl"] .script-pre { text-align: start; }
 /* A row of boxes with no words of its own between them has nothing to take a direction from: it
    follows the page. */
 :root[dir="rtl"] table.friends td.actions, :root[dir="rtl"] .steps .btn, :root[dir="rtl"] .legend .key { unicode-bidi: normal; }

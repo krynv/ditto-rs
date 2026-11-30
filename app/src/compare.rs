@@ -160,7 +160,7 @@ pub async fn compare_clips(app: AppHandle, left_id: i64, right_id: i64) -> CmdRe
         open_window(&app)?;
         Shown::Window
     } else {
-        let started = external::start(&settings.compare, &files_dir(&app), (left_id, &left), (right_id, &right)).map_err(|e| e.to_string())?;
+        let started = external::start(&settings.compare, &files_dir(&app), (left_id, &left), (right_id, &right)).map_err(|e| e.translated(&crate::i18n::now()))?;
         log::info!("comparing clips {left_id} and {right_id} with {:?} {:?}", started.command.program, started.command.args);
         // Wait for the program in the background, or it stays behind as a defunct process
         // when it ends.

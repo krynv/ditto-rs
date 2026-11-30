@@ -21,6 +21,7 @@ use std::fmt;
 use image::{DynamicImage, GrayImage};
 use qrcodegen::{QrCodeEcc, QrSegment, Version};
 
+use crate::i18n::{Message, mark};
 use crate::model::ClipContent;
 use crate::{Error, Result, imaging};
 
@@ -50,18 +51,22 @@ pub enum QrError {
     TooLong { bytes: usize },
 }
 
+impl QrError {
+    /// What to tell the user.
+    pub fn message(&self) -> Message {
+        match *self {
+            QrError::NoText => Message::new(mark("this clip has no text to show as a QR code")),
+            QrError::TooLong { bytes } => Message::new(mark("the text is too long for a QR code: it takes {bytes} bytes and a code holds at most {max} (or {digits} digits)"))
+                .with("bytes", grouped(bytes))
+                .with("max", grouped(MAX_BYTES))
+                .with("digits", grouped(MAX_DIGITS)),
+        }
+    }
+}
+
 impl fmt::Display for QrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match *self {
-            QrError::NoText => f.write_str("this clip has no text to show as a QR code"),
-            QrError::TooLong { bytes } => write!(
-                f,
-                "the text is too long for a QR code: it takes {} bytes and a code holds at most {} (or {} digits)",
-                grouped(bytes),
-                grouped(MAX_BYTES),
-                grouped(MAX_DIGITS)
-            ),
-        }
+        self.message().fmt(f)
     }
 }
 

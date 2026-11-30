@@ -524,7 +524,7 @@
         if (sticky) out.append(el('p', null, sticky));
       }
       if (report.output) out.append(printed(t('Printed by the script'), report.output));
-      out.append(el('p', 'hint', t('{steps} steps in {millis} ms.', { steps: Number(report.steps || 0).toLocaleString(), millis: report.millis || 0 })));
+      out.append(el('p', 'hint', t('{steps} steps in {millis} ms.', { steps: D.i18n.number(report.steps || 0), millis: report.millis || 0 })));
     }
 
     function testSection(script) {
@@ -591,7 +591,7 @@
       const frag = document.createDocumentFragment();
       if (!list || !list.length) return frag;
       const table = el('dl', 'script-ref');
-      for (const entry of list) table.append(el('dt', null, entry.call), el('dd', null, entry.does));
+      for (const entry of list) table.append(el('dt', null, entry.call), el('dd', null, t(entry.does)));
       frag.append(el('h3', null, title), table);
       return frag;
     }
@@ -608,7 +608,7 @@
         box.append(el('p', 'hint', reference === null ? t('This version of Ditto-RS has no reference for scripts.') : t('Loading…')));
         return box;
       }
-      box.append(el('p', 'hint', t('Scripts are written in ChaiScript (chaiscript.com), the language of Ditto\'s own scripts. A script made for Ditto runs here unchanged. Ditto\'s examples are at github.com/sabrogden/Ditto/wiki/Scripting.')));
+      box.append(el('p', 'hint', t('Scripts are written in ChaiScript (chaiscript.com), the language of Ditto\'s own scripts. Scripts made for Ditto run here too, apart from a few seldom used parts of the language. Ditto\'s examples are at github.com/sabrogden/Ditto/wiki/Scripting.')));
       box.append(entries(t('The clip'), reference.clip), entries(t('Format names'), reference.formats));
 
       box.append(el('h3', null, t('Groups')));
@@ -629,24 +629,25 @@
           'A script is stopped when it runs for longer than {seconds} second or {steps} steps, calls functions more than {depth} deep or needs more than {megabytes} MB. The copy or paste then goes ahead unchanged. A script cannot reach files, the network or other programs.',
           'A script is stopped when it runs for longer than {seconds} seconds or {steps} steps, calls functions more than {depth} deep or needs more than {megabytes} MB. The copy or paste then goes ahead unchanged. A script cannot reach files, the network or other programs.',
           limits.max_millis / 1000,
-          { seconds: (limits.max_millis / 1000).toLocaleString(), steps: Number(limits.max_steps).toLocaleString(), depth: limits.max_call_depth, megabytes: Math.round(limits.max_memory_bytes / 1048576) },
+          { seconds: D.i18n.number(limits.max_millis / 1000), steps: D.i18n.number(limits.max_steps), depth: limits.max_call_depth, megabytes: Math.round(limits.max_memory_bytes / 1048576) },
         )));
       }
 
       if (reference.examples && reference.examples.length) {
         box.append(el('h3', null, t('Examples')));
         for (const example of reference.examples) {
+          const title = t(example.title);
           const one = el('div', 'script-example');
           const where = example.paste ? 'on_paste' : 'on_copy';
           const use = el('button', 'btn', example.paste ? t('Add to On Paste Scripts') : t('Add to On Copy Scripts'));
           use.type = 'button';
           use.disabled = scripts[where].length >= MAX_SCRIPTS;
-          use.setAttribute('aria-label', `${use.textContent}: ${example.title}`);
-          use.addEventListener('click', () => add({ name: example.title, script: example.script }, where));
+          use.setAttribute('aria-label', `${use.textContent}: ${title}`);
+          use.addEventListener('click', () => add({ name: title, script: example.script }, where));
           const pre = el('pre', 'script-pre', example.script);
           pre.tabIndex = 0;
-          pre.setAttribute('aria-label', t('Example: {title}', { title: example.title }));
-          one.append(el('p', 'script-caption', example.title), pre, use);
+          pre.setAttribute('aria-label', t('Example: {title}', { title }));
+          one.append(el('p', 'script-caption', title), pre, use);
           box.append(one);
         }
       }

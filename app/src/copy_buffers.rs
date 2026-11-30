@@ -358,8 +358,7 @@ mod tests {
 
     #[test]
     fn the_names_of_the_hot_keys_follow_the_language() {
-        // Ditto's translators worded the three actions; the frame around them is Ditto-RS's own
-        // and stays English until someone translates it.
+        ditto_core::i18n::use_the_source_tree();
         let german = Translator::new("de");
         let copy = german.t("Copy");
         assert_ne!(copy, "Copy", "German has a word for it");

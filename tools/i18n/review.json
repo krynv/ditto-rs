@@ -14,20 +14,566 @@
         "he"
       ],
       "reason": "Ditto's \"Save\" is the button of its clip editor, and these three files say \"save the clip\". Ditto-RS also uses \"Save\" for the options and for a clip's properties."
+    },
+    {
+      "source": "Slugify",
+      "languages": [
+        "de",
+        "fr"
+      ],
+      "reason": "Two files took the word for \"slow down\" (\"Verlangsamen\", \"Lent\"). It makes the text of a web address (a slug) out of a clip."
+    },
+    {
+      "source": "Advanced",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Ascii Text Only",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Backup Database",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "CamelCase",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Capitalise Case",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Clip Order",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Clip Properties",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Clip properties",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Compare selected clips",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Copy Buffers",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Descriptions",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Invert Case",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "lower case",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Move To Top",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Multiple Images Horizontally",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Multiple Images Vertically",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Paste + Current Time",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Paste + One Line Feed",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Paste + Two Line Feeds",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Paste, Don't Change Clip Order",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Positioning",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Regular Expression Search",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Remove Line Feeds",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Replace Top Sticky Clip",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Save Current Clipboard",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Search Description",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Search Options",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Search Quick Paste",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Send All Copies",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Sentence case",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Special Paste",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Theme",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Typoglycaemia",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "UPPER CASE",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Search",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Search Full Text",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Contains Text Search",
+      "languages": [
+        "hu"
+      ],
+      "reason": "The Hungarian file says \"quick paste search\" (\"Gyors beillesztés keresése\"), which is another search mode."
+    },
+    {
+      "source": "Move Up",
+      "languages": [
+        "hu"
+      ],
+      "reason": "The Hungarian file says \"move to the bottom\" (\"Mozgatás alulra\"), the opposite of what it does."
+    },
+    {
+      "source": "Created",
+      "languages": [
+        "hu"
+      ],
+      "reason": "The Hungarian file says \"made by\" (\"Készítette\"). It stands before a date."
+    },
+    {
+      "source": "IP/Computer Names separated by commas",
+      "languages": [
+        "fi",
+        "hu",
+        "hr"
+      ],
+      "reason": "Two files tell the reader to separate with semicolons and one with slashes. Ditto and Ditto-RS read a list separated by commas: such a list would not work."
+    },
+    {
+      "source": "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas.",
+      "languages": [
+        "fi",
+        "hr"
+      ],
+      "reason": "One file tells the reader to separate with semicolons and one with slashes. Ditto and Ditto-RS read a list separated by commas: such a list would not work."
+    },
+    {
+      "source": "Send To",
+      "languages": [
+        "sv"
+      ],
+      "reason": "The Swedish file says \"sent to\" (\"Skickat till\"). It is the menu that sends."
+    },
+    {
+      "source": "Diff application path",
+      "languages": [
+        "fi",
+        "hu",
+        "nl",
+        "sl"
+      ],
+      "reason": "Four files took \"diff\" for \"different\" or \"other\". It is the path of the program that compares two clips."
+    },
+    {
+      "source": "Move clips to the top of the list on paste",
+      "languages": [
+        "pl"
+      ],
+      "reason": "The Polish file says \"on copying\" (\"podczas kopiowania\"), which is another setting's moment."
+    },
+    {
+      "source": "Show Thumbnails",
+      "languages": [
+        "fi"
+      ],
+      "reason": "The Finnish file says \"shortcut icons\" (\"pikakuvakkeet\")."
+    },
+    {
+      "source": "Show thumbnails",
+      "languages": [
+        "fi"
+      ],
+      "reason": "The Finnish file says \"shortcut icons\" (\"pikakuvakkeet\")."
+    },
+    {
+      "source": "Hotkey",
+      "languages": [
+        "fi"
+      ],
+      "reason": "Misspelt in the Finnish file (\"Pikänäppäin\" for \"Pikanäppäin\")."
+    },
+    {
+      "source": "Edit Clip",
+      "languages": [
+        "fi"
+      ],
+      "reason": "Misspelt in the Finnish file (\"Muokka\" for \"Muokkaa\")."
+    },
+    {
+      "source": "Edit clip",
+      "languages": [
+        "fi"
+      ],
+      "reason": "Misspelt in the Finnish file (\"Muokka\" for \"Muokkaa\")."
+    },
+    {
+      "source": "Properties…",
+      "languages": [
+        "bg"
+      ],
+      "reason": "The Bulgarian file says \"settings\" (\"Настройки\"), the word it has for \"Options…\": the same menu would show it twice."
+    },
+    {
+      "source": "Quick Properties",
+      "languages": [
+        "bg"
+      ],
+      "reason": "The Bulgarian file says \"quick settings\" (\"Бързи настройки\"), the words it has for \"Quick Options\"."
+    },
+    {
+      "source": "Find as you type",
+      "languages": [
+        "hr"
+      ],
+      "reason": "The Croatian file says \"set as the default\" (\"Odredi kao predpostavljeno\")."
+    },
+    {
+      "source": "At Previous Position",
+      "languages": [
+        "hr"
+      ],
+      "reason": "Misspelt in the Croatian file (\"predhodnu\" for \"prethodnu\")."
+    },
+    {
+      "source": "New Group Selection",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file's item ends with a stray \"F/\", left over from a menu accelerator."
+    },
+    {
+      "source": "New Group Selection…",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file's item ends with a stray \"F/\", left over from a menu accelerator."
+    },
+    {
+      "source": "Activate Ditto",
+      "languages": [
+        "sl"
+      ],
+      "reason": "Misspelt in the Slovenian file (\"Dritto\" for \"Ditto\")."
+    },
+    {
+      "source": "View as QRCode",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file's item ends with a stray \">\"."
+    },
+    {
+      "source": "Make Last Sticky Clip",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file says \"move the last sticky clip\" (\"Premakni zadnji lepljivi izrezek\"). It makes the clip the last sticky one."
+    },
+    {
+      "source": "Make Top Sticky Clip",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file says \"make the best sticky clip\" (\"Naredi najboljši lepljivi izrezek\")."
+    },
+    {
+      "source": "OK",
+      "languages": [
+        "sl"
+      ],
+      "reason": "Misspelt in the Slovenian file (\"Vredu\" for \"V redu\")."
+    },
+    {
+      "source": "Typoglycaemia",
+      "languages": [
+        "sl"
+      ],
+      "reason": "The Slovenian file says \"typographic glycaemia\", misspelt (\"Tipografska glikmija\"). It shuffles the letters inside words."
+    },
+    {
+      "source": "Copy Buffers",
+      "languages": [
+        "sl",
+        "he"
+      ],
+      "reason": "Two files took \"copy\" for the verb (\"Kopiraj medpomnilnike\", \"העתקת חוצצים\": copy the buffers). It names the extra clipboards."
+    },
+    {
+      "source": "Activate Ditto",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file translates the name of the program as a word."
+    },
+    {
+      "source": "Capitalise Case",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took \"case\" for a lawsuit (\"வழக்கு\")."
+    },
+    {
+      "source": "lower case",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took \"case\" for a lawsuit (\"வழக்கு\")."
+    },
+    {
+      "source": "UPPER CASE",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took \"case\" for a lawsuit (\"வழக்கு\")."
+    },
+    {
+      "source": "Sentence case",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took \"case\" for a lawsuit (\"வழக்கு\")."
+    },
+    {
+      "source": "Make Top Sticky Clip",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file says \"best\" (\"சிறந்த\") for \"top\"."
+    },
+    {
+      "source": "Replace Top Sticky Clip",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file says \"best\" (\"சிறந்த\") for \"top\"."
+    },
+    {
+      "source": "Move To Top",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file says \"move up\", what it also has for \"Move Up\": the same menu would show it twice."
+    },
+    {
+      "source": "Lines Per Clip",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took the lines for drawn ones (\"கோடுகள்\"). They are lines of text."
+    },
+    {
+      "source": "Lines per clip",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file took the lines for drawn ones (\"கோடுகள்\"). They are lines of text."
+    },
+    {
+      "source": "Connect To Clipboard",
+      "languages": [
+        "ta"
+      ],
+      "reason": "A replacement of \"clip\" in the Tamil file also changed the first half of \"clipboard\"."
+    },
+    {
+      "source": "Log Send Receive Commands",
+      "languages": [
+        "ta"
+      ],
+      "reason": "The Tamil file says \"send the commands of sending the log\"."
+    },
+    {
+      "source": "Show Quick Paste",
+      "languages": [
+        "ta"
+      ],
+      "reason": "Misspelt in the Tamil file: the word for \"vote\" (\"ஓட்டு\") stands for \"paste\" (\"ஒட்டு\")."
+    },
+    {
+      "source": "Send To",
+      "languages": [
+        "ta"
+      ],
+      "reason": "Misspelt in the Tamil file (\"இதற்க்கு\" for \"இதற்கு\")."
     }
   ],
   "not_from": [
     {
       "source": "Title",
       "languages": [
-        "ru",
         "uk"
       ],
       "item": [
         "Ditto_DeleteClipData",
         "1042"
       ],
-      "reason": "The tick box of the title filter in Delete Clip Data, worded \"Text\" in these two files. The heading of the title column (ID Title) is the clip's title."
+      "reason": "The tick box of the title filter in Delete Clip Data, worded \"Text\" in this file. The heading of the title column (ID Title) is the clip's title."
     },
     {
       "source": "Description",

@@ -5,6 +5,7 @@ use std::io::Cursor;
 
 use image::{DynamicImage, GenericImageView, ImageFormat, RgbaImage, imageops};
 
+use crate::i18n::mark;
 use crate::{Error, Result};
 
 pub fn decode(bytes: &[u8]) -> Result<DynamicImage> {
@@ -88,7 +89,7 @@ pub fn gray_for_ocr(image: &[u8], scale: u32) -> Result<OcrGray> {
 /// Combine several images side by side (`horizontal`) or stacked, on a transparent canvas.
 pub fn combine_png(images: &[&[u8]], horizontal: bool) -> Result<Vec<u8>> {
     if images.is_empty() {
-        return Err(Error::Invalid("no images to combine".into()));
+        return Err(Error::Invalid(mark("no images to combine").into()));
     }
     let decoded: Vec<RgbaImage> = images.iter().map(|b| decode(b).map(|i| i.to_rgba8())).collect::<Result<_>>()?;
     let (w, h) = if horizontal {
@@ -97,7 +98,7 @@ pub fn combine_png(images: &[&[u8]], horizontal: bool) -> Result<Vec<u8>> {
         (decoded.iter().map(|i| i.width()).max().unwrap_or(0), decoded.iter().map(|i| i.height()).sum())
     };
     if u64::from(w) * u64::from(h) > 400_000_000 {
-        return Err(Error::Invalid("combined image would be too large".into()));
+        return Err(Error::Invalid(mark("combined image would be too large").into()));
     }
     let mut canvas = RgbaImage::new(w, h);
     let mut offset = 0i64;

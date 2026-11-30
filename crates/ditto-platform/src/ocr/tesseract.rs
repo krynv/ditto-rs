@@ -2,6 +2,7 @@
 //! instead of linked as a library so Ditto-RS works without it.
 #![cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
 
+use ditto_core::i18n::mark;
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -14,10 +15,10 @@ use super::Status;
 use crate::{PlatformError, Result};
 
 const PROGRAM: &str = "tesseract";
-const NOT_INSTALLED: &str = "Install Tesseract to search the text in images: the tesseract-ocr package on Debian and \
-                             Ubuntu, tesseract on Fedora and Arch.";
-const NO_LANGUAGES: &str = "Tesseract is installed without language data. Install a language, such as the \
-                            tesseract-ocr-eng package.";
+const NOT_INSTALLED: &str = mark("Install Tesseract to search the text in images: the tesseract-ocr package on Debian and \
+                             Ubuntu, tesseract on Fedora and Arch.");
+const NO_LANGUAGES: &str = mark("Tesseract is installed without language data. Install a language, such as the \
+                            tesseract-ocr-eng package.");
 /// Give up on one image after this long.
 const TIMEOUT: Duration = Duration::from_secs(90);
 /// Images up to this size (a 1920 × 1200 screen) are probably at 100 % scale, where text is
@@ -118,12 +119,14 @@ fn tesseract_code(locale: &str) -> Option<&'static str> {
 }
 
 pub fn status() -> Status {
-    let (available, detail) = match languages() {
-        None => (false, NOT_INSTALLED.to_string()),
-        Some(languages) if languages.is_empty() => (false, NO_LANGUAGES.to_string()),
-        Some(languages) => (true, format!("Reads {}. Other languages: install their tesseract-ocr packages.", languages.join(" + "))),
-    };
-    Status { engine: "Tesseract", available, detail }
+    match languages() {
+        None => Status::new("Tesseract", false, NOT_INSTALLED),
+        Some(languages) if languages.is_empty() => Status::new("Tesseract", false, NO_LANGUAGES),
+        Some(languages) => Status {
+            languages: languages.join(" + "),
+            ..Status::new("Tesseract", true, mark("Reads {languages}. Other languages: install their tesseract-ocr packages."))
+        },
+    }
 }
 
 pub fn recognize(png: &[u8]) -> Result<String> {
@@ -258,7 +261,7 @@ mod tests {
     #[test]
     fn reads_the_sample_image_when_tesseract_is_installed() {
         if !status().available {
-            eprintln!("skipped: {}", status().detail);
+            eprintln!("skipped: {}", status().detail_text());
             return;
         }
         let text = recognize(super::super::tests::SAMPLE).expect("tesseract runs").to_lowercase();
