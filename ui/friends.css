@@ -1,0 +1,74 @@
+/* The Friends page of the Options window (Ditto's "Friends" options tab). */
+
+/* This computer's name and addresses: beside their label, wrapping inside their own space. */
+.row > .net-value { flex: 1 1 160px; min-width: 0; word-break: normal; overflow-wrap: anywhere; }
+
+.net-status { margin: 8px 0 2px; font-weight: 600; }
+/* A problem is said in words ("Cannot listen on port ..."); the colour only underlines it. */
+.net-status.problem { color: var(--danger); }
+.net-status.problem::before { content: "! "; }
+
+.net-warning {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--warning-text);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+table.friends { width: 100%; border-collapse: collapse; margin: 4px 0 2px; }
+table.friends th {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+table.friends td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+table.friends td.number { color: var(--muted); font-variant-numeric: tabular-nums; }
+table.friends td.address { font-family: var(--mono); font-size: 0.95em; user-select: text; -webkit-user-select: text; }
+table.friends td.actions { text-align: right; white-space: nowrap; }
+table.friends td.actions .btn + .btn { margin-left: 6px; }
+
+.btn.small { padding: 2px 9px; font-size: 12px; }
+.buttons > .hint { align-self: center; margin: 0; }
+
+.friend-editor {
+  margin-top: 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.friend-editor h3 { margin: 0; font-size: 13px; }
+.friend-editor label.field { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
+.friend-editor label.field > input { color: var(--text); font-size: var(--font-size); }
+.friend-editor .bad { margin: 0; }
+.friend-editor .buttons { margin-top: 2px; }
+
+/* A narrow window, or a large interface size (which leaves the page fewer pixels): a table
+   of five columns no longer fits, so every friend becomes a block with a line per column. */
+@media (max-width: 700px) {
+  table.friends, table.friends tbody, table.friends tr, table.friends td { display: block; }
+  table.friends thead { display: none; }
+  table.friends tr { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  table.friends td { border: 0; padding: 2px 6px; }
+  table.friends td.number { font-weight: 600; color: var(--text); }
+  /* The word comes from friends.js, in the language of the interface. */
+  table.friends td.number::before { content: attr(data-friend) " "; }
+  table.friends td[data-label] { display: flex; gap: 10px; }
+  table.friends td[data-label]::before { content: attr(data-label); flex: 0 0 9.5em; color: var(--muted); font-family: var(--font); font-size: 12px; }
+  table.friends td.none { display: none; }
+  table.friends td.actions { text-align: left; padding-top: 5px; }
+}

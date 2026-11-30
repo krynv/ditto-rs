@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged by Tauri into the Info.plist of the macOS app bundle (it looks for this file beside
+  tauri.conf.json). macOS asks the user before an app may talk to other devices on the local
+  network, and shows this sentence in the question. Ditto-RS only does so for the Friends
+  feature: sending clips to the computers added as friends, and receiving theirs.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Ditto-RS sends clips to the computers you add as friends and receives clips from them, if you switch that on in its options.</string>
+</dict>
+</plist>
