@@ -15,7 +15,7 @@
   }
 
   // ---- interface size ----------------------------------------------------------------------
-  // Both windows are zoomed by the app ("Interface size", settings.ui_zoom, in percent).
+  // Both windows are zoomed by the app ("Interface size", settings.ui_zoom, in per cent).
 
   const ZOOM_STEPS = [75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 

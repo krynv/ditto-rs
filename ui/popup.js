@@ -562,7 +562,7 @@
         break;
       }
       case 'image-text':
-        // What search matches for this image (recognized on this computer).
+        // What search matches for this image (recognised on this computer).
         body.append(el('pre', null, d.image_text));
         break;
       case 'files':
@@ -895,7 +895,7 @@
             submenu: () => [
               ['at_cursor', 'At Cursor'],
               ['at_previous_position', 'At Previous Position'],
-              ['center_of_screen', 'Center of Screen'],
+              ['center_of_screen', 'Centre of Screen'],
             ].map(([v, label]) => ({ label, checked: st.popup_position === v, action: () => saveSettings({ popup_position: v }) })),
           },
           '-',

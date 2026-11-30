@@ -99,7 +99,7 @@ pub struct ClipDetails {
     rtf_text: Option<String>,
     image: Option<String>,
     image_size: Option<(u32, u32)>,
-    /// Text recognized in an image clip: `None` = not read (yet), empty = none found.
+    /// Text recognised in an image clip: `None` = not read (yet), empty = none found.
     image_text: Option<String>,
     files: Vec<String>,
     formats: Vec<FormatInfo>,

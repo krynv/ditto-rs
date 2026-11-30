@@ -16,7 +16,7 @@ mod vision;
 #[cfg(windows)]
 mod winrt;
 
-/// What recognizes text on this computer.
+/// What recognises text on this computer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
     /// "Apple Vision", "Windows OCR" or "Tesseract".
@@ -46,7 +46,7 @@ pub fn status() -> Status {
     }
 }
 
-/// Recognize the text in a PNG image: one line of text per line, in reading order, or an
+/// Recognise the text in a PNG image: one line of text per line, in reading order, or an
 /// empty string when the image has no text. Slow (tenths of a second to seconds): call it
 /// from a background thread.
 pub fn recognize_png(png: &[u8]) -> Result<String> {
@@ -148,7 +148,7 @@ mod tests {
             }
             Err(e) => panic!("recognition failed: {e}"),
         };
-        eprintln!("recognized:\n{text}");
+        eprintln!("recognised:\n{text}");
         let lower = text.to_lowercase();
         for expected in ["hello from ditto", "invoice", "48213", "quarterly report", "light on dark"] {
             assert!(lower.contains(expected), "missing {expected:?} in:\n{text}");

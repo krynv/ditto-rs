@@ -55,12 +55,12 @@ impl TextTransform {
         TextTransform::PosixifyPaths,
     ];
 
-    /// Label as shown in Ditto's Special Paste menu.
+    /// Label in the Special Paste menu: Ditto's, in British spelling.
     pub fn label(self) -> &'static str {
         match self {
             TextTransform::UpperCase => "UPPER CASE",
             TextTransform::LowerCase => "lower case",
-            TextTransform::Capitalize => "Capitalize Case",
+            TextTransform::Capitalize => "Capitalise Case",
             TextTransform::SentenceCase => "Sentence case",
             TextTransform::InvertCase => "Invert Case",
             TextTransform::TrimWhiteSpace => "Trim White Space",
@@ -70,7 +70,7 @@ impl TextTransform {
             TextTransform::AddOneLineFeed => "Paste + One Line Feed",
             TextTransform::AddTwoLineFeeds => "Paste + Two Line Feeds",
             TextTransform::AddCurrentTime => "Paste + Current Time",
-            TextTransform::Typoglycemia => "Typoglycemia",
+            TextTransform::Typoglycemia => "Typoglycaemia",
             TextTransform::Slugify => "Slugify",
             TextTransform::PosixifyPaths => "Posixify Paths",
         }
@@ -362,6 +362,17 @@ mod tests {
             b.sort();
             assert_eq!(a, b);
         }
+    }
+
+    /// The Special Paste menu, top to bottom. Ditto's labels, in British spelling.
+    #[test]
+    fn labels_are_those_of_the_menu() {
+        let labels: Vec<&str> = TextTransform::ALL.iter().map(|t| t.label()).collect();
+        let menu = [
+            "UPPER CASE", "lower case", "Capitalise Case", "Sentence case", "Invert Case", "Trim White Space", "CamelCase", "Ascii Text Only",
+            "Remove Line Feeds", "Paste + One Line Feed", "Paste + Two Line Feeds", "Paste + Current Time", "Typoglycaemia", "Slugify", "Posixify Paths",
+        ];
+        assert_eq!(labels, menu);
     }
 
     #[test]

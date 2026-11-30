@@ -21,7 +21,7 @@ GUI OPTIONS:
     --options           Open the options window
     --background        Start hidden in the tray (used when starting on login)
     --quit              Ask a running instance to exit
-    --zoom <PERCENT>    Set the interface size, 50 to 300 (100 is normal)
+    --zoom <SIZE>       Set the interface size as a percentage, 50 to 300 (100 is normal)
 
 COMMANDS (no GUI):
     --list [N] [TEXT]   Print the N most recent clips (default 20), optionally filtered
@@ -164,7 +164,7 @@ pub fn run(cmd: Command, paths: &Paths) -> i32 {
     }
 }
 
-/// The text in an image file, recognized the same way as for an image clip.
+/// The text in an image file, recognised the same way as for an image clip.
 fn read_image_text(file: &std::path::Path) -> Result<String, String> {
     let bytes = std::fs::read(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
     // Image clips are stored as PNG; convert anything else the same way a copy would be.

@@ -21,7 +21,7 @@ use crate::{Error, Result, imaging, now_ms};
 /// database. Additive, nullable columns are added by [`ensure_column`] without a bump, so the
 /// history stays usable after a downgrade.
 pub const SCHEMA_VERSION: i64 = 1;
-/// Longest recognized text kept for one image (characters).
+/// Longest recognised text kept for one image (characters).
 pub const IMAGE_TEXT_MAX_CHARS: usize = 100_000;
 /// Thumbnail bounds (pixels). The list draws them at half size for HiDPI screens.
 pub const THUMB_MAX_W: u32 = 480;
@@ -77,7 +77,7 @@ CREATE INDEX IF NOT EXISTS groups_parent     ON groups(parent_id);
 const UNPROTECTED: &str = "hotkey IS NULL AND never_auto_delete = 0 AND group_id IS NULL \
                            AND sticky_order IS NULL AND group_sticky_order IS NULL";
 
-/// Image clips whose text has not been recognized yet (`image_text`: NULL = not read,
+/// Image clips whose text has not been recognised yet (`image_text`: NULL = not read,
 /// '' = read and no text found).
 const IMAGE_TEXT_PENDING: &str = "kind = 'image' AND image_text IS NULL";
 
@@ -252,7 +252,7 @@ impl Store {
             }
             _ => {}
         }
-        // Added in 0.2: the text recognized in an image clip (OCR). Not in Ditto.
+        // Added in 0.2: the text recognised in an image clip (OCR). Not in Ditto.
         ensure_column(&conn, "clips", "image_text", "TEXT")?;
         conn.execute_batch(&format!(
             "CREATE INDEX IF NOT EXISTS clips_image_text_pending ON clips(id) WHERE {IMAGE_TEXT_PENDING};"
@@ -461,7 +461,7 @@ impl Store {
 
     // ---- text in images (OCR; not in Ditto) ------------------------------------------
 
-    /// The newest image clip whose text has not been recognized yet, ignoring `skip`.
+    /// The newest image clip whose text has not been recognised yet, ignoring `skip`.
     pub fn next_image_to_read(&self, skip: &[i64]) -> Result<Option<ImageToRead>> {
         let mut sql = format!(
             "SELECT c.id, c.hash, d.data FROM clips c JOIN clip_data d ON d.clip_id = c.id AND d.format = '{}'
@@ -478,8 +478,8 @@ impl Store {
             .optional()?)
     }
 
-    /// Save the text recognized in an image clip (empty = none found). `hash` is the content
-    /// hash the text was recognized from; returns `false` if the clip changed or is gone.
+    /// Save the text recognised in an image clip (empty = none found). `hash` is the content
+    /// hash the text was recognised from; returns `false` if the clip changed or is gone.
     pub fn set_image_text(&mut self, id: i64, hash: i64, text: &str) -> Result<bool> {
         let text = crate::text::truncate_chars(text.trim(), IMAGE_TEXT_MAX_CHARS);
         let n = self.conn.execute("UPDATE clips SET image_text = ?1 WHERE id = ?2 AND hash = ?3", params![text, id, hash])?;

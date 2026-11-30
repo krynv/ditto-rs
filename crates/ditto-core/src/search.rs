@@ -15,7 +15,7 @@
 //! prefix searches only quick-paste text and `/f ` (or `\f `) only the full text.
 //! Matching is case-insensitive (Unicode-aware, where SQLite's `LIKE` is ASCII-only).
 //!
-//! Not in Ditto: the text recognized in an image clip (OCR) is searched together with the
+//! Not in Ditto: the text recognised in an image clip (OCR) is searched together with the
 //! description and the full text, so a screenshot can be found by the words in it.
 
 use regex::{Regex, RegexBuilder};
@@ -62,7 +62,7 @@ pub struct SearchFields<'a> {
     pub description: &'a str,
     pub quick_paste: Option<&'a str>,
     pub full_text: Option<&'a str>,
-    /// Text recognized in an image clip.
+    /// Text recognised in an image clip.
     pub image_text: Option<&'a str>,
 }
 
@@ -140,7 +140,7 @@ impl CompiledSearch {
     }
 
     /// Whether [`SearchFields::image_text`] must be supplied. An image's description is only
-    /// "Image W × H", so its recognized text stands in for both the description and the full text.
+    /// "Image W × H", so its recognised text stands in for both the description and the full text.
     pub fn needs_image_text(&self) -> bool {
         self.scopes.description || self.scopes.full_text
     }

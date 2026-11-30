@@ -32,7 +32,7 @@ pub fn thumbnail_png(png: &[u8], max_w: u32, max_h: u32) -> Result<Vec<u8>> {
     encode_png(&img.thumbnail(max_w, max_h))
 }
 
-/// Grayscale pixels prepared for a text recognition engine (see [`gray_for_ocr`]).
+/// Greyscale pixels prepared for a text recognition engine (see [`gray_for_ocr`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OcrGray {
     pub width: u32,
@@ -42,7 +42,7 @@ pub struct OcrGray {
 }
 
 impl OcrGray {
-    /// The share of pixels darker than mid-gray: near 1 for a dark-theme screenshot.
+    /// The share of pixels darker than mid-grey: near 1 for a dark-theme screenshot.
     pub fn dark_fraction(&self) -> f64 {
         if self.pixels.is_empty() {
             return 0.0;
@@ -62,7 +62,7 @@ impl OcrGray {
     }
 }
 
-/// A grayscale copy of an image, enlarged `scale` times, with transparent areas turned white.
+/// A greyscale copy of an image, enlarged `scale` times, with transparent areas turned white.
 /// For engines that read small text poorly: Tesseract works best on text about 30 px tall,
 /// and a 100 % screenshot has 11–13 px text.
 pub fn gray_for_ocr(image: &[u8], scale: u32) -> Result<OcrGray> {

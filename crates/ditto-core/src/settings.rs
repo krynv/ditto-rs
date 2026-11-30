@@ -45,7 +45,7 @@ pub enum Theme {
     Dark,
 }
 
-/// Smallest and largest "Interface size", in percent.
+/// Smallest and largest "Interface size", in per cent.
 pub const UI_ZOOM_RANGE: std::ops::RangeInclusive<u32> = 50..=300;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,7 +77,7 @@ pub struct Settings {
     /// Honour "do not record" markers set by password managers (Ditto honours
     /// `Clipboard Viewer Ignore` and `ExcludeClipboardContentFromMonitorProcessing`).
     pub respect_privacy_markers: bool,
-    /// Recognize the text in image clips (OCR) so they can be found by searching. Not in Ditto.
+    /// Recognise the text in image clips (OCR) so they can be found by searching. Not in Ditto.
     pub read_image_text: bool,
 
     // ---- Keyboard ------------------------------------------------------------------
@@ -118,7 +118,7 @@ pub struct Settings {
     pub theme: Theme,
     /// Size of the clip text in the list, in pixels.
     pub font_size: u32,
-    /// "Interface size": how much both windows are zoomed, in percent (text, pictures, icons
+    /// "Interface size": how much both windows are zoomed, in per cent (text, pictures, icons
     /// and spacing together). Not in Ditto, which relies on the Windows display scale.
     pub ui_zoom: u32,
     /// Size of the quick-paste window at 100 % interface size, in logical pixels.
