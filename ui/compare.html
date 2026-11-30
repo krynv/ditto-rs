@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ditto-RS Compare</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="compare.css">
+</head>
+<body>
+  <div id="compare" class="compare" data-layout="split">
+    <header class="bar">
+      <h1 id="summary" class="summary" role="status"></h1>
+      <span id="position" class="position" role="status" aria-live="polite"></span>
+      <span class="steps">
+        <button id="previous" class="btn" disabled><span aria-hidden="true">↑</span> <span data-i18n>Previous</span></button>
+        <button id="next" class="btn" disabled><span aria-hidden="true">↓</span> <span data-i18n>Next</span></button>
+      </span>
+    </header>
+    <main id="diff" class="diff" tabindex="0" aria-label="The two clips, line by line" data-i18n-aria-label>
+      <div id="notes" class="notes" hidden></div>
+      <div id="sides" class="sides" dir="ltr" hidden></div>
+      <div id="rows" class="rows" dir="ltr"></div>
+      <p id="message" class="message" hidden></p>
+    </main>
+    <footer id="legend" class="legend" hidden>
+      <span class="key"><span class="sample removed" aria-hidden="true">−</span> <span data-i18n>only in the left clip</span></span>
+      <span class="key"><span class="sample added" aria-hidden="true">+</span> <span data-i18n>only in the right clip</span></span>
+      <span class="key"><mark class="sample" translate="no">abc</mark> <span data-i18n>the part that changed</span></span>
+      <span class="hint" id="hint"></span>
+    </footer>
+  </div>
+  <script src="common.js"></script>
+  <script src="i18n.js"></script>
+  <script src="compare.js"></script>
+</body>
+</html>
