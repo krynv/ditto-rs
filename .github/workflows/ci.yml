@@ -31,6 +31,11 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+      # The interface's own tests (translations, the QR dialog) and those of the tools behind the
+      # language files. Node and Python come with the runners; no packages are installed.
+      - name: Interface and tool tests
+        run: node --test tests/ui/
+
       # Passing tests hide their output, so say here which engine this system used and what it read.
       - name: Text recognition report
         run: cargo test -p ditto-platform ocr -- --nocapture --test-threads=1
