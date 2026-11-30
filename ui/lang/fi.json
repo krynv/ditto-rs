@@ -627,7 +627,6 @@
     "The number of characters. s.empty() is true for \"\".": "Merkkien määrä. s.empty() on true, kun s on \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "toinen tietokone sulki yhteyden ottamatta leikettä vastaan. Tarkista, että molemmat käyttävät samaa verkkosalasanaa",
     "the other computer did not answer in time": "toinen tietokone ei vastannut ajoissa",
-    "The others were translated by machine and have not been checked by a speaker.": "Muut ovat konekäännöksiä, joita kieltä puhuva ei ole tarkistanut.",
     "the part that changed": "muuttunut osa",
     "The rest is shown in English.": "Loput näytetään englanniksi.",
     "The right clip ends with a line break, the left clip does not.": "Oikea leike päättyy rivinvaihtoon, vasen ei.",

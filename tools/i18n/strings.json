@@ -605,7 +605,6 @@
     "The number of characters. s.empty() is true for \"\".": ["crates/ditto-core/src/script/reference.rs"],
     "the other computer closed the connection without taking the clip. Check that both use the same network password": ["app/src/network.rs"],
     "the other computer did not answer in time": ["crates/ditto-core/src/net/mod.rs"],
-    "The others were translated by machine and have not been checked by a speaker.": ["ui/settings.js"],
     "the part that changed": ["ui/compare.html"],
     "The rest is shown in English.": ["ui/settings.js"],
     "The right clip ends with a line break, the left clip does not.": ["ui/compare.js"],

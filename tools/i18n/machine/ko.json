@@ -473,7 +473,6 @@
     "The number of characters. s.empty() is true for \"\".": "문자 수입니다. s.empty()는 \"\"에 대해 true입니다.",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "다른 컴퓨터가 클립을 받지 않고 연결을 닫았습니다. 두 컴퓨터가 같은 네트워크 비밀번호를 쓰는지 확인하세요",
     "the other computer did not answer in time": "다른 컴퓨터가 제때 응답하지 않았습니다",
-    "The others were translated by machine and have not been checked by a speaker.": "나머지는 기계가 번역했으며 원어민이 확인하지 않았습니다.",
     "the part that changed": "변경된 부분",
     "The rest is shown in English.": "나머지는 영어로 표시됩니다.",
     "The right clip ends with a line break, the left clip does not.": "오른쪽 클립은 줄 바꿈으로 끝나고 왼쪽 클립은 그렇지 않습니다.",

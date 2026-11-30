@@ -244,7 +244,6 @@
         const { translators, translated, machine } = chosen;
         const strings = languages.strings;
         parts.push(t("{translated} of {strings} texts come from Ditto's translators. Credit: {translators}.", { translated, strings, translators }));
-        if (machine) parts.push(t('The others were translated by machine and have not been checked by a speaker.'));
         if (translated + (machine || 0) < strings) parts.push(t('The rest is shown in English.'));
       }
       credit.textContent = parts.join(' ');

@@ -521,7 +521,6 @@
     "The number of characters. s.empty() is true for \"\".": "מספר התווים. \u2066s.empty()\u2069 הוא true עבור \u2066\"\"\u2069.",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "המחשב האחר סגר את החיבור בלי לקבל את הקליפ. בדקו ששניהם משתמשים באותה סיסמת רשת",
     "the other computer did not answer in time": "המחשב האחר לא ענה בזמן",
-    "The others were translated by machine and have not been checked by a speaker.": "השאר תורגמו במכונה ולא נבדקו על ידי דובר השפה.",
     "the part that changed": "החלק שהשתנה",
     "The rest is shown in English.": "היתר מוצג באנגלית.",
     "The right clip ends with a line break, the left clip does not.": "הקליפ הימני מסתיים בשבירת שורה, הקליפ השמאלי לא.",

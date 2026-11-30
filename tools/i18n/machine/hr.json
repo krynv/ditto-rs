@@ -570,7 +570,6 @@
     "The number of characters. s.empty() is true for \"\".": "Broj znakova. s.empty() je true za \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "drugo je računalo zatvorilo vezu a da nije preuzelo objekt. Provjerite koriste li oba istu mrežnu zaporku",
     "the other computer did not answer in time": "drugo računalo nije odgovorilo na vrijeme",
-    "The others were translated by machine and have not been checked by a speaker.": "Ostali su prevedeni strojno i nije ih provjerio govornik jezika.",
     "the part that changed": "promijenjeni dio",
     "The rest is shown in English.": "Ostatak se prikazuje na engleskom.",
     "The right clip ends with a line break, the left clip does not.": "Desni objekt završava novim redom, lijevi ne.",

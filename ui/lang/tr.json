@@ -629,7 +629,6 @@
     "The number of characters. s.empty() is true for \"\".": "Karakter sayısı. s.empty(), \"\" için true olur.",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "diğer bilgisayar klibi almadan bağlantıyı kapattı. İkisinin de aynı ağ parolasını kullandığını denetleyin",
     "the other computer did not answer in time": "diğer bilgisayar zamanında yanıt vermedi",
-    "The others were translated by machine and have not been checked by a speaker.": "Diğerleri makineyle çevrildi ve bu dili konuşan biri tarafından denetlenmedi.",
     "the part that changed": "değişen bölüm",
     "The rest is shown in English.": "Geri kalanı İngilizce gösterilir.",
     "The right clip ends with a line break, the left clip does not.": "Sağ klip satır sonuyla bitiyor, sol klip bitmiyor.",

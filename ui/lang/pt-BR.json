@@ -629,7 +629,6 @@
     "The number of characters. s.empty() is true for \"\".": "O número de caracteres. s.empty() é true para \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "o outro computador fechou a conexão sem aceitar o item. Verifique se os dois usam a mesma senha de rede",
     "the other computer did not answer in time": "o outro computador não respondeu a tempo",
-    "The others were translated by machine and have not been checked by a speaker.": "Os demais foram traduzidos por máquina e não foram revisados por um falante.",
     "the part that changed": "a parte que mudou",
     "The rest is shown in English.": "O restante aparece em inglês.",
     "The right clip ends with a line break, the left clip does not.": "O item da direita termina com uma quebra de linha, o da esquerda não.",

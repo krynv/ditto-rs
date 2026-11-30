@@ -508,7 +508,6 @@
     "The number of characters. s.empty() is true for \"\".": "Кількість символів. s.empty() дорівнює true для \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "інший комп’ютер закрив з’єднання, не прийнявши об’єкт. Перевірте, чи на обох задано той самий мережевий пароль",
     "the other computer did not answer in time": "інший комп’ютер не відповів вчасно",
-    "The others were translated by machine and have not been checked by a speaker.": "Решту переклала машина, і її не перевіряв носій мови.",
     "the part that changed": "змінена частина",
     "The rest is shown in English.": "Решта показується англійською.",
     "The right clip ends with a line break, the left clip does not.": "Правий об’єкт закінчується розривом рядка, лівий - ні.",

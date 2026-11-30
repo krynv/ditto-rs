@@ -629,7 +629,6 @@
     "The number of characters. s.empty() is true for \"\".": "文字数。s.empty() は \"\" に対して true です。",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "相手のコンピュータがクリップを受け取らずに接続を閉じました。両方で同じネットワークパスワードを使っているか確認してください",
     "the other computer did not answer in time": "相手のコンピュータが時間内に応答しませんでした",
-    "The others were translated by machine and have not been checked by a speaker.": "残りは機械翻訳で、話者による確認を受けていません。",
     "the part that changed": "変更された部分",
     "The rest is shown in English.": "それ以外は英語で表示されます。",
     "The right clip ends with a line break, the left clip does not.": "右のクリップは改行で終わり、左のクリップはそうではありません。",

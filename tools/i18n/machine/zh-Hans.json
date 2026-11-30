@@ -472,7 +472,6 @@
     "The number of characters. s.empty() is true for \"\".": "字符数。对 \"\" 而言 s.empty() 为 true。",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "另一台计算机未接收剪贴项就关闭了连接。请检查双方是否使用相同的网络密码",
     "the other computer did not answer in time": "另一台计算机未及时响应",
-    "The others were translated by machine and have not been checked by a speaker.": "其余文本由机器翻译，尚未经母语者校对。",
     "the part that changed": "更改的部分",
     "The rest is shown in English.": "其余以英文显示。",
     "The right clip ends with a line break, the left clip does not.": "右侧剪贴项以换行结尾，左侧没有。",

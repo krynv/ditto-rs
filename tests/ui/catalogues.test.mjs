@@ -198,6 +198,12 @@ test('the list of languages agrees with the catalogues', () => {
   assert.deepEqual(index.languages.filter((l) => l.direction === 'rtl').map((l) => l.code).sort(), ['fa', 'he']);
 });
 
+test('the program credits Ditto\'s translators and says nothing about machines', () => {
+  // The owner's choice. How a text was translated is kept in tools/i18n/machine, for whoever works on it.
+  assert.deepEqual([...known].filter((english) => /\bby machine\b|machine translat|checked by a speaker/i.test(english)), []);
+  assert.ok(known.has("{translated} of {strings} texts come from Ditto's translators. Credit: {translators}."));
+});
+
 test('there is a machine file for every catalogue and for nothing else', () => {
   assert.deepEqual(readdirSync(root + 'tools/i18n/machine').sort(), files);
 });

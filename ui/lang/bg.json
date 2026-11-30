@@ -623,7 +623,6 @@
     "The number of characters. s.empty() is true for \"\".": "Броят на знаците. s.empty() е true за \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "другият компютър прекъсна връзката, без да приеме елемента. Проверете дали и двата използват една и съща мрежова парола",
     "the other computer did not answer in time": "другият компютър не отговори навреме",
-    "The others were translated by machine and have not been checked by a speaker.": "Останалите са преведени машинно и не са проверени от човек, който говори езика.",
     "the part that changed": "променената част",
     "The rest is shown in English.": "Останалото се показва на английски.",
     "The right clip ends with a line break, the left clip does not.": "Десният елемент завършва с нов ред, левият не.",

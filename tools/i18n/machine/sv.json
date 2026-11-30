@@ -541,7 +541,6 @@
     "The number of characters. s.empty() is true for \"\".": "Antalet tecken. s.empty() är true för \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "den andra datorn stängde anslutningen utan att ta emot klippet. Kontrollera att båda använder samma nätverkslösenord",
     "the other computer did not answer in time": "den andra datorn svarade inte i tid",
-    "The others were translated by machine and have not been checked by a speaker.": "De övriga är maskinöversatta och har inte granskats av någon som talar språket.",
     "the part that changed": "den del som ändrats",
     "The rest is shown in English.": "Resten visas på engelska.",
     "The right clip ends with a line break, the left clip does not.": "Det högra klippet slutar med en radbrytning, det vänstra gör det inte.",

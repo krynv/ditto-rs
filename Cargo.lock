@@ -987,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "aes",
  "cbc",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-platform"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clipboard-rs",
  "ditto-core",
@@ -1029,7 +1029,7 @@ dependencies = [
 
 [[package]]
 name = "ditto-rs"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

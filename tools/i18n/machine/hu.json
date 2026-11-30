@@ -488,7 +488,6 @@
     "The number of characters. s.empty() is true for \"\".": "A karakterek száma. Az s.empty() igaz erre: \"\".",
     "the other computer closed the connection without taking the clip. Check that both use the same network password": "a másik számítógép a kivágás átvétele nélkül bezárta a kapcsolatot. Ellenőrizze, hogy mindkettő ugyanazt a hálózati jelszót használja-e",
     "the other computer did not answer in time": "a másik számítógép nem válaszolt időben",
-    "The others were translated by machine and have not been checked by a speaker.": "A többit gép fordította, anyanyelvi beszélő nem ellenőrizte.",
     "the part that changed": "a megváltozott rész",
     "The rest is shown in English.": "A többi angolul jelenik meg.",
     "The right clip ends with a line break, the left clip does not.": "A jobb oldali kivágás sortöréssel végződik, a bal oldali nem.",
