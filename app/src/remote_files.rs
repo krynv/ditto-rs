@@ -659,6 +659,9 @@ mod tests {
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let _far_end = listener.accept().unwrap();
+        // Every read of the app has a time-out (`Link`). Windows does not wake one that is waiting
+        // already: there it ends with that. The window is closed at once, whatever is waited for.
+        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
         let (job, _) = job();
         job.connected(&stream);
         let waiting = std::thread::spawn(move || {
