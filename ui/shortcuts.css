@@ -1,0 +1,82 @@
+/* "Quick Paste Keyboard" on the Keyboard page of the Options window (shortcuts-options.js).
+   Everything wraps and sizes follow the text, so that the page works in a narrow window and at
+   every interface size. */
+
+.shortcut-warning {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border: 1px solid var(--warning-text);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+/* The list and what is selected in it: side by side where there is room for both. */
+.shortcut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25em), 1fr)); gap: 12px 18px; margin: 8px 0; }
+.shortcut-grid > * { min-width: 0; }
+
+.shortcut-list {
+  position: relative;
+  max-height: 22em;
+  overflow-y: auto;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.shortcut-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.shortcut-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 6px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.shortcut-row:hover { background: var(--surface); }
+/* The selected command is marked by weight and by the bar beside it, not by colour alone. */
+.shortcut-row.selected { background: var(--accent-soft-2); border-inline-start-color: var(--accent); }
+.shortcut-row.selected .shortcut-name { font-weight: 700; }
+.shortcut-name { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+.shortcut-keys { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.shortcut-always { color: var(--muted); font-size: 0.9em; }
+.shortcut-row.selected .shortcut-always { color: var(--text); }
+.shortcut-tags { display: flex; gap: 4px; }
+.shortcut-tag { padding: 0 6px; border: 1px solid var(--muted); border-radius: 9px; font-size: 0.85em; font-weight: 600; }
+.shortcut-tag.conflict { border-color: var(--warning-text); background: var(--warning-bg); color: var(--warning-text); }
+.shortcut-nothing { margin: 8px 2px; }
+.shortcut-nothing:empty { display: none; }
+
+.shortcut-editor h3 { margin: 0; font-size: 1.15em; overflow-wrap: anywhere; }
+.shortcut-lead { margin: 8px 0 4px; font-weight: 600; }
+.shortcut-slot { padding: 6px 0; border-top: 1px solid var(--border); }
+.shortcut-slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.shortcut-slot-row + .shortcut-slot-row { margin-top: 6px; }
+.shortcut-slot-label { flex: 0 0 auto; min-width: 6em; }
+.shortcut-slot-row .hotkey-input { flex: 1 1 9em; min-width: 0; }
+.shortcut-slot-row.second { min-height: 29px; }
+
+.shortcut-status { margin: 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+.shortcut-status:empty { margin: 0; }
+.shortcut-status.bad { color: var(--danger); }
+.shortcut-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--warning-text);
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+.shortcut-problem p { flex: 1 1 14em; margin: 0; overflow-wrap: anywhere; }
+.shortcut-problem .btn { background: var(--bg); color: var(--text); white-space: normal; }
+
+/* The table of keys: the last column says which of them are fixed. */
+table.keys th { padding: 4px 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; text-align: start; }
+table.keys td:first-child { white-space: normal; }
+table.keys td.shortcut-fixed { color: var(--muted); text-align: end; }
