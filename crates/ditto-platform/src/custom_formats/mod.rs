@@ -99,7 +99,7 @@ pub fn names() -> Result<Vec<String>> {
 /// For [`FormatSource::text`]: the text as [`clipboard::read`] reads it, never that of a copy
 /// marked as secret.
 fn clipboard_text() -> Option<String> {
-    let only_text = ReadOptions { text: true, html: false, rtf: false, images: false, files: false, max_bytes: 0, respect_privacy_markers: true, include_own_writes: false };
+    let only_text = ReadOptions { html: false, rtf: false, images: false, files: false, ..ReadOptions::default() };
     match clipboard::read(&only_text) {
         Ok(ReadOutcome::Content(content)) => content.text().map(str::to_string),
         _ => None,

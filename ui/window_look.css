@@ -1,0 +1,196 @@
+/* The quick-paste window with other options than it has at first (window_look.js). Every rule hangs
+   on an attribute that is only there while such an option is in use. */
+
+/* ---- the caption on another side ------------------------------------------------------------ */
+
+/* Below. The line between it and what is above is on its other edge then. */
+:root[data-caption="bottom"] .titlebar { order: 1; border-top: 1px solid var(--border); border-bottom: 0; }
+:root[data-caption="bottom"] .empty, :root[data-caption="bottom"] .preview { inset: 0 0 calc(var(--caption, 34px) + 40px) 0; }
+
+/* On the left or the right. */
+:root[data-caption="left"] .popup, :root[data-caption="right"] .popup { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+:root[data-caption="left"] .popup, :root[dir="rtl"][data-caption="right"] .popup {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "caption banner" "caption list" "caption search";
+}
+/* Columns follow the direction of the text. Left and right do not. */
+:root[data-caption="right"] .popup, :root[dir="rtl"][data-caption="left"] .popup {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "banner caption" "list caption" "search caption";
+}
+:root[data-caption="left"] .titlebar, :root[data-caption="right"] .titlebar {
+  grid-area: caption;
+  flex-direction: column;
+  width: var(--caption, 34px);
+  height: auto;
+  min-height: 0;
+  padding: 4px 0 6px;
+  border-bottom: 0;
+}
+:root[data-caption="left"] .titlebar { border-right: 1px solid var(--border); }
+:root[data-caption="right"] .titlebar { border-left: 1px solid var(--border); }
+:root[data-caption="left"] .banner, :root[data-caption="right"] .banner { grid-area: banner; }
+:root[data-caption="left"] .list, :root[data-caption="right"] .list { grid-area: list; }
+:root[data-caption="left"] .searchbar, :root[data-caption="right"] .searchbar { grid-area: search; }
+:root[data-caption="left"] .empty, :root[data-caption="left"] .preview { inset: 0 0 40px var(--caption, 34px); }
+:root[data-caption="right"] .empty, :root[data-caption="right"] .preview { inset: 0 var(--caption, 34px) 40px 0; }
+:root[data-caption="left"] .preview { border-left: 1px solid var(--border); }
+:root[data-caption="right"] .preview { border-right: 1px solid var(--border); }
+/* Its buttons are at the top, and what is written on it reads downwards. */
+:root[data-caption="left"] #menu-button, :root[data-caption="right"] #menu-button { order: -3; }
+:root[data-caption="left"] #pin-button, :root[data-caption="right"] #pin-button { order: -2; }
+:root[data-caption="left"] #roll-button, :root[data-caption="right"] #roll-button { order: -1; }
+:root[data-caption="left"] .group-button, :root[data-caption="right"] .group-button {
+  writing-mode: vertical-rl;
+  width: 26px;
+  height: auto;
+  max-width: none;
+  max-height: 60%;
+  min-height: 0;
+  padding: 8px 0;
+}
+:root[data-caption="left"] .status, :root[data-caption="right"] .status { writing-mode: vertical-rl; max-width: none; max-height: 45%; min-height: 0; }
+
+/* ---- rolled up ------------------------------------------------------------------------------ */
+
+#roll-button svg { transform: rotate(180deg); }
+:root[data-rolled] #roll-button svg { transform: none; }
+:root[data-caption="bottom"] #roll-button svg { transform: none; }
+:root[data-caption="bottom"][data-rolled] #roll-button svg { transform: rotate(180deg); }
+:root[data-caption="left"] #roll-button svg { transform: rotate(90deg); }
+:root[data-caption="left"][data-rolled] #roll-button svg { transform: rotate(-90deg); }
+:root[data-caption="right"] #roll-button svg { transform: rotate(-90deg); }
+:root[data-caption="right"][data-rolled] #roll-button svg { transform: rotate(90deg); }
+
+:root[data-rolled] .popup { display: flex; }
+:root[data-rolled] .popup > :not(.titlebar) { display: none; }
+:root[data-rolled] .titlebar { flex: 1; min-height: 0; width: auto; border: 0; }
+
+/* ---- display font --------------------------------------------------------------------------- */
+
+:root[data-clip-font] .clip .text, :root[data-clip-font] .clip .file, :root[data-clip-font] .preview-body pre, :root[data-clip-font] .preview-body .file-line {
+  font-family: var(--clip-font);
+  font-weight: var(--clip-font-weight);
+  font-style: var(--clip-font-style);
+}
+
+.font-dialog { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---- the numbers of the first ten ------------------------------------------------------------ */
+
+/* However large it is, the row is as high as its text makes it. */
+:root[data-first-ten] .clip .num { font-size: var(--first-ten-size); width: max(16px, 1.3em); height: calc(var(--font-size) * 1.4); line-height: 1; overflow: visible; }
+
+/* ---- the colour a clip names ------------------------------------------------------------------ */
+
+/* As high as a line of the clip's text. */
+.clip .swatch { flex: none; position: relative; width: 1.4em; height: 1.4em; overflow: hidden; }
+.clip .swatch-ink { position: absolute; inset: 0; }
+.clip .swatch.see-through { background: repeating-conic-gradient(#cccccc 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px; }
+
+/* ---- scroll bars ------------------------------------------------------------------------------ */
+
+/* Over the list, while it is needed. */
+:root[data-scroll-bar="overlay"] .list::-webkit-scrollbar { display: none; }
+.overlay-bar { position: absolute; z-index: 5; width: 8px; background: var(--surface); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.overlay-bar.on { opacity: 1; pointer-events: auto; }
+.overlay-bar:hover, .overlay-bar.dragged { width: 12px; }
+.overlay-thumb { position: absolute; inset: 0 0 auto 0; border-radius: 4px; background: var(--faint); opacity: 0.6; }
+.overlay-bar:hover .overlay-thumb, .overlay-bar.dragged .overlay-thumb { opacity: 1; }
+/* The one of the system, which takes up room: it comes when the mouse is there. */
+:root[data-scroll-bar="native-auto"] .list:not(.bar-wanted)::-webkit-scrollbar { display: none; }
+
+/* ---- theme files ------------------------------------------------------------------------------ */
+
+/* Ditto's colours (window_look.js puts them here by the names that theme_file.rs gives them) and
+   what they are the colours of. Dialogs are as light or as dark as the theme is. */
+:root[data-file-theme] {
+  --ft-left: var(--ft-caption-left);
+  --ft-right: var(--ft-caption-right);
+  --ft-edge: var(--ft-border);
+  --ft-ink: var(--ft-caption-right-ink);
+}
+:root[data-file-theme][data-top-most] {
+  --ft-left: var(--ft-caption-left-top-most);
+  --ft-right: var(--ft-caption-right-top-most);
+  --ft-edge: var(--ft-border-top-most);
+  --ft-ink: var(--ft-caption-right-top-most-ink);
+}
+:root[data-file-theme][data-not-connected] {
+  --ft-left: var(--ft-caption-left-not-connected);
+  --ft-right: var(--ft-caption-right-not-connected);
+  --ft-edge: var(--ft-border-not-connected);
+  --ft-ink: var(--ft-caption-right-not-connected-ink);
+}
+:root[data-file-theme] body { background: var(--ft-main-window-bg); }
+:root[data-file-theme] .popup { --border: var(--ft-edge); background: var(--ft-main-window-bg); }
+:root[data-file-theme]:not([data-caption]) .empty, :root[data-file-theme]:not([data-caption]) .preview { inset: var(--caption) 0 40px 0; }
+
+/* The caption has one colour where its buttons are and another where its text is. */
+:root[data-file-theme] .titlebar {
+  --muted: currentColor;
+  --accent: currentColor;
+  height: var(--caption);
+  padding-top: 0;
+  padding-bottom: 0;
+  color: var(--ft-caption-text);
+  background: linear-gradient(to left, var(--ft-right) var(--ft-buttons, 68px), var(--ft-left) 0);
+}
+:root[data-file-theme][dir="rtl"] .titlebar { background: linear-gradient(to right, var(--ft-right) var(--ft-buttons, 68px), var(--ft-left) 0); }
+:root[data-file-theme][data-caption="left"] .titlebar, :root[data-file-theme][data-caption="right"] .titlebar {
+  width: var(--caption);
+  height: auto;
+  padding-top: 4px;
+  padding-bottom: 6px;
+  background: linear-gradient(to bottom, var(--ft-right) var(--ft-buttons, 68px), var(--ft-left) 0);
+}
+:root[data-file-theme][data-rolled] .titlebar { height: auto; }
+/* The size of its font is that of a line, as Windows counts it: a quarter of it is not the letters. */
+:root[data-file-theme] .group-button { height: min(26px, calc(var(--caption) - 2px)); font-size: min(calc(var(--ft-caption-font) * 0.75), calc(var(--caption) - 4px)); line-height: 1.1; }
+:root[data-file-theme] .titlebar .icon-button { width: 28px; height: min(26px, calc(var(--caption) - 2px)); color: var(--ft-ink); }
+:root[data-file-theme][data-caption="left"] .group-button, :root[data-file-theme][data-caption="right"] .group-button { width: min(26px, calc(var(--caption) - 2px)); height: auto; }
+:root[data-file-theme][data-caption="left"] .titlebar .icon-button, :root[data-file-theme][data-caption="right"] .titlebar .icon-button { width: min(28px, calc(var(--caption) - 2px)); height: 26px; }
+:root[data-file-theme] .status { font-size: min(11px, calc(var(--caption) - 5px)); }
+:root[data-file-theme] .status .paused { color: inherit; }
+:root[data-file-theme] .group-button:hover, :root[data-file-theme] .icon-button:hover { background: rgba(128, 128, 128, 0.3); }
+:root[data-file-theme] .titlebar .icon-button[aria-pressed="true"] { background: rgba(128, 128, 128, 0.45); }
+:root[data-file-theme] .preview .icon-button { color: inherit; }
+
+/* The list. The first row is an odd one. */
+:root[data-file-theme] .list { background: var(--ft-main-window-bg); color: var(--ft-even-rows-text); }
+:root[data-file-theme] .clip { --muted: currentColor; --faint: currentColor; --accent: currentColor; border-bottom-color: transparent; background: var(--ft-even-rows-bg); color: var(--ft-even-rows-text); }
+:root[data-file-theme] .clip:nth-child(odd) { background: var(--ft-odd-rows-bg); color: var(--ft-odd-rows-text); }
+:root[data-file-theme] .clip.cursor { box-shadow: inset 0 0 0 1px var(--ft-selected-bg); }
+:root[data-file-theme] .clip.selected, :root[data-file-theme] .clip.selected:nth-child(odd) { box-shadow: none; background: var(--ft-selected-bg); color: var(--ft-selected-text); }
+:root[data-file-theme][data-no-focus] .clip.selected, :root[data-file-theme][data-no-focus] .clip.selected:nth-child(odd) { background: var(--ft-selected-no-focus-bg); color: var(--ft-selected-no-focus-text); }
+:root[data-file-theme] .clip.pasted::before { background: var(--ft-clip-pasted); }
+:root[data-file-theme] .clip .num { color: #b4b4b4; }
+:root[data-file-theme] .clip .text.blank, :root[data-file-theme] .clip .image-label, :root[data-file-theme] .clip .more, :root[data-file-theme] .clip .file .dir, :root[data-file-theme] .clip .badges { opacity: 0.7; }
+:root[data-file-theme] .clip.cursor .badges { color: inherit; }
+:root[data-file-theme] .load-more { color: inherit; opacity: 0.7; }
+:root[data-file-theme] .empty, :root[data-file-theme] .empty strong { color: var(--ft-even-rows-text); }
+
+/* The search box is coloured while there is something in it or it has the keyboard. */
+:root[data-file-theme] .searchbar { --muted: currentColor; background: var(--ft-main-window-bg); color: var(--ft-even-rows-text); }
+:root[data-file-theme] .search-icon, :root[data-file-theme] .mode-button { opacity: 0.7; }
+:root[data-file-theme] .mode-button:hover { background: rgba(128, 128, 128, 0.3); opacity: 1; }
+:root[data-file-theme] #search { padding: 4px 6px; border-radius: 3px; }
+:root[data-file-theme] #search::placeholder { color: inherit; opacity: 0.6; }
+:root[data-file-theme]:not([data-no-focus]) #search:focus, :root[data-file-theme] #search:not(:placeholder-shown) {
+  background: var(--ft-search-bg);
+  color: var(--ft-search-text);
+  box-shadow: 0 0 0 1px var(--ft-search-border);
+}
+
+/* The description. */
+:root[data-file-theme] .preview { --muted: currentColor; --text: currentColor; --bg: var(--ft-description-bg); background: var(--ft-description-bg); color: var(--ft-description-text); }
+:root[data-file-theme] .preview-head { background: transparent; }
+:root[data-file-theme] .preview-head .tab, :root[data-file-theme] .preview-meta, :root[data-file-theme] .preview-body table.info td:first-child { opacity: 0.8; }
+:root[data-file-theme] .preview-head .tab[aria-selected="true"] { background: var(--ft-selected-bg); color: var(--ft-selected-text); opacity: 1; }
+
+:root[data-file-theme]:not([data-scroll-bar^="native"]) .popup ::-webkit-scrollbar-track { background: var(--ft-scroll-bar-track); }
+:root[data-file-theme]:not([data-scroll-bar^="native"]) .popup ::-webkit-scrollbar-thumb { background: var(--ft-scroll-bar-thumb); border-color: var(--ft-scroll-bar-track); }
+:root[data-file-theme]:not([data-scroll-bar^="native"]) .popup ::-webkit-scrollbar-thumb:hover { background: var(--ft-scroll-bar-thumb-hover); }
+:root[data-file-theme] .overlay-bar { background: var(--ft-scroll-bar-track); }
+:root[data-file-theme] .overlay-thumb { background: var(--ft-scroll-bar-thumb); opacity: 1; }
+:root[data-file-theme] .overlay-bar:hover .overlay-thumb, :root[data-file-theme] .overlay-bar.dragged .overlay-thumb { background: var(--ft-scroll-bar-thumb-hover); }

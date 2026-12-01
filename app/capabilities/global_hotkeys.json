@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "global_hotkeys",
+  "description": "What the window that lists the global hotkeys may do; its commands are defined in src/hotkey_extras.rs.",
+  "windows": ["global_hotkeys"],
+  "permissions": [
+    "core:default"
+  ]
+}

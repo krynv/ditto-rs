@@ -33,7 +33,7 @@ async function open({ keys = {}, isMac = false, ms = 350, clips = [clip(1), clip
     set_ui_zoom: ({ percent }) => ({ ...settings, ui_zoom: percent }),
     set_capture_paused: ({ paused }) => paused,
   };
-  const page = makePage(['shortcuts.js', 'qr.js', 'copy_buffers.js', 'compare-hooks.js', 'friends.js', 'scripts.js', 'editor.js', 'popup.js'], {
+  const page = makePage(['shortcuts.js', 'qr.js', 'copy_buffers.js', 'compare-hooks.js', 'friends.js', 'scripts.js', 'editor.js', 'editor-tabs.js', 'viewer.js', 'clip-formats.js', 'popup.js'], {
     isMac,
     html: 'index.html',
     invoke: async (command, args) => { calls.push([command, args]); return program[command] ? program[command](args) : null; },
@@ -167,7 +167,7 @@ test('Ctrl+C copies text that is selected in the preview, whatever it is assigne
 });
 
 test('assigned keys do what they were assigned to, and their old ones nothing', async () => {
-  const p = await open({ keys: { edit_clip: ['F8'], new_clip: ['Alt+N', 'Mod+Shift+N'], view_groups: [], toggle_show_persistent: ['F9'], paste_upper_case: ['Mod+U'], 'paste_script:g-1': ['Mod+T'], send_to_friend_1: ['F11'], paste_selected: ['F12'], close_window: ['F6'], force_close_window: ['F4'] } });
+  const p = await open({ keys: { edit_clip: ['F8'], new_clip: ['Alt+N', 'Mod+Shift+N'], view_groups: [], toggle_show_persistent: ['F9'], paste_upper_case: ['Mod+U'], 'paste_script:g-1': ['Mod+T'], send_to_friend_1: ['F11'], paste_selected: ['F12'], close_window: ['F6'], force_close_window: ['F4'], set_drag_file_name: [] } });
   for (const key of [['e', 'ctrl'], ['F2'], ['n', 'ctrl'], [' ', 'ctrl']]) {
     const event = await p.press(...key);
     assert.deepEqual([event.prevented, p.names(), p.dialog(), p.menus.length], [false, [], '', 0], key.join('+'));
@@ -240,7 +240,7 @@ test('Shift+Del is nobody\'s key when it is taken away, and Del still is what it
 });
 
 test('commands for several clips go through them as Ditto does', async () => {
-  const keys = { move_clip_up: ['F1'], move_clip_down: ['F4'], move_clip_top: ['F6'], move_clip_last: ['F8'], make_top_sticky: ['F9'], make_last_sticky: ['F11'], remove_sticky: ['F12'], replace_top_sticky_clip: ['Alt+F1'] };
+  const keys = { move_clip_up: ['F1'], move_clip_down: ['F4'], move_clip_top: ['F6'], move_clip_last: ['F8'], make_top_sticky: ['F9'], make_last_sticky: ['F11'], remove_sticky: ['F12'], replace_top_sticky_clip: ['Alt+F1'], set_drag_file_name: [] };
   const p = await open({ keys });
   p.click(1);
   p.click(2, { shiftKey: true });
@@ -485,12 +485,12 @@ test('a clip that was not changed in the editor is not saved', async () => {
   p.clear();
   await edit(p);
   e.write('other');
-  await p.press('s', 'ctrl');
+  await p.press('Enter', 'ctrl');
   assert.deepEqual([p.dialog(), e.did()], ['', [['set_editing', { on: true }], ['update_clip_text', { id: 1, text: 'other' }], ['set_editing', { on: false }]]]);
 });
 
 test('what was written is not thrown away unasked', async () => {
-  for (const leave of [(p) => p.press('Escape'), (p) => editor(p).press('Cancel')]) {
+  for (const leave of [(p) => p.press('Escape'), async (p) => { editor(p).bar('Close Current Tab').click(); await tick(); }]) {
     const p = await open();
     const e = editor(p);
     await edit(p);
@@ -554,6 +554,8 @@ test('Shift+Esc saves, closes and puts the clip on the clipboard', async () => {
   await edit(p, 'n', 'ctrl');
   e.write('a new one');
   await p.press('Escape', 'shift');
+  assert.deepEqual(e.did().slice(1), [], 'the properties of a new clip are asked for first');
+  await p.press('Enter');
   assert.deepEqual(e.did().slice(1, 3), [['new_clip', { text: 'a new one', html: null, group_id: null }], ['copy_clips', { ids: [9], plain_text: false }]]);
 });
 

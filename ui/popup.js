@@ -19,6 +19,7 @@
     chevron: '<path d="m6 9 6 6 6-6"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/>',
     clips: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4h6v3H9z"/>',
   };
 
@@ -46,15 +47,19 @@
     scope: { kind: 'main' },
     groups: [],
     query: '',
+    // Ditto's "Show Starred Clips".
+    starred: false,
     transforms: [],
     capturePaused: false,
     targetApp: null,
     reloadSeq: 0,
-    preview: { open: false, tab: null, details: null, drawn: null },
+    // `shown` is the clip that the window of the description was told to show, `onTop` whether that is
+    // "Always on top" and `over` whether it cannot be had.
+    preview: { open: false, tab: null, details: null, drawn: null, shown: null, onTop: false, over: false },
     // Text was copied out of the preview: { until, id }. `id` is the clip it became, once the
     // history has it. See followCopy.
     follow: null,
-    // What is being edited (editor.js), while its dialog is open.
+    // The editor (editor-tabs.js), while it is open.
     editor: null,
     thumbs: new Map(),
     // What the rows of clips with RTF show: id -> HTML, '' for nothing.
@@ -62,6 +67,9 @@
     // The commands that keys can be assigned to: id -> command (shortcuts.js).
     commands: new Map(),
   };
+
+  // What clip_tools.js does for this window, once it is there.
+  let tools = null;
 
   // Translated where they are shown: t(MODE_LABELS[mode]).
   const MODE_LABELS = { wildcard: mark('Wildcard'), contains: mark('Contains'), regex: mark('Regex') };
@@ -81,6 +89,8 @@
   };
   const inGroup = () => S.scope.kind === 'group';
   const groupName = (id) => (S.groups.find((g) => g.id === id) || {}).name;
+  /** A clip's hot key, with whether it works everywhere, as Ditto shows it. */
+  const shownHotkey = (clip) => (X ? X.shownKey(clip.hotkey, X.isGlobal(clip)) : D.prettyAccelerator(clip.hotkey));
 
   function selectedIds() {
     // In list order, so multi-paste follows Ditto's order rules.
@@ -157,7 +167,9 @@
       const body = el('div', 'body');
       body.append(text);
       const badges = el('div', 'badges');
+      if (X && X.groupHasKey(clip.group.id)) badges.append(icon('keyboard'));
       badges.append(el('span', 'count', String(clip.group.clip_count)), icon('folder'));
+      if (X && X.shownKeyOfGroup(clip.group.id)) row.title = `${t('Hotkey')}: ${X.shownKeyOfGroup(clip.group.id)}`;
       row.append(el('span', 'num', S.settings.show_quick_paste_numbers && index < 10 ? String((index + 1) % 10) : ''), body, badges);
       row.setAttribute('aria-label', `${t('Group')}: ${clip.group.name}`);
       return row;
@@ -180,7 +192,8 @@
       else thumbObserver.observe(img);
       body.append(img);
     } else if (clip.kind === 'files') {
-      const { files, from } = D.remoteFiles ? D.remoteFiles.lines(clip) : { files: clip.description.split('\n').filter(Boolean), from: '' };
+      const kept = D.clipTools && D.clipTools.fileContents(clip);
+      const { files, from } = kept || (D.remoteFiles ? D.remoteFiles.lines(clip) : { files: clip.description.split('\n').filter(Boolean), from: '' });
       const box = el('div', 'files');
       const shown = Math.max(1, S.settings.lines_per_clip);
       files.slice(0, shown).forEach((path) => {
@@ -208,7 +221,7 @@
     row.append(body);
 
     const badges = el('span', 'badges');
-    const sticky = inGroup() ? clip.group_sticky : clip.sticky;
+    const sticky = inGroup() && !S.starred ? clip.group_sticky : clip.sticky;
     if (sticky) {
       const pin = icon('pin');
       pin.classList.add('sticky');
@@ -216,7 +229,7 @@
     }
     if (clip.hotkey) badges.append(icon('keyboard'));
     if (clip.never_auto_delete) badges.append(icon('lock'));
-    if (!inGroup() && clip.group_id != null) badges.append(icon('folder'));
+    if ((!inGroup() || S.starred) && clip.group_id != null) badges.append(icon('folder'));
     if (badges.childNodes.length) row.append(badges);
 
     const parts = [];
@@ -225,16 +238,18 @@
     if (pasted) parts.push(`${t('Last used')}: ${D.timeAgo(clip.last_used_at)}`);
     parts.push(D.formatBytes(clip.size_bytes));
     if (clip.group_id != null && groupName(clip.group_id)) parts.push(`${t('Group')}: ${groupName(clip.group_id)}`);
-    if (clip.hotkey) parts.push(`${t('Hotkey')}: ${D.prettyAccelerator(clip.hotkey)}`);
+    if (clip.hotkey) parts.push(`${t('Hotkey')}: ${shownHotkey(clip)}`);
     if (clip.quick_paste_text) parts.push(`${t('Quick Paste Text')}: ${clip.quick_paste_text}`);
     row.title = parts.join(' - ');
     return row;
   }
 
+  const drawnRow = (clip, index) => (D.windowLook ? D.windowLook.row(renderRow(clip, index), clip, index) : renderRow(clip, index));
+
   function renderList() {
     listEl.textContent = '';
     const frag = document.createDocumentFragment();
-    S.items.forEach((clip, i) => frag.append(renderRow(clip, i)));
+    S.items.forEach((clip, i) => frag.append(drawnRow(clip, i)));
     listEl.append(frag);
     updateLoadMore();
     updateSelection();
@@ -243,7 +258,7 @@
 
   function appendRows(start) {
     const frag = document.createDocumentFragment();
-    for (let i = start; i < S.items.length; i++) frag.append(renderRow(S.items[i], i));
+    for (let i = start; i < S.items.length; i++) frag.append(drawnRow(S.items[i], i));
     const marker = listEl.querySelector('.load-more');
     listEl.insertBefore(frag, marker);
     updateLoadMore();
@@ -287,6 +302,8 @@
     if (S.query) {
       empty.append(el('strong', null, t('No clips match “{query}”', { query: S.query })));
       empty.append(el('span', null, t('{mode} search - Esc clears it', { mode: t(MODE_LABELS[S.settings.search_mode]) })));
+    } else if (S.starred) {
+      empty.append(el('strong', null, t('There are no starred clips')));
     } else if (inGroup()) {
       empty.append(el('strong', null, t('This group is empty')));
       empty.append(el('span', null, t('Right-click a clip and choose Groups ▸ Move to Group to add it here.')));
@@ -329,7 +346,7 @@
     const limit = resetCursor ? PAGE : Math.max(PAGE, S.items.length);
     let res;
     try {
-      res = await invoke('list_clips', { request: { scope: S.scope, query: S.query, offset: 0, limit } });
+      res = await invoke('list_clips', { request: { scope: S.scope, query: S.query, starred: S.starred, offset: 0, limit } });
     } catch (e) {
       toast(String(e), 'error');
       return;
@@ -357,16 +374,17 @@
 
   let reloadTimer = null;
   function scheduleReload() {
+    if (D.windowLook && D.windowLook.keepsList()) return;
     clearTimeout(reloadTimer);
     reloadTimer = setTimeout(() => reload(), 40);
   }
 
-  async function loadMore() {
+  async function loadMore(limit = PAGE) {
     if (S.loading || !S.hasMore) return;
     S.loading = true;
     const seq = S.reloadSeq;
     try {
-      const res = await invoke('list_clips', { request: { scope: S.scope, query: S.query, offset: S.items.length, limit: PAGE } });
+      const res = await invoke('list_clips', { request: { scope: S.scope, query: S.query, starred: S.starred, offset: S.items.length, limit } });
       if (seq !== S.reloadSeq) return;
       const start = S.items.length;
       S.items.push(...res.items, ...groupRows(res));
@@ -419,6 +437,16 @@
     if (S.preview.open) refreshPreview();
   }
 
+  /** Put the cursor on a row that may be further down than what has been read so far. */
+  async function goToRow(index) {
+    while (S.hasMore && S.items.length <= index) {
+      const before = S.items.length;
+      await loadMore(Math.min(1000, index + PAGE - before));
+      if (S.items.length === before) break;
+    }
+    moveCursor(index);
+  }
+
   function selectAll() {
     S.selected = new Set(S.items.map((c) => c.id));
     updateSelection();
@@ -440,12 +468,14 @@
     }
     const ids = opts.ids || selectedIds();
     if (!ids.length) return;
+    if (D.windowLook) D.windowLook.pasting();
     try {
       await invoke('paste_clips', {
         request: {
           ids,
           plain_text: !!opts.plain,
           transform: opts.transform || null,
+          special: opts.special || null,
           combine_images: opts.combine || null,
           keep_order: !!opts.keepOrder,
           from_popup: true,
@@ -501,15 +531,29 @@
 
   function clearSearch() {
     searchEl.value = '';
-    applySearch();
+    if (!S.starred) {
+      applySearch();
+      return;
+    }
+    S.starred = false;
+    updateHeader();
+    searchFor('');
   }
 
   let searchTimer = null;
+  function searchFor(text) {
+    clearTimeout(searchTimer);
+    closeDescription();
+    S.query = text;
+    return reload({ resetCursor: true });
+  }
+
+  /** Whether the search box shows something else than what was searched for. It has one line. */
+  const searchChanged = () => searchEl.value !== S.query.replace(/[\r\n]/g, '');
+
   function applySearch() {
     clearTimeout(searchTimer);
-    if (searchEl.value === S.query) return;
-    S.query = searchEl.value;
-    reload({ resetCursor: true });
+    if (searchChanged()) searchFor(searchEl.value);
   }
 
   async function cycleMode() {
@@ -528,7 +572,11 @@
   }
 
   async function setScope(scope) {
+    // Back in the list of all clips it stays there (hotkey_extras.js).
+    if (X && scope.kind === 'main') X.stay();
+    if (D.windowLook) D.windowLook.entering(scope);
     S.scope = scope;
+    S.starred = false;
     updateHeader();
     await reload({ resetCursor: true });
   }
@@ -536,7 +584,7 @@
   // ---- header / footer --------------------------------------------------------------------
 
   function updateHeader() {
-    $('group-name').textContent = inGroup() ? groupName(S.scope.id) || t('Group') : t('All clips');
+    $('group-name').textContent = S.starred ? t('[Starred clips]') : inGroup() ? groupName(S.scope.id) || t('Group') : t('All clips');
     const groupIcon = $('group-icon');
     groupIcon.textContent = '';
     groupIcon.append(icon(inGroup() ? 'folder' : 'clips'));
@@ -552,6 +600,8 @@
       status.title = '';
     }
     $('pin-button').setAttribute('aria-pressed', S.settings.keep_open_on_blur ? 'true' : 'false');
+    if (tools) tools.update();
+    if (D.windowLook) D.windowLook.header();
   }
 
   function updateModeButton() {
@@ -562,7 +612,13 @@
     const banner = $('banner');
     banner.textContent = '';
     banner.hidden = true;
-    if (S.info && !S.info.can_paste) {
+    if (S.info && S.info.database_problem) {
+      banner.append(el('span', null, `${t('Ditto-RS was unable to open its database, waiting until it can be opened. Update the path in Options if needed. Path:')} ${D.database.inText(S.info.db_path)}`));
+      const btn = el('button', 'btn', t('Options…'));
+      btn.addEventListener('click', () => invoke('open_settings'));
+      banner.append(btn);
+      banner.hidden = false;
+    } else if (S.info && !S.info.can_paste) {
       banner.append(el('span', null, t('Allow Accessibility access so Ditto-RS can paste for you. Until then, clips are copied and you paste with {shortcut}.', { shortcut: isMac ? '⌘V' : 'Ctrl+V' })));
       const btn = el('button', 'btn', t('Allow…'));
       btn.addEventListener('click', async () => {
@@ -589,6 +645,10 @@
       closePreview();
       return;
     }
+    if (ownWindow()) {
+      showDescription(clip);
+      return;
+    }
     let details;
     try {
       details = await invoke('clip_details', { id: clip.id });
@@ -598,18 +658,11 @@
     }
     if ((currentClip() || {}).id !== clip.id) return;
     S.preview.details = details;
-    const tabs = [];
-    if (details.image) tabs.push(['image', t('Image')]);
-    if (details.image_text) tabs.push(['image-text', t('Text in Image')]);
-    if (details.files.length) tabs.push(['files', t('Files')]);
-    if (details.text != null) tabs.push(['text', t('Text')]);
-    if (details.html) tabs.push(['html', 'HTML']);
-    if (details.rtf_text != null) tabs.push(['rtf', 'RTF']);
-    tabs.push(['info', t('Info')]);
+    const tabs = D.viewer.tabs(details);
     if (!tabs.some(([id]) => id === S.preview.tab)) S.preview.tab = tabs[0][0];
     // The list reloads when anything is copied, but this clip may be just as it was. Then the
     // preview is left alone, so that text selected in it stays selected.
-    const drawn = JSON.stringify([S.preview.tab, details]);
+    const drawn = JSON.stringify([S.preview.tab, details, S.query]);
     if (!previewEl.hidden && drawn === S.preview.drawn) return;
     S.preview.drawn = drawn;
     const tabBox = $('preview-tabs');
@@ -626,85 +679,77 @@
     }
     const total = details.formats.reduce((n, f) => n + f.size, 0);
     $('preview-meta').textContent = `${D.formatBytes(total)} - ${D.timeAgo(details.summary.created_at)}`;
-    renderPreviewBody(details);
+    drawPreview(details);
     previewEl.hidden = false;
   }
 
-  function renderPreviewBody(d) {
-    const body = $('preview-body');
-    body.textContent = '';
-    body.classList.remove('html-mode');
-    switch (S.preview.tab) {
-      case 'image': {
-        const img = el('img');
-        img.src = d.image;
-        img.alt = d.summary.description;
-        body.append(img);
-        if (d.image_size) body.append(el('p', 'muted', `${d.image_size[0]} × ${d.image_size[1]} px`));
-        break;
-      }
-      case 'image-text':
-        // What search matches for this image (recognised on this computer).
-        body.append(el('pre', null, d.image_text));
-        break;
-      case 'files':
-        d.files.forEach((f) => body.append(el('div', 'file-line', f)));
-        if (D.remoteFiles && d.remote_files) body.append(D.remoteFiles.origin(d));
-        break;
-      case 'text':
-        body.append(el('pre', null, d.text + (d.text_truncated ? '\n…' : '')));
-        break;
-      case 'rtf':
-        body.append(el('pre', null, d.rtf_text));
-        break;
-      case 'html': {
-        body.classList.add('html-mode');
-        const frame = el('iframe');
-        frame.setAttribute('sandbox', '');
-        frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;font-size:13px;margin:10px;color:#111}img{max-width:100%}</style>${d.html}`;
-        body.append(frame);
-        break;
-      }
-      default: {
-        const s = d.summary;
-        const table = el('table', 'info');
-        const rows = [
-          [t('Title'), s.description.split('\n')[0]],
-          [t('Created'), D.formatDate(s.created_at)],
-          [t('Last used'), D.formatDate(s.last_used_at)],
-          [t('Copied in'), s.source_app || '-'],
-          [t('Group'), s.group_id != null ? groupName(s.group_id) || s.group_id : '-'],
-          [t('Hot key'), s.hotkey ? D.prettyAccelerator(s.hotkey) : '-'],
-          [t('Quick paste text'), s.quick_paste_text || '-'],
-          [t('Sticky'), s.sticky || s.group_sticky ? t('Yes') : t('No')],
-          [t('Never auto delete'), s.never_auto_delete ? t('Yes') : t('No')],
-          [t('Formats'), d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
-        ];
-        if (s.kind === 'image') {
-          const found = d.image_text == null ? t('Not read yet') : d.image_text ? t('{count} characters, searchable', { count: D.i18n.number(d.image_text.length) }) : t('None found');
-          rows.push([t('Text in image'), found]);
-        }
-        for (const [k, v] of rows) {
-          const tr = el('tr');
-          tr.append(el('td', null, k), el('td', null, String(v)));
-          table.append(tr);
-        }
-        body.append(table);
-      }
+  const drawPreview = (details) => D.viewer.draw($('preview-body'), details, S.preview.tab, {
+    settings: S.settings,
+    groupName,
+    hotkey: shownHotkey,
+    search: D.viewer.searchedText(S.query),
+    scaled: () => changeViewer({ scale_images: !D.viewer.options(S.settings).scale_images }),
+  });
+
+  async function changeViewer(patch) {
+    S.settings = await D.viewer.change(S.settings, patch);
+    if (S.preview.open && S.preview.details && !ownWindow()) drawPreview(S.preview.details);
+  }
+
+  function viewAs(tab) {
+    S.preview.tab = tab;
+    refreshPreview();
+  }
+
+  // In the app the description has a window of its own (app/src/viewer.rs). Where it cannot be had,
+  // the clip is shown over the list.
+  const ownWindow = () => !!(S.info && S.info.description_window && !S.preview.over);
+
+  async function showDescription(clip) {
+    // The window looks for itself whether a clip has changed. It is told of another one.
+    if (S.preview.shown === clip.id) return;
+    S.preview.shown = clip.id;
+    try {
+      const details = await invoke('clip_details', { id: clip.id });
+      if (!S.preview.open || S.preview.shown !== clip.id) return;
+      const row = rowAt(S.cursor);
+      const r = row ? row.getBoundingClientRect() : { left: 0, bottom: 60 };
+      await invoke('viewer_show', { id: clip.id, search: D.viewer.searchedText(S.query), at: { left: r.left, bottom: r.bottom, ...D.viewer.size(details) } });
+    } catch (e) {
+      S.preview.over = true;
+      if (S.preview.open) refreshPreview();
     }
   }
 
-  function togglePreview() {
-    if (S.preview.open) closePreview();
+  function togglePreview(e) {
+    // While something is searched for, the same key goes on to the next place (Ditto: DoToolTipSearch).
+    if (S.preview.open && D.viewer.searchedText(S.query)) {
+      const back = !!(e && e.shiftKey);
+      if (ownWindow()) invoke('viewer_find', { back });
+      else D.viewer.find($('preview-body'), back);
+    } else if (S.preview.open) closePreview();
     else {
       S.preview.open = true;
+      if (tools) tools.remember();
       refreshPreview();
     }
   }
 
   function closePreview() {
+    if (S.preview.open && ownWindow()) invoke('viewer_hide');
+    previewClosed();
+  }
+
+  /** Ditto closes the description when its list is filled again and when a menu or another window opens (HidePopup). */
+  function closeDescription() {
+    if (S.preview.open && ownWindow() && !S.preview.onTop) closePreview();
+  }
+
+  function previewClosed() {
     S.preview.open = false;
     S.preview.drawn = null;
+    S.preview.shown = null;
+    S.preview.onTop = false;
     previewEl.hidden = true;
     searchEl.focus();
     followCopy(false);
@@ -876,21 +921,25 @@
           ...transforms.slice(0, 8),
           '-',
           ...transforms.slice(8),
+          { label: t('Paste new Guid'), shortcut: keys('generate_guid'), action: () => paste({ special: 'new_guid' }) },
           '-',
           { label: t('Multiple Images Horizontally'), shortcut: keys('paste_multi_image_horizontal'), disabled: images < 1, action: () => paste({ combine: 'horizontal' }) },
           { label: t('Multiple Images Vertically'), shortcut: keys('paste_multi_image_vertical'), disabled: images < 1, action: () => paste({ combine: 'vertical' }) },
           '-',
           { label: t("Paste, Don't Change Clip Order"), shortcut: keys('paste_dont_move_clip'), action: () => paste({ keepOrder: true }) },
+          '-',
+          { label: t('Paste as Image'), shortcut: keys('paste_as_image'), action: () => paste({ special: 'as_image' }) },
           // Ditto lists its paste scripts here, after a separator (scripts.js).
           ...(D.scripts ? D.scripts.pasteItems(S.settings, (guid) => paste({ script: guid }), keys) : []),
         ],
       },
       ...(D.compare ? [D.compare.menu(clips, keys)] : []),
+      ...(tools ? tools.clipItems() : []),
       { label: t('Copy to Clipboard'), shortcut: keys('copy_selection'), action: () => copySelection(false) },
       '-',
-      { label: t('View Full Description'), shortcut: keys('view_full_description'), disabled: !clip, action: togglePreview },
-      { label: t('Edit Clip'), shortcut: keys('edit_clip'), disabled: !one || clip.kind !== 'text', action: editClipDialog },
-      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => editorDialog(null) },
+      { label: t('View Full Description'), shortcut: keys('view_full_description'), disabled: !clip, action: () => togglePreview() },
+      { label: t('Edit Clip'), shortcut: keys('edit_clip'), disabled: !clips.length, action: () => editClips().catch(() => {}) },
+      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => newClip().catch(() => {}) },
       ...(D.qr ? [D.qr.menuItem(clips[0] || clip, openDialog, keys('export_to_qr_code'))] : []),
       { label: t('Save To File…'), shortcut: keys('save_to_file'), disabled: !one, action: () => saveToFile(clip) },
       '-',
@@ -915,6 +964,7 @@
           { label: t('Move to Group'), submenu: moveToGroupItems },
           { label: t('New Group…'), shortcut: keys('new_group'), action: () => newGroupDialog([]) },
           { label: t('New Group Selection…'), shortcut: keys('new_group_selection'), action: () => newGroupDialog(selectedIds()) },
+          ...(tools ? tools.groupItems() : []),
         ],
       },
       ...(D.friends ? [D.friends.sendToMenu({ ...friendsContext(), keys })] : []),
@@ -928,7 +978,7 @@
           { label: t('Remove Quick Paste'), shortcut: keys('remove_quick_paste'), disabled: !clip.quick_paste_text, action: () => quickProperty(clip, { quick_paste_text: null }) },
         ],
       },
-      { label: t('Properties…'), shortcut: keys('clip_properties'), disabled: !one, action: propertiesDialog },
+      { label: t('Properties…'), shortcut: keys('clip_properties'), disabled: !one, action: () => propertiesDialog() },
       ...(D.importExport ? ['-', D.importExport.menu(selectedIds(), keys)] : []),
       '-',
       { label: tn('Delete', 'Delete {count} Clips', clips.length), shortcut: keys('delete_selected'), action: deleteSelection },
@@ -968,6 +1018,7 @@
           { label: t('Search Description'), shortcut: keys('search_description'), checked: scopes.description, action: () => toggleScope('description') },
           { label: t('Search Full Text'), shortcut: keys('search_full_text'), checked: scopes.full_text, action: () => toggleScope('full_text') },
           { label: t('Search Quick Paste'), shortcut: keys('search_quick_paste'), checked: scopes.quick_paste, action: () => toggleScope('quick_paste') },
+          ...(tools ? tools.searchItems() : []),
           '-',
           { label: t('Contains Text Search'), shortcut: keys('contains_text_search'), checked: st.search_mode === 'contains', action: () => setMode('contains') },
           { label: t('Regular Expression Search'), shortcut: keys('regular_expression_search'), checked: st.search_mode === 'regex', action: () => setMode('regex') },
@@ -979,16 +1030,24 @@
         submenu: () => [
           ...(S.info && S.info.zoom_supported ? [{ label: t('Interface Size'), submenu: zoomMenuItems }] : []),
           { label: t('Lines Per Clip'), submenu: () => [1, 2, 3, 4, 5].map((n) => ({ label: String(n), checked: st.lines_per_clip === n, action: () => saveSettings({ lines_per_clip: n }) })) },
+          ...(D.windowLook ? D.windowLook.transparencyMenu(keys) : []),
           {
             label: t('Positioning'),
             submenu: () => [
+              ...(D.windowLook ? D.windowLook.positions(st) : []),
               ['at_cursor', t('At Cursor')],
               ['at_previous_position', t('At Previous Position')],
               ['center_of_screen', t('Centre of Screen')],
-            ].map(([v, label]) => ({ label, checked: st.popup_position === v, action: () => saveSettings({ popup_position: v }) })),
+            ].map(([v, label]) => ({
+              label,
+              checked: (D.windowLook ? D.windowLook.position(st) : st.popup_position) === v,
+              action: () => saveSettings(D.windowLook ? D.windowLook.withPosition(st, v) : { popup_position: v }),
+            })),
           },
+          ...(D.windowLook ? D.windowLook.captionMenu() : []),
           '-',
           { label: t('Keep Window Open'), shortcut: keys('toggle_show_persistent'), checked: st.keep_open_on_blur, action: toggleKeepOpen },
+          ...(D.windowLook ? D.windowLook.windowMenu() : []),
           { label: t('Show Thumbnails'), shortcut: keys('show_thumbnails'), checked: st.show_thumbnails, action: toggleThumbnails },
           { label: t('Draw RTF Text'), checked: !!st.draw_rtf, action: () => saveSettings({ draw_rtf: !S.settings.draw_rtf }) },
           { label: t('Show Quick Paste Numbers'), shortcut: keys('show_first_ten_text'), checked: st.show_quick_paste_numbers, action: toggleNumbers },
@@ -996,6 +1055,9 @@
         ],
       },
       '-',
+      ...(X ? [{ label: t('Global Hot Keys'), shortcut: keys('global_hotkeys'), action: () => invoke('global_hotkeys_show') }] : []),
+      ...(tools ? [...tools.systemItems(), '-'] : X ? ['-'] : []),
+      ...(D.database ? [...D.database.menuItems(), '-'] : []),
       {
         label: t('Connect To Clipboard'),
         shortcut: keys('toggle_clipboard_connection'),
@@ -1004,7 +1066,7 @@
       },
       { label: t('Save Current Clipboard'), shortcut: keys('save_current_clipboard'), action: saveCurrentClipboard },
       ...(D.importExport ? [D.importExport.importItem(keys)] : []),
-      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => editorDialog(null) },
+      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => newClip().catch(() => {}) },
       { label: t('Import Ditto Database…'), shortcut: keys('import_ditto_database'), action: importDitto },
       '-',
       { label: t('Exit'), shortcut: keys('exit'), action: () => invoke('quit') },
@@ -1038,12 +1100,13 @@
     items.push({ label: t('New Group…'), shortcut: menuKeys('new_group'), action: () => newGroupDialog([]) });
     items.push({ label: t('Rename Group…'), shortcut: menuKeys('rename_group'), disabled: !inGroup(), action: () => renameGroupDialog() });
     items.push({ label: t('Delete Group…'), shortcut: menuKeys('delete_group'), disabled: !inGroup(), action: () => deleteGroupDialog() });
+    if (X) items.push({ label: t('Properties…'), disabled: !inGroup(), action: () => groupProperties(S.scope.id) });
     return items;
   }
 
   function openContextMenu(x, y) {
     if (!S.items.length) {
-      openMenu([...(D.importExport ? [D.importExport.importItem(menuKeys)] : []), { label: t('New Clip'), shortcut: menuKeys('new_clip'), action: () => editorDialog(null) }], x, y);
+      openMenu([...(D.importExport ? [D.importExport.importItem(menuKeys)] : []), { label: t('New Clip'), shortcut: menuKeys('new_clip'), action: () => newClip().catch(() => {}) }], x, y);
       return;
     }
     const group = currentGroup();
@@ -1053,6 +1116,10 @@
         '-',
         { label: t('Rename Group…'), action: () => renameGroupDialog(group.id) },
         { label: t('Delete Group…'), action: () => deleteGroupDialog(group.id) },
+        ...(X ? [
+          { label: t('Remove Hot Key'), shortcut: menuKeys('remove_hot_key'), disabled: !X.groupHasKey(group.id), action: () => X.removeFromGroup(group) },
+          { label: t('Properties…'), shortcut: menuKeys('clip_properties'), action: () => groupProperties(group.id) },
+        ] : []),
       ], x, y);
       return;
     }
@@ -1076,6 +1143,7 @@
    * Esc closes the dialog, and `onClose` is told when it is gone.
    */
   function openDialog({ title, body, buttons, full = false, initialFocus, keys = () => false, mayClose = () => true, onClose = () => {} }) {
+    closeDescription();
     dialogLayer.textContent = '';
     const box = el('div', `dialog${full ? ' full' : ''}`);
     box.setAttribute('role', 'dialog');
@@ -1087,6 +1155,7 @@
     const actions = el('div', 'actions');
     const hint = el('span', 'hint', '');
     actions.append(hint);
+    actions.hidden = !buttons.length;
     let primary = null;
     for (const b of buttons) {
       const btn = el('button', `btn${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}`, b.label);
@@ -1111,7 +1180,8 @@
     const ask = (message, choices) => {
       const answered = (action) => {
         question.hidden = true;
-        actions.hidden = false;
+        content.inert = false;
+        actions.hidden = !buttons.length;
         (initialFocus || box).focus();
         action();
       };
@@ -1124,6 +1194,7 @@
       }));
       question.back = () => answered(() => {});
       question.hidden = false;
+      content.inert = true;
       actions.hidden = true;
       question.querySelector('.btn').focus();
     };
@@ -1172,77 +1243,54 @@
     });
   }
 
-  async function editClipDialog() {
-    const clip = currentClip();
-    if (!clip) return;
-    if (clip.kind !== 'text') {
-      toast(t('Only text clips can be edited'), 'error');
+  // The editor (editor-tabs.js): what it asks of this window.
+  const editorHost = {
+    openDialog,
+    field,
+    settings: () => S.settings,
+    saveSettings,
+    groupSelect,
+    // The window stays while there is something in the editor, and comes back with it.
+    editing: (editor) => {
+      S.editor = editor;
+      Promise.resolve(invoke('set_editing', { on: !!editor })).catch(() => {});
+    },
+  };
+
+  /** Ditto "Edit Clip": the selected clips, each in its program (EditItems). Those that have none are for the editor. */
+  async function editClips() {
+    const clips = selectedClips();
+    if (!clips.length) return;
+    const ids = clips.map((c) => c.id);
+    const editing = await call('edit_clips', { ids });
+    // Without an app that knows it text is for the editor, and nothing else can be edited.
+    const own = editing ? editing.own : clips.filter((c) => c.kind === 'text').map((c) => c.id);
+    if (editing) editing.problems.forEach((problem) => toast(problem, 'error'));
+    if (!own.length) {
+      if (!editing) toast(t('Only text clips can be edited'), 'error');
+      else if (editing.not_editable && !editing.opened && !editing.problems.length) toast(t('This clip cannot be edited'), 'error');
       return;
     }
-    const { text, html } = await call('clip_to_edit', { id: clip.id });
-    editorDialog(clip, text, html);
+    const open = [];
+    for (const id of own) {
+      const { text, html } = await call('clip_to_edit', { id });
+      open.push({ id, name: clips.find((c) => c.id === id).description, text, html });
+    }
+    D.editorTabs.edit(editorHost, open);
   }
 
-  function editorDialog(clip, text = '', html = null) {
-    const title = clip ? t('Edit Clip') : t('New Clip');
-    let dlg;
-    let saving = false;
-    const save = async (toClipboard = false) => {
-      if (saving) return;
-      saving = true;
-      const { text: plain, html: formatted } = editor.value();
-      try {
-        let id = clip && clip.id;
-        // Saving what has not been changed could only lose something.
-        if (!clip) id = await invoke('new_clip', { text: plain, html: formatted, group_id: inGroup() ? S.scope.id : null });
-        else if (editor.changed() && formatted != null) await invoke('update_clip_rich', { id, html: formatted });
-        else if (editor.changed()) await invoke('update_clip_text', { id, text: plain });
-        if (toClipboard) await invoke('copy_clips', { ids: [id], plain_text: false });
-        dlg.close();
-      } catch (e) {
-        toast(String(e), 'error');
-      }
-      saving = false;
-    };
-    const editor = D.editor({
-      text,
-      html,
-      label: title,
-      wrap: S.settings.edit_word_wrap !== false,
-      onWrap: (on) => saveSettings({ edit_word_wrap: on }),
-      onClipboard: () => save(true),
-    });
-    // Ditto asks too, before it throws away what was written.
-    const mayClose = () => {
-      if (!editor.changed()) return true;
-      const name = (clip ? clip.description : editor.value().text).trim().split('\n')[0].slice(0, 15);
-      dlg.ask(`${t('Do you want to save changes to')} '${name}'`, [
-        { label: t('Yes'), primary: true, action: () => save() },
-        { label: t('No'), action: () => dlg.close() },
-        { label: t('Cancel'), action: () => {} },
-      ]);
-      return false;
-    };
-    // The window stays while there is something in the editor, and comes back with it.
-    const editing = (on) => {
-      S.editor = on ? editor : null;
-      Promise.resolve(invoke('set_editing', { on })).catch(() => {});
-    };
-    dlg = openDialog({
-      title,
-      body: editor.node,
-      full: true,
-      buttons: [
-        { label: t('Cancel'), action: () => { if (mayClose()) dlg.close(); } },
-        { label: t('Save'), primary: true, action: () => save() },
-      ],
-      initialFocus: editor,
-      keys: editor.keydown,
-      mayClose,
-      onClose: () => editing(false),
-    });
-    editing(true);
-    dlg.hint.textContent = t('{key} saves - Esc cancels', { key: `${isMac ? '⌘' : 'Ctrl+'}Enter` });
+  /** Ditto "New Clip": in a program of its own, if there is one for text. */
+  async function newClip() {
+    if (!await call('edit_new_clip')) D.editorTabs.edit(editorHost, [{}]);
+  }
+
+  /** A list of the groups, with the one a new clip goes into chosen. */
+  function groupSelect(chosen = inGroup() ? S.scope.id : null) {
+    const group = el('select');
+    group.append(new Option(t('(none)'), ''));
+    for (const { group: g, depth } of groupTree()) group.append(new Option(`${'  '.repeat(depth)}${g.name}`, String(g.id)));
+    group.value = chosen != null ? String(chosen) : '';
+    return group;
   }
 
   function field(label, input) {
@@ -1251,8 +1299,12 @@
     return wrap;
   }
 
-  async function propertiesDialog() {
-    const clip = currentClip();
+  const groupProperties = (id) => D.hotkeyExtras.groupProperties({ call, field, openDialog, groupName }, id);
+
+  /** The properties of the clip that is selected, or of another one by its id. */
+  async function propertiesDialog(id) {
+    if (id == null && X && currentGroup()) return groupProperties(currentGroup().id);
+    const clip = id != null ? { id } : currentClip();
     if (!clip) return;
     const d = await call('clip_details', { id: clip.id });
     const s = d.summary;
@@ -1264,46 +1316,46 @@
     const title = el('input');
     title.type = 'text';
     title.value = s.description;
+    // The field has one line: a title of several that is left as it is stays as it is.
+    const titleShown = title.value;
     const quick = el('input');
     quick.type = 'text';
     quick.value = s.quick_paste_text || '';
     quick.placeholder = t('Search with /q <text> to find this clip');
-    let hotkey = s.hotkey || '';
-    const hotkeyBox = D.hotkeyInput(hotkey, (v) => { hotkey = v; }, { label: t('Global hot key (pastes this clip from any app)') });
+    // Whether it works everywhere is asked for now: an answer that is out of date would be saved.
+    const known = !!X && await X.load();
+    const hotkey = D.hotkeyField(t('Hot Key'), s.hotkey, known && X.isGlobal(s));
     const never = el('input');
     never.type = 'checkbox';
     never.checked = s.never_auto_delete;
     const neverLabel = el('label', 'check');
     neverLabel.append(never, t('Never auto delete'));
-    const group = el('select');
-    group.append(new Option(t('(none)'), ''));
-    for (const { group: g, depth } of groupTree()) group.append(new Option(`${'  '.repeat(depth)}${g.name}`, String(g.id)));
-    group.value = s.group_id != null ? String(s.group_id) : '';
+    const group = groupSelect(s.group_id);
 
     const meta = el('div', 'meta');
     const metaRows = [
       [t('Added'), D.formatDate(s.created_at)],
       [t('Last used'), D.formatDate(s.last_used_at)],
       [t('Copied in'), s.source_app || '-'],
-      [t('Formats'), d.formats.map((f) => `${f.name} (${D.formatBytes(f.size)})`).join(', ')],
     ];
+    // Ditto's "Copy Formats" (clip-formats.js).
+    const formats = D.clipFormats.section(clip.id, d.formats);
     for (const [k, v] of metaRows) meta.append(el('span', null, k), el('span', null, v));
 
-    const hotkeyWrap = el('label', 'field');
-    hotkeyWrap.append(t('Global hot key (pastes this clip from any app)'), hotkeyBox);
-    body.append(field(t('Item title'), title), field(t('Quick paste text'), quick), hotkeyWrap, neverLabel, field(t('Group'), group), meta);
+    body.append(field(t('Item title'), title), field(t('Quick paste text'), quick), hotkey.node, neverLabel, field(t('Group'), group), formats.node, meta);
 
     let dlg;
     const save = async () => {
       try {
         const problems = await invoke('update_clip_properties', {
           id: clip.id,
-          properties: { description: title.value, quick_paste_text: quick.value || null, never_auto_delete: never.checked, hotkey: hotkey || null },
+          properties: { description: title.value === titleShown ? s.description : title.value, quick_paste_text: quick.value || null, never_auto_delete: never.checked, hotkey: hotkey.value || null, ...(known ? { hotkey_global: hotkey.global } : {}) },
         });
         const newGroup = group.value === '' ? null : Number(group.value);
         if (newGroup !== (s.group_id == null ? null : s.group_id)) {
           await invoke('move_to_group', { ids: [clip.id], group_id: newGroup });
         }
+        if (formats.deleted().length) await invoke('delete_clip_formats', { id: clip.id, names: formats.deleted() });
         dlg.close();
         problems.forEach((p) => toast(p, 'error'));
       } catch (e) {
@@ -1354,6 +1406,7 @@
               dlg.close();
               toast(t('Created group {name}', { name: name.value.trim() }));
               // Ditto opens the group that a selection has been put into.
+              if (clipIds.length && X) X.stay();
               if (clipIds.length) await setScope({ kind: 'group', id });
             } catch (e) {
               toast(String(e), 'error');
@@ -1430,7 +1483,7 @@
   }
 
   /** Whether there is text in the search box that has not been searched for (without "Find as you type"). */
-  const unsearched = () => !S.settings.find_as_you_type && searchEl.value !== S.query;
+  const unsearched = () => !S.settings.find_as_you_type && searchChanged();
 
   // What the commands of shortcuts.js do (Ditto: CQPasteWnd::DoAction), by their id. One that
   // answers false could not be carried out: the key then is what it would be without it.
@@ -1443,13 +1496,14 @@
     save_to_file: () => currentClip() && saveToFile(currentClip()),
     export_clips: () => D.importExport && selectedIds().length > 0 && D.importExport.exportClips(selectedIds()),
     import_clips: () => D.importExport && D.importExport.importClips(),
+    global_hotkeys: () => invoke('global_hotkeys_show'),
     all_clips: () => setScope({ kind: 'main' }),
     remove_from_group: () => selectedClips().some((c) => c.group_id != null) && call('move_to_group', { ids: selectedIds(), group_id: null }),
     rename_group: () => renameGroupDialog(),
     delete_group: () => deleteGroupDialog(),
     never_auto_delete: () => eachProperty('never_auto_delete', true),
     auto_delete: () => eachProperty('never_auto_delete', false),
-    remove_hot_key: () => eachProperty('hotkey', null),
+    remove_hot_key: () => (X && currentGroup() ? X.groupHasKey(currentGroup().id) && X.removeFromGroup(currentGroup()) : eachProperty('hotkey', null)),
     remove_quick_paste: () => eachProperty('quick_paste_text', null),
     search_description: () => toggleScope('description'),
     search_full_text: () => toggleScope('full_text'),
@@ -1460,20 +1514,23 @@
     show_thumbnails: toggleThumbnails,
     import_ditto_database: () => importDitto(),
     exit: () => invoke('quit'),
-    view_full_description: togglePreview,
+    view_full_description: (e) => togglePreview(e),
     next_full_description: () => stepPreview(1),
     previous_full_description: () => stepPreview(-1),
-    show_context_menu: () => openContextMenuAtCursor(),
+    // With the mouse it opens where that is.
+    show_context_menu: (e) => (e && e.clientX !== undefined ? openContextMenu(e.clientX, e.clientY) : openContextMenuAtCursor()),
     show_system_context_menu: () => openMenuBelow('menu-button', systemMenuItems()),
     new_group: () => newGroupDialog([]),
     new_group_selection: () => newGroupDialog(selectedIds()),
     close_window: closeSomething,
     force_close_window: hide,
-    view_groups: () => openMenu(groupMenuItems(), 8, 34),
-    new_clip: () => editorDialog(null),
-    edit_clip: () => editClipDialog(),
+    view_groups: () => { closeDescription(); openMenu(groupMenuItems(), ...(D.windowLook ? D.windowLook.groupMenuPlace() : [8, 34])); },
+    new_clip: () => newClip(),
+    edit_clip: () => editClips(),
     cancel_filter: clearSearch,
-    toggle_show_persistent: () => toggleKeepOpen(),
+    // While a description is shown it is about that (Ditto: DoActionToggleShowPersistant).
+    toggle_show_persistent: () => (S.preview.open && ownWindow() ? call('viewer_toggle_on_top') : toggleKeepOpen()),
+    toggle_description_word_wrap: () => S.preview.open && changeViewer({ wrap_text: !D.viewer.options(S.settings).wrap_text }),
     paste_selected: () => paste(),
     // As with Enter alone, a search that has not been carried out yet goes first.
     paste_selected_plain_text: (e) => (e && e.key === 'Enter' && unsearched() ? applySearch() : paste({ plain: true })),
@@ -1501,9 +1558,33 @@
     move_selection_down: () => moveCursor(S.cursor + 1),
     toggle_search_method: () => cycleMode(),
     paste_dont_move_clip: () => paste({ keepOrder: true }),
+    generate_guid: () => paste({ special: 'new_guid' }),
+    paste_as_image: () => paste({ special: 'as_image' }),
     refresh_list: () => reload(),
     paste_multi_image_horizontal: () => pasteImages('horizontal'),
     paste_multi_image_vertical: () => pasteImages('vertical'),
+    back_group: () => !!tools && tools.backGroup(),
+    filter_on_selected_clip: () => !!tools && tools.filterOnSelected(),
+    show_starred_clips: () => !!tools && tools.toggleStarred(),
+    toggle_last_group: () => !!tools && tools.toggleLastGroup(),
+    apply_last_search: () => !!tools && tools.applyLastSearch(),
+    delete_all_non_used_clips: () => !!tools && tools.deleteNonUsed(),
+    delete_clip_data: () => !!tools && tools.deleteClipData(),
+    import_file_contents: () => !!tools && selectedIds().length > 0 && tools.importContents(),
+    set_drag_file_name: () => !!tools && tools.setDragFileName(),
+    show_in_taskbar: () => D.windowLook && D.windowLook.toggleTaskbar(),
+    transparency_none: () => D.windowLook && D.windowLook.setTransparency(0),
+    transparency_5: () => D.windowLook && D.windowLook.setTransparency(5),
+    transparency_10: () => D.windowLook && D.windowLook.setTransparency(10),
+    transparency_15: () => D.windowLook && D.windowLook.setTransparency(15),
+    transparency_20: () => D.windowLook && D.windowLook.setTransparency(20),
+    transparency_25: () => D.windowLook && D.windowLook.setTransparency(25),
+    transparency_30: () => D.windowLook && D.windowLook.setTransparency(30),
+    transparency_35: () => D.windowLook && D.windowLook.setTransparency(35),
+    transparency_40: () => D.windowLook && D.windowLook.setTransparency(40),
+    transparency_toggle: () => D.windowLook && D.windowLook.toggleTransparency(),
+    transparency_increase: () => D.windowLook && D.windowLook.moreTransparency(5),
+    transparency_decrease: () => D.windowLook && D.windowLook.moreTransparency(-5),
   };
 
   function pasteImages(combine) {
@@ -1531,9 +1612,9 @@
 
   /** Esc: the preview is closed, or the search cleared, or the window hidden. */
   function closeSomething() {
-    if (S.preview.open) closePreview();
-    else if (searchEl.value) clearSearch();
-    else hide();
+    if (S.preview.open && !S.preview.onTop) closePreview();
+    else if (searchEl.value || S.starred) clearSearch();
+    else if (!D.windowLook || !D.windowLook.escape()) hide();
   }
 
   /** Carry a command out. Whether there was anything to do. `e` is the key that was pressed, if one was. */
@@ -1573,6 +1654,20 @@
     matcher.cancel();
   }
 
+  /** The hot keys of clips and groups that work in this window (hotkey_extras.js). */
+  const X = D.hotkeyExtras && D.hotkeyExtras.inWindow({
+    S, paste, openGroup, selectedIds, groupName, call, moveCursor,
+    press: (text) => assigned(text),
+    searchText: () => searchEl.value,
+    dialogOpen: () => !dialogLayer.hidden,
+    redraw: () => { if (S.items.length) renderList(); },
+  });
+
+  /** A click that can be assigned. Whether it was one and did something. */
+  function shortcutClick(e, click) {
+    return dialogLayer.hidden && assigned(K.clickOf(e, click), e);
+  }
+
   /** A key that can be assigned (Ditto: CAccels::OnMsg). Whether it was one and did something. */
   function shortcutKey(e) {
     const press = K.pressOf(e);
@@ -1586,7 +1681,12 @@
       if (editing === 'select' && inSearch && searchEl.value) return false;
       if (editing === 'copy' && inSearch && searchEl.selectionStart !== searchEl.selectionEnd) return false;
     }
-    const found = matcher.press(press, e.repeat);
+    return assigned(press, e);
+  }
+
+  /** A key or a click, by how it is written in a shortcut. Whether it was one and did something. */
+  function assigned(press, e) {
+    const found = matcher.press(press, !!e && e.repeat);
     if (!found) return false;
     if (found.wait) {
       clearTimeout(secondKeyTimer);
@@ -1609,7 +1709,9 @@
     const mod = primaryMod(e);
     const extend = e.shiftKey;
     switch (e.key) {
-      case 'ArrowDown': moveCursor(S.cursor + 1, { extend }); return true;
+      case 'ArrowDown':
+        if (!mod || !tools || !tools.showPastSearches()) moveCursor(S.cursor + 1, { extend });
+        return true;
       case 'ArrowUp': moveCursor(S.cursor - 1, { extend }); return true;
       case 'PageDown': moveCursor(S.cursor + pageSize(), { extend }); return true;
       case 'PageUp': moveCursor(S.cursor - pageSize(), { extend }); return true;
@@ -1622,6 +1724,7 @@
       case 'Enter':
         // With Shift or Alt it belongs to other commands.
         if (e.shiftKey || e.altKey) return false;
+        if (tools) tools.remember();
         if (unsearched()) applySearch();
         else paste();
         return true;
@@ -1631,6 +1734,9 @@
         if (e.shiftKey || searchEl.selectionStart !== searchEl.value.length) return false;
         deleteSelection();
         return true;
+      case 'Backspace':
+        // Where there is no text to edit it leads out of a group.
+        return !mod && !e.shiftKey && !e.altKey && !e.repeat && !searchEl.value && !!tools && tools.backGroup();
       case 'ContextMenu': openContextMenuAtCursor(); return true;
       default: return false;
     }
@@ -1645,7 +1751,7 @@
       return;
     }
     if (!dialogLayer.hidden) return;
-    if (shortcutKey(e) || fixedKey(e) || K.BROWSER_KEYS.has(K.pressOf(e))) {
+    if ((X && (X.key(e) || X.heldKey(e))) || shortcutKey(e) || fixedKey(e) || K.BROWSER_KEYS.has(K.pressOf(e))) {
       e.preventDefault();
       return;
     }
@@ -1670,6 +1776,7 @@
   }
 
   function openMenuBelow(id, items) {
+    if (id !== 'preview-options') closeDescription();
     const r = $(id).getBoundingClientRect();
     openMenu(items, r.left, r.bottom + 2);
   }
@@ -1692,8 +1799,10 @@
     });
 
     listEl.addEventListener('mousedown', (e) => {
-      // Keep keyboard focus in the search box.
-      if (e.button === 0 || e.button === 2) e.preventDefault();
+      // Keep keyboard focus in the search box. (With the middle button the list would scroll.)
+      if (e.button <= 2) e.preventDefault();
+      // Ditto: "Hide description window on mouse clip selection".
+      if (e.button === 0 && D.viewer.options(S.settings).hide_on_click) closeDescription();
     });
     listEl.addEventListener('click', (e) => {
       const i = rowIndexFromEvent(e);
@@ -1702,18 +1811,26 @@
       else if (primaryMod(e)) moveCursor(i, { toggle: true });
       else moveCursor(i);
       searchEl.focus();
+      // The second click of a double one is not another click.
+      if (!(e.detail > 1 && e.detail % 2 === 0)) shortcutClick(e, 'Click');
     });
     listEl.addEventListener('dblclick', (e) => {
       const i = rowIndexFromEvent(e);
       if (i < 0) return;
-      moveCursor(i);
-      paste({ plain: e.shiftKey });
+      // With Ctrl the two clicks have taken it out of the selection again.
+      if (!S.selected.has(S.items[i].id)) moveCursor(i);
+      shortcutClick(e, 'DoubleClick');
     });
     listEl.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       const i = rowIndexFromEvent(e);
       if (i >= 0 && !S.selected.has(S.items[i].id)) moveCursor(i);
-      openContextMenu(e.clientX, e.clientY);
+      shortcutClick(e, 'RightClick');
+    });
+    // As in Ditto the middle button is for the whole window. In a text of Linux it pastes.
+    document.addEventListener('mouseup', (e) => {
+      if (e.button !== 1 || (S.info && S.info.os === 'linux' && e.target.closest && e.target.closest('input, textarea, .rich-edit'))) return;
+      if (shortcutClick(e, 'MiddleClick')) e.preventDefault();
     });
     listEl.addEventListener('scroll', () => {
       if (listEl.scrollTop + listEl.clientHeight > listEl.scrollHeight - 300) loadMore();
@@ -1733,8 +1850,17 @@
     $('pin-button').addEventListener('click', toggleKeepOpen);
     $('mode-button').addEventListener('click', cycleMode);
     $('preview-close').addEventListener('click', closePreview);
+    const previewMenu = () => D.viewer.menu({ settings: S.settings, details: S.preview.details, tab: S.preview.tab, own: false, change: changeViewer, view: viewAs, keys: menuKeys });
+    $('preview-options').addEventListener('click', () => openMenuBelow('preview-options', previewMenu()));
+    previewEl.querySelector('.preview-head').addEventListener('contextmenu', (e) => { e.preventDefault(); openMenu(previewMenu(), e.clientX, e.clientY); });
 
-    listen('popup-shown', (e) => onShown(e.payload || {}));
+    let shown = Promise.resolve();
+    listen('popup-shown', (e) => { shown = onShown(e.payload || {}); return shown; });
+    // "Properties" in the window of the clip data.
+    listen('show-clip-properties', async (e) => {
+      await shown;
+      propertiesDialog(e.payload).catch(() => {});
+    });
     listen('popup-hotkey-again', () => moveCursor(S.cursor + 1));
     // The hotkey's modifiers, held since it opened the window, were let go of: what it moved to is pasted.
     listen('popup-keys-released', () => { if (dialogLayer.hidden) paste(); });
@@ -1743,6 +1869,28 @@
     listen('clips-changed', () => {
       S.formatted.clear();
       scheduleReload();
+    });
+    // The window of the description: it has been closed, it is on top, or it has something for this one to do.
+    listen('viewer-closed', () => { if (S.preview.open && ownWindow()) previewClosed(); });
+    listen('viewer-show', (e) => { S.preview.onTop = !!(e.payload && e.payload.on_top); });
+    listen('viewer-asked', (e) => {
+      const { key, step, copied } = e.payload || {};
+      if (key) document.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }));
+      else if (step) stepPreview(step);
+      else if (copied) S.follow = { until: Date.now() + 3000, id: null };
+    });
+    // Another history is open: nothing that is known about clips is about its.
+    listen('database-changed', async () => {
+      S.thumbs.clear();
+      S.formatted.clear();
+      if (tools) tools.forget();
+      // What is asked here is about a clip of the other one.
+      if (dialogClose) dialogClose();
+      if (S.preview.open) closePreview();
+      S.info = await invoke('app_info');
+      updateBanner();
+      await loadGroups();
+      await setScope({ kind: 'main' });
     });
     listen('clip-captured', (e) => {
       if (S.follow && S.follow.id == null && Date.now() <= S.follow.until && typeof e.payload === 'number') S.follow.id = e.payload;
@@ -1754,6 +1902,7 @@
     listen('settings-changed', async (e) => {
       S.settings = e.payload;
       D.applyAppearance(S.settings);
+      if (D.windowLook) D.windowLook.apply(S.settings);
       loadShortcuts();
       // Another language: the listener below draws everything again.
       await D.setLanguage(S.settings.language);
@@ -1775,11 +1924,23 @@
   async function onShown(payload) {
     S.targetApp = payload.target_app || null;
     S.follow = null;
+    if (X) X.shown(payload);
     noSecondKey();
+    if (D.windowLook && D.windowLook.again(payload)) {
+      updateHeader();
+      if (X) X.goTo(payload.group);
+      if (S.editor || dialogLayer.hidden) (S.editor || searchEl).focus();
+      return;
+    }
     if (dialogClose && !S.editor) dialogClose();
-    if (S.preview.open) closePreview();
-    searchEl.value = '';
-    S.query = '';
+    if (S.preview.open && !S.preview.onTop) closePreview();
+    let searching = !!D.windowLook && D.windowLook.opened(payload);
+    if (X && X.toGroup(payload)) searching = false;
+    if (!searching) {
+      searchEl.value = '';
+      S.query = '';
+      S.starred = false;
+    }
     try {
       S.info = await invoke('app_info');
       S.capturePaused = S.info.capture_paused;
@@ -1788,7 +1949,7 @@
     }
     updateHeader();
     updateBanner();
-    await reload({ resetCursor: true });
+    if (!searching) await reload({ resetCursor: true });
     (S.editor || searchEl).focus();
   }
 
@@ -1822,14 +1983,25 @@
     $('menu-button').append(icon('dots'));
     document.querySelector('.search-icon').append(icon('search'));
     $('preview-close').append(icon('close'));
+    $('preview-options').append(icon('cog'));
 
     S.settings = await invoke('get_settings');
     D.applyAppearance(S.settings);
+    if (D.windowLook) D.windowLook.start({ S, saveSettings, openDialog, togglePreview, toggleKeepOpen, updateHeader, unrolled: () => { scrollToCursor(); searchEl.focus(); } });
     await D.setLanguage(S.settings.language);
     loadShortcuts();
     D.i18n.onChange(retranslate);
     [S.transforms, S.info] = await Promise.all([invoke('text_transforms'), invoke('app_info')]);
     S.capturePaused = S.info.capture_paused;
+    if (D.clipTools) {
+      tools = D.clipTools.attach({
+        S, searchEl, listEl, selectedIds, inGroup, rowIndexOf: rowIndexFromEvent, applySearch, search: searchFor,
+        // Where somebody goes with it is where the window stays (hotkey_extras.js).
+        setScope: (scope) => { if (X) X.stay(); return setScope(scope); },
+        updateHeader, select: moveCursor, goToRow, openDialog, field, confirmDialog, openMenu, menuKeys, primaryMod,
+        titleWithKeys: (id, text, more) => K.titleWithKeys(S.settings, S.commands.get(id), text, { more }),
+      });
+    }
     await loadGroups();
     updateHeader();
     updateModeButton();

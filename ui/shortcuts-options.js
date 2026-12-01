@@ -61,6 +61,7 @@
     // The same for both, so that opening the page is not an unsaved change.
     complete(saved);
     complete(draft);
+    if (D.hotkeyExtras) [saved, draft].forEach(D.hotkeyExtras.complete);
     // Where the keyboard is, if it is here and the page is only drawn again (twice in a row when
     // it is saved).
     const focused = view.live && view.live.list.isConnected && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.shortcut;
@@ -74,6 +75,8 @@
 
     const nameOf = (id) => (byId.has(id) ? byId.get(id).name : id);
     const keysOf = (item) => K.keysOf(draft, item.command);
+    /** Its clicks too, which have fields of their own (hotkey_extras.js). */
+    const allOf = (item) => K.allOf(draft, item.command);
     const selected = () => byId.get(view.selected);
     let conflicts = K.conflicts(draft);
 
@@ -96,7 +99,7 @@
     }
 
     function drawRow(item) {
-      const keys = keysOf(item);
+      const keys = allOf(item);
       const always = alwaysOf(item) ? t('Always: {keys}', { keys: K.inText(alwaysOf(item)) }) : '';
       const isChanged = !K.isDefault(draft, item.command);
       const inConflict = conflicts.has(item.id);
@@ -192,7 +195,7 @@
     function filter(keepSelected = false) {
       const words = view.filter.toLocaleLowerCase().split(/\s+/).filter(Boolean);
       for (const item of items) {
-        const text = [item.name, ...keysOf(item).map(K.display), alwaysOf(item)].join('\n').toLocaleLowerCase();
+        const text = [item.name, ...allOf(item).map(K.display), alwaysOf(item)].join('\n').toLocaleLowerCase();
         item.row.hidden = !words.every((word) => text.includes(word)) && !(keepSelected && item.id === view.selected);
       }
       const rows = shown();
@@ -248,6 +251,13 @@
         const [first, second] = which ? [parts()[0], key] : [key, parts()[1]];
         return first ? [first, second].filter(Boolean).join(' ') : '';
       };
+      const takenBy = (keys) => (slots.some((other) => other !== s && other.keys === keys) ? t('{keys} is already a shortcut of this command.', { keys: K.inText(K.display(keys)) }) : '');
+      const putClick = (click) => {
+        const taken = click && takenBy(withKey(1, click));
+        if (!taken) put(s, withKey(1, click));
+        else drawSlots();
+        if (taken) say(taken, true);
+      };
       const field = (which, name) => D.hotkeyInput('', (key) => put(s, withKey(which, key)), {
         label: `${label}, ${name}`,
         // The interface size goes first in the window, and where its keys are depends on the
@@ -257,15 +267,15 @@
         read: (e) => ['Mod+-', '', 'Mod+Plus'][D.zoomKey(e) + 1] || K.pressOf(e) || (D.acceleratorFromEvent(e) ? 'unknown' : null),
         show: K.display,
         speak: K.spoken,
-        refuse: (key) => {
-          const keys = withKey(which, key);
-          const taken = slots.some((other) => other !== s && other.keys === keys);
-          return K.problem(key, which === 1) || (taken ? t('{keys} is already a shortcut of this command.', { keys: K.inText(K.display(keys)) }) : '');
-        },
+        refuse: (key) => K.problem(key, which === 1) || takenBy(withKey(which, key)),
         onRefuse: (reason) => say(reason, true),
       });
       s.first = keyed(field(0, t('First Keypress')), `first-${index}`);
       s.second = keyed(field(1, t('Second Keypress')), `second-${index}`);
+      // Which can be a click as well.
+      s.either = D.hotkeyExtras
+        ? D.hotkeyExtras.pressField({ label: `${label}, ${t('Second Keypress')}`, first: t('Keyboard Shortcut'), field: s.second, onChange: putClick, key: `second-click-${index}` })
+        : { node: s.second, set: (key) => s.second.setValue(key) };
 
       s.check = keyed(el('input'), `check-${index}`);
       s.check.type = 'checkbox';
@@ -287,11 +297,35 @@
       const row = el('div', 'shortcut-slot-row');
       row.append(el('span', 'shortcut-slot-label', label), s.first, s.remove);
       const more = el('div', 'shortcut-slot-row second');
-      more.append(checkLabel, s.second);
+      more.append(checkLabel, s.either.node);
       s.box.append(row, more);
       return s;
     }
     const slots = [slot(0), slot(1)];
+
+    // The shortcuts that begin with a click (Ditto: "Mouse Click").
+    const clicks = D.hotkeyExtras && D.hotkeyExtras.clickEditor({
+      clicks: () => K.clicksOf(draft, selected().command),
+      put: (list) => {
+        assignClicks(selected(), list);
+        announceConflicts(selected(), list);
+      },
+      keyField: (label, onChange) => D.hotkeyInput('', onChange, {
+        label,
+        read: (e) => ['Mod+-', '', 'Mod+Plus'][D.zoomKey(e) + 1] || K.pressOf(e) || (D.acceleratorFromEvent(e) ? 'unknown' : null),
+        show: K.display,
+        speak: K.spoken,
+        refuse: (key) => K.problem(key, true),
+        onRefuse: (reason) => say(reason, true),
+      }),
+      say,
+    });
+
+    /** What is in the way of these shortcuts stands below; who cannot see it is told. */
+    function announceConflicts(item, list) {
+      const found = (conflicts.get(item.id) || []).filter((c) => list.includes(c.keys));
+      if (found.length) D.announce(found.map(conflictText).join(' '));
+    }
 
     /** Other keys for one of the shortcuts of the selected command. An empty one closes the gap. */
     function put(changedSlot, keys) {
@@ -300,13 +334,16 @@
       if (!keys && changedSlot.index === 0) [slots[0].withSecond, slots[1].withSecond] = [slots[1].withSecond, false];
       assign(item, next);
       say('');
-      // What is in its way now stands below; who cannot see it is told.
-      const found = (conflicts.get(item.id) || []).filter((c) => c.keys === keys);
-      if (found.length) D.announce(found.map(conflictText).join(' '));
+      announceConflicts(item, [keys]);
     }
 
     function assign(item, keys) {
       store(K.assign(draft, item.command, keys));
+    }
+
+    function assignClicks(item, list) {
+      changed('hotkeys_more.mouse', K.assignClicks(draft, item.command, list));
+      refresh();
     }
 
     function store(keyboard) {
@@ -323,25 +360,30 @@
         if (second) s.withSecond = true;
         if (!first) s.withSecond = false;
         s.first.setValue(first);
-        s.second.setValue(second);
+        s.either.set(second);
         s.check.checked = s.withSecond;
         s.check.disabled = !first;
-        s.second.hidden = !s.withSecond;
+        s.either.node.hidden = !s.withSecond;
         s.remove.disabled = !first;
       });
       // The second shortcut comes after the first one.
       slots[1].box.hidden = !keys.length;
+      if (clicks) clicks.draw();
     }
 
     // Both have nothing left to do afterwards, so something else takes the keyboard.
     const reset = keyed(button(t('Reset'), () => {
       for (const s of slots) s.withSecond = false;
+      if (clicks) clicks.forget();
+      if (clicks) assignClicks(selected(), K.defaultClicks(selected().command));
       assign(selected(), K.defaults(selected().command));
       say(t('The default keys are back.'));
       slots[0].first.focus();
     }), 'reset');
     const resetAll = keyed(button(t('Reset All'), () => {
       for (const s of slots) s.withSecond = false;
+      if (clicks) clicks.forget();
+      if (clicks) changed('hotkeys_more.mouse', {});
       store(K.resetAll(draft));
       say(t('All commands have their default keys again.'));
       list.focus();
@@ -366,9 +408,12 @@
         if (c.kind === 'same') {
           const other = byId.get(c.other);
           line.append(button(t('Remove it from “{command}”', { command: other.name }), () => {
-            assign(other, keysOf(other).filter((keys) => keys !== c.keys));
+            const click = K.beginsWithClick(c.keys);
+            if (click) assignClicks(other, K.clicksOf(draft, other.command).filter((keys) => keys !== c.keys));
+            else assign(other, keysOf(other).filter((keys) => keys !== c.keys));
             say(t('{keys} has been removed from “{command}”.', { keys: K.inText(K.display(c.keys)), command: other.name }));
-            slots[Math.max(0, slots.findIndex((s) => s.keys === c.keys))].first.focus();
+            if (click) clicks.focus(c.keys);
+            else slots[Math.max(0, slots.findIndex((s) => s.keys === c.keys))].first.focus();
           }));
         }
         return line;
@@ -379,6 +424,7 @@
       const item = selected();
       title.textContent = item.name;
       for (const s of slots) s.withSecond = false;
+      if (clicks) clicks.forget();
       say('');
       drawDetails();
     }
@@ -386,7 +432,7 @@
     function drawDetails() {
       const item = selected();
       const always = alwaysOf(item);
-      const standard = K.defaults(item.command).map(K.display).join(', ');
+      const standard = [...K.defaults(item.command), ...K.defaultClicks(item.command)].map(K.display).join(', ');
       const standards = standard ? K.inText(standard) : t('No shortcut');
       details.textContent = [always && t('Always: {keys}', { keys: K.inText(always) }), t('Default: {keys}', { keys: standards })].filter(Boolean).join(' - ');
       about(reset, item.name);
@@ -398,7 +444,7 @@
 
     const buttons = el('div', 'buttons');
     buttons.append(reset, resetAll);
-    editor.append(title, details, el('p', 'shortcut-lead', t('Shortcuts for selected command:')), ...slots.map((s) => s.box), status, problems, buttons);
+    editor.append(title, details, el('p', 'shortcut-lead', t('Shortcuts for selected command:')), ...slots.map((s) => s.box), ...(clicks ? [clicks.node] : []), status, problems, buttons);
 
     // ---- the table of keys ----
 
@@ -416,7 +462,7 @@
 
     /** What the keys do in the window, with the ones the commands have now. */
     function drawTable() {
-      const of = (id) => keysOf(byId.get(id)).map(K.display);
+      const of = (id) => allOf(byId.get(id)).map(K.display);
       const either = (id) => {
         const keys = of(id);
         // The words of the line as it was written for F2.

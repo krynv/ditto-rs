@@ -221,6 +221,23 @@
     return box;
   }
 
+  /**
+   * A hot key of a clip or a group, and whether it works everywhere or only in the quick-paste
+   * window (Ditto: "Hotkey available globally"). `value` and `global` are what is chosen.
+   */
+  function hotkeyField(label, value, global) {
+    const chosen = { node: el('div', 'hotkey-field'), value: value || '', global: !!value && !!global };
+    const box = hotkeyInput(chosen.value, (v) => { chosen.value = v; }, { label });
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = chosen.global;
+    input.addEventListener('change', () => { chosen.global = input.checked; });
+    const everywhere = el('label', 'check');
+    everywhere.append(input, t('Hotkey available globally'));
+    chosen.node.append(label, box, everywhere);
+    return chosen;
+  }
+
   let toastTimer = null;
   function toast(message, kind) {
     let node = document.getElementById('toast');
@@ -237,5 +254,5 @@
     toastTimer = setTimeout(() => { node.hidden = true; }, kind === 'error' ? 4500 : 2200);
   }
 
-  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, prettyProblem, announce, hotkeyInput, toast };
+  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, prettyProblem, announce, hotkeyInput, hotkeyField, toast };
 })();

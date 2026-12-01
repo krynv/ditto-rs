@@ -153,6 +153,42 @@ pub fn dib_to_png(dib: &[u8]) -> Result<Vec<u8>> {
     encode_png(&img)
 }
 
+/// The largest picture that is turned into a bitmap. A few hundred bytes of PNG can claim any size.
+const MAX_DIB_PIXELS: u64 = 64_000_000;
+
+/// Convert a PNG to a Windows `CF_DIB`: a `BITMAPINFOHEADER` followed by 24-bit pixels,
+/// bottom row first. Transparent areas become white, because a bitmap of this kind has no
+/// transparency that programs agree on; the `PNG` format sent beside it keeps it.
+pub fn png_to_dib(png: &[u8]) -> Result<Vec<u8>> {
+    let (width, height) = crate::model::png_dimensions(png).ok_or_else(|| Error::Invalid("not a PNG image".into()))?;
+    if width == 0 || height == 0 || u64::from(width) * u64::from(height) > MAX_DIB_PIXELS {
+        return Err(Error::Invalid(format!("an image of {width} × {height} pixels is too large to send as a bitmap")));
+    }
+    let image = decode(png)?.to_rgba8();
+    let (width, height) = image.dimensions();
+    let row_len = (width as usize * 3).div_ceil(4) * 4;
+    let pixel_bytes = row_len * height as usize;
+    let mut dib = Vec::with_capacity(40 + pixel_bytes);
+    dib.extend_from_slice(&40u32.to_le_bytes()); // biSize
+    dib.extend_from_slice(&(width as i32).to_le_bytes());
+    dib.extend_from_slice(&(height as i32).to_le_bytes());
+    dib.extend_from_slice(&1u16.to_le_bytes()); // biPlanes
+    dib.extend_from_slice(&24u16.to_le_bytes()); // biBitCount
+    dib.extend_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
+    dib.extend_from_slice(&(pixel_bytes as u32).to_le_bytes()); // biSizeImage
+    dib.extend_from_slice(&[0u8; 16]); // resolution and palette: not used
+    let row_bytes = width as usize * 4;
+    for row in image.as_raw().chunks_exact(row_bytes.max(1)).rev() {
+        for pixel in row.chunks_exact(4) {
+            let alpha = u32::from(pixel[3]);
+            let over_white = |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha) + 127) / 255) as u8;
+            dib.extend_from_slice(&[over_white(pixel[2]), over_white(pixel[1]), over_white(pixel[0])]);
+        }
+        dib.resize(dib.len() + row_len - width as usize * 3, 0);
+    }
+    Ok(dib)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

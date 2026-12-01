@@ -174,9 +174,7 @@ pub async fn compare_clips(app: AppHandle, left_id: i64, right_id: i64) -> CmdRe
         Shown::Program
     };
     // Ditto hides the quick-paste window for a comparison, unless it is kept open.
-    if !settings.keep_open_on_blur {
-        popup::hide(&app);
-    }
+    crate::window_look::comparing(&app);
     Ok(shown)
 }
 

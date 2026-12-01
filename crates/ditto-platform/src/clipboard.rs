@@ -51,6 +51,9 @@ pub struct ReadOptions {
     pub respect_privacy_markers: bool,
     /// Also read what Ditto-RS itself put on the clipboard (normally reported as `OwnWrite`).
     pub include_own_writes: bool,
+    /// Read the picture of a copy that has text too (Ditto: not from the programs of
+    /// `IgnoreAnnoyingCFDIB`).
+    pub images_beside_text: bool,
 }
 
 impl Default for ReadOptions {
@@ -64,6 +67,7 @@ impl Default for ReadOptions {
             max_bytes: 0,
             respect_privacy_markers: true,
             include_own_writes: false,
+            images_beside_text: true,
         }
     }
 }
@@ -79,6 +83,7 @@ impl ReadOptions {
             max_bytes: s.max_clip_bytes,
             respect_privacy_markers: s.respect_privacy_markers,
             include_own_writes: false,
+            images_beside_text: true,
         }
     }
 }
@@ -147,7 +152,8 @@ fn read_with(ctx: &ClipboardContext, opts: &ReadOptions) -> Result<ReadOutcome> 
         }
     }
     // Copying files also puts their icons on the clipboard; those are not worth keeping.
-    if opts.images && !content.has(formats::FILES) && ctx.has(ContentFormat::Image) {
+    let images = opts.images && (opts.images_beside_text || !ctx.has(ContentFormat::Text));
+    if images && !content.has(formats::FILES) && ctx.has(ContentFormat::Image) {
         match ctx.get_image() {
             Ok(img) => {
                 let (w, h) = img.get_size();
@@ -290,6 +296,7 @@ fn save_options() -> ReadOptions {
         max_bytes: 0,
         respect_privacy_markers: false,
         include_own_writes: true,
+        images_beside_text: true,
     }
 }
 

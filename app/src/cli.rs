@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use ditto_core::clip_file;
 use ditto_core::ditto_import::{self, ImportOptions};
-use ditto_core::store::{ListQuery, Store};
+use ditto_core::store::ListQuery;
 use tauri::AppHandle;
 
 use crate::paths::Paths;
@@ -134,7 +134,7 @@ pub fn run(cmd: Command, paths: &Paths) -> i32 {
             crate::import_export::import_from_command_line(&file, paths)
         }
         Command::Import(file) => {
-            let result = Store::open(&paths.db).map_err(|e| e.to_string()).and_then(|mut store| {
+            let result = paths.open_store().map_err(|e| e.to_string()).and_then(|mut store| {
                 ditto_import::import_ditto_db(&file, &mut store, &ImportOptions::default()).map_err(|e| e.to_string())
             });
             match result {
@@ -189,7 +189,7 @@ fn read_image_text(file: &std::path::Path) -> Result<String, String> {
 }
 
 fn list(paths: &Paths, limit: usize, query: Option<&str>) -> Result<(), String> {
-    let store = Store::open(&paths.db).map_err(|e| e.to_string())?;
+    let store = paths.open_store().map_err(|e| e.to_string())?;
     let settings = ditto_core::Settings::load(&paths.settings);
     let spec = ditto_core::SearchSpec {
         query: query.unwrap_or_default().to_string(),

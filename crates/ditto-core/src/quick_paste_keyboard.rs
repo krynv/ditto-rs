@@ -82,12 +82,12 @@ fn usable(text: &str, max_chars: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= max_chars && !text.chars().any(char::is_control)
 }
 
-fn usable_id(id: String) -> Option<String> {
+pub(crate) fn usable_id(id: String) -> Option<String> {
     usable(&id, MAX_ID_CHARS).then_some(id)
 }
 
 /// A command's shortcuts as they are kept, or `None` when one of them cannot be one.
-fn usable_list(mut list: Vec<String>) -> Option<Vec<String>> {
+pub(crate) fn usable_list(mut list: Vec<String>) -> Option<Vec<String>> {
     list.truncate(MAX_SHORTCUTS);
     list.iter().all(|keys| usable(keys, MAX_SHORTCUT_CHARS)).then_some(list)
 }

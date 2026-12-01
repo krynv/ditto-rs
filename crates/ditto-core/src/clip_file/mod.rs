@@ -13,7 +13,8 @@
 //! `Data` has a row for each clipboard format of a clip: the name Ditto has for it, the size of
 //! its bytes and the bytes, compressed with zlib. They are the ones Windows has on the clipboard,
 //! so the conversion is the one clips go through on the network ([`crate::net::formats`]), with
-//! the file lists that are left out there.
+//! the file lists that are left out there and the files that are kept with a clip
+//! ([`crate::clip_tools::file_contents`]).
 //!
 //! Nothing else is in the file. An imported clip therefore has no group, hot key, quick paste
 //! text or sticky setting, and its date is that of the import, in Ditto as here.

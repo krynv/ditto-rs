@@ -63,9 +63,9 @@
    * An editor for a text, or for what `html` says if there is any: HTML that the app has made out
    * of the clip's (ditto-core's rich.rs), with no markup but the kinds it knows. `wrap` is whether
    * long lines wrap, `onWrap` is told when that is changed, and `onClipboard` saves the clip and
-   * puts it on the clipboard.
+   * puts it on the clipboard, for which there is a button unless `clipboardButton` says no.
    */
-  function makeEditor({ text = '', html = null, label = '', wrap = true, onWrap = () => {}, onClipboard = () => {} } = {}) {
+  function makeEditor({ text = '', html = null, label = '', wrap = true, onWrap = () => {}, onClipboard = () => {}, clipboardButton = true } = {}) {
     const node = el('div', 'editor');
     const bar = el('div', 'editor-bar');
     let area = null;
@@ -356,7 +356,7 @@
       ),
       set(
         wrapButton,
-        button('clipboard', t('Save, Close and place on clipboard'), 'Shift+Esc', () => onClipboard()),
+        ...(clipboardButton ? [button('clipboard', t('Save, Close and place on clipboard'), 'Shift+Esc', () => onClipboard())] : []),
       ),
       palette,
     );
@@ -416,8 +416,24 @@
     return {
       node,
       keydown,
-      focus: () => area.focus(),
+      focus: () => {
+        // The browser would put the caret of a formatted text at its start.
+        const at = formatted && range && document.activeElement !== area && area.contains(range.startContainer) ? range : null;
+        area.focus();
+        if (!at || !selection()) return;
+        selection().removeAllRanges();
+        selection().addRange(at);
+      },
       changed: () => converted || (formatted ? area.innerHTML : area.value) !== before,
+      /** What is in it now is being saved. Call the answer when it has been: what was not written since is no change then. */
+      saving: () => {
+        const now = formatted ? area.innerHTML : area.value;
+        const kind = formatted;
+        return () => {
+          if (formatted === kind) converted = false;
+          before = now;
+        };
+      },
       /** The text, and what it looks like if it has been formatted. */
       value: () => {
         if (!formatted) return { text: area.value, html: null };

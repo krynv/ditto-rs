@@ -3,6 +3,7 @@
 //! conversion is shared ([`crate::net::formats`]), and what it learns to carry is carried here
 //! as well. Only the file list (`CF_HDROP`) is this module's own: Ditto exports the paths.
 
+use crate::clip_tools::file_contents;
 use crate::ditto_import::parse_hdrop;
 use crate::model::{ClipContent, ClipKind};
 use crate::net::formats::{self as wire, CF_DIB, CF_DIBV5, CF_HDROP, PNG};
@@ -13,6 +14,9 @@ use super::FileFormat;
 
 /// Paths taken from one file list. (Each is a piece of memory of its own.)
 const MAX_FILES: usize = 100_000;
+/// Files that are kept with a clip and go into a file of exported clips with it: a clip that has
+/// more formats than `Limits::max_formats_per_clip` could not be imported again.
+const MAX_KEPT_FILES: usize = 48;
 /// `sizeof(DROPFILES)`.
 const DROPFILES_LEN: usize = 20;
 /// How the description of a file clip starts when Ditto made it (`CClip::SetDescFromType`).
@@ -29,6 +33,7 @@ pub(super) fn to_file(content: &ClipContent) -> Vec<FileFormat> {
     if !files.is_empty() && !out.iter().any(|(name, _)| name == CF_HDROP) {
         out.push((CF_HDROP.into(), hdrop(&files)));
     }
+    out.extend(content.kept_files().iter().take(MAX_KEPT_FILES).map(|file| (file_contents::FORMAT.into(), file_contents::to_ditto(file))));
     out
 }
 
@@ -37,6 +42,7 @@ pub(super) fn to_file(content: &ClipContent) -> Vec<FileFormat> {
 pub(super) fn from_file(mut formats: Vec<FileFormat>) -> (ClipContent, Vec<String>) {
     let mut files = Vec::new();
     let mut elsewhere = None;
+    let mut kept = Vec::new();
     let mut problems = Vec::new();
     formats.retain_mut(|(name, data)| match name.as_str() {
         CF_HDROP => {
@@ -49,6 +55,11 @@ pub(super) fn from_file(mut formats: Vec<FileFormat>) -> (ClipContent, Vec<Strin
         // Says that the files of the CF_HDROP are on another computer.
         REMOTE_CF_HDROP => {
             elsewhere = Some(std::mem::take(data));
+            false
+        }
+        // A file that Ditto has been told to keep. They come last one first.
+        file_contents::FORMAT => {
+            kept.splice(0..0, file_contents::from_ditto(data));
             false
         }
         _ => true,
@@ -64,6 +75,7 @@ pub(super) fn from_file(mut formats: Vec<FileFormat>) -> (ClipContent, Vec<Strin
         None if !files.is_empty() => content.set_files(&files),
         None => {}
     }
+    content.add_kept_files(&kept);
     (content, problems)
 }
 

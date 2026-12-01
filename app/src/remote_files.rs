@@ -196,7 +196,8 @@ impl Watch for Job {
 /// is of text, or when it is of clips that are not all copied files: several clips are then
 /// pasted as text, as ever.
 fn to_fetch(contents: &[ClipContent], req: &PasteRequest) -> Vec<(usize, RemoteFiles)> {
-    if req.plain_text || req.transform.is_some() || req.combine_images.is_some() {
+    let guid = req.special == Some(ditto_core::copy_paste::SpecialPaste::NewGuid);
+    if req.plain_text || req.transform.is_some() || req.combine_images.is_some() || guid {
         return Vec::new();
     }
     if contents.len() > 1 && contents.iter().any(|content| content.listed_files().is_empty()) {
@@ -384,7 +385,7 @@ pub fn fetch_first(app: &AppHandle, req: &PasteRequest) -> Result<bool, String> 
     // The window the files are pasted into, and it gets the focus back: this may take a while.
     let target = if req.from_popup { st.lock_previous_window().clone() } else { focus::foreground_window().filter(|front| !front.is_own_process()) };
     if req.from_popup {
-        popup::hide(app);
+        crate::window_look::pasted(app);
         let target = target.clone();
         let _ = app.run_on_main_thread(move || {
             let activated = target.as_ref().is_some_and(focus::activate);

@@ -28,12 +28,13 @@
   // `keys` is what a menu shows for the shortcut of a command.
   const importItem = (keys = () => '') => ({ label: t('Import Clip(s)'), shortcut: keys('import_clips'), action: importClips });
 
-  /** Ditto's "Import/Export" submenu, for the selected clips. */
+  /** Ditto's "Import/Export" submenu, for the selected clips. clip_tools.js has `more` in it. */
   const menu = (ids, keys = () => '') => ({
     label: t('Import/Export'),
     submenu: () => [
       importItem(keys),
       { label: t('Export Clip(s)'), shortcut: keys('export_clips'), disabled: !ids.length, action: () => exportClips(ids) },
+      ...(D.importExport.more ? D.importExport.more() : []),
     ],
   });
 

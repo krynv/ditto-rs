@@ -1,0 +1,42 @@
+/* The description of a clip: over the list, and in a window of its own. */
+
+/* Long lines wrap if that is chosen (Ditto: Wrap Text). Otherwise they are scrolled to. */
+.preview-body pre { white-space: pre; word-break: normal; overflow-wrap: normal; }
+.preview-body.wrap pre { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.preview-body pre mark { background: none; color: var(--danger); font-weight: 700; }
+.preview-body pre mark.current { background: var(--accent-soft-2); outline: 1px solid var(--accent); border-radius: 2px; }
+
+/* A picture is as large as it is, or as wide as the window. */
+.preview-body.picture img { max-width: none; cursor: zoom-out; user-select: none; -webkit-user-select: none; }
+.preview-body.picture.scaled img { cursor: zoom-in; width: 100%; }
+
+/* For measuring a text: drawn like one, and not to be seen. */
+.viewer-ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---- the window ------------------------------------------------------------------------------- */
+.viewer-window { overflow: hidden; }
+.viewer-window .viewer { display: flex; flex-direction: column; height: 100vh; border: 1px solid var(--border); background: var(--bg); }
+.viewer-window .preview-head { flex: none; padding: 3px 3px 3px 8px; cursor: default; }
+.viewer-window .tabs { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.viewer-window .tab { white-space: nowrap; }
+.viewer-window .viewer-title { flex: 1 1 auto; min-width: 12px; align-self: stretch; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
+.viewer-window .preview-body { min-height: 0; outline: none; }
+.viewer-window .preview-body.picture { padding: 0; }
+.viewer-foot { flex: none; display: flex; align-items: flex-start; gap: 4px; padding: 2px 6px 3px 3px; border-top: 1px solid var(--border); background: var(--surface); font-size: 11px; color: var(--muted); }
+.viewer-foot .icon-button { flex: none; width: 22px; height: 20px; }
+.viewer-foot .icon-button svg { width: 14px; height: 14px; }
+.viewer-foot .lines { flex: 1; min-width: 0; }
+.viewer-foot .lines > div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 17px; padding-top: 1px; }
+:root[dir="rtl"] .viewer-window .preview-head { padding: 3px 8px 3px 3px; }
+:root[dir="rtl"] .viewer-foot { padding: 2px 3px 3px 6px; }

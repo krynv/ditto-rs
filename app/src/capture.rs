@@ -35,13 +35,21 @@ pub fn start(app: &AppHandle) -> anyhow::Result<()> {
         while rx.recv().is_ok() {
             std::thread::sleep(SETTLE_DELAY);
             while rx.try_recv().is_ok() {}
+            // Several clips that were pasted together, to be saved: that is a copy made here.
+            let made_here = crate::copy_paste::multi_paste_seen();
             let wait = Duration::from_millis(state(&handle).settings().ignore_copies_faster_ms);
             if too_soon(last.map(|at| at.elapsed()), wait) {
                 log::info!("not saving a copy made within {wait:?} of the last one");
                 continue;
             }
             last = Some(Instant::now());
-            capture_now(&handle, false);
+            let source_app = if made_here {
+                crate::copy_paste::let_it_be_pasted();
+                Some(crate::copy_paste::own_name())
+            } else {
+                focus::foreground_app_name()
+            };
+            capture_from(&handle, false, source_app);
         }
     })?;
 
@@ -61,29 +69,48 @@ pub fn start(app: &AppHandle) -> anyhow::Result<()> {
 /// Read the clipboard and save it. `forced` ignores the pause switch and app filters
 /// ("Save Current Clipboard"). Returns the id of the saved (or matching existing) clip.
 pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
+    capture_from(app, forced, focus::foreground_app_name())
+}
+
+fn capture_from(app: &AppHandle, forced: bool, source_app: Option<String>) -> Option<i64> {
     let st = state(app);
     if !forced && st.capture_paused.load(Ordering::Relaxed) {
         return None;
     }
+    if crate::database::is_waiting(app) {
+        log::info!("not saving a copy: the history is not open");
+        return None;
+    }
     let settings = st.settings();
-    let source_app = focus::foreground_app_name();
     if !forced && !settings.accepts_app(source_app.as_deref()) {
         log::info!("not saving a copy made in {source_app:?} (include/exclude list)");
         return None;
     }
     let options = crate::copy_buffers::read_options(app, ReadOptions::from_settings(&settings));
-    let (outcome, description) = crate::custom_formats::read(&settings, &options);
+    let (outcome, description) = crate::copy_paste::read(&settings, options, source_app.as_deref(), forced);
     match outcome {
         Ok(ReadOutcome::Content(content)) => {
+            // A group's hotkey has made this copy: it goes straight into the group.
+            let group = if forced { None } else { crate::hotkey_extras::group_of_copy(app) };
             let opts = AddOptions {
-                duplicates: if settings.allow_duplicates { DuplicatePolicy::Allow } else { DuplicatePolicy::MoveToTop },
+                // Ditto does not look whether a copy that goes straight into a group is there already.
+                duplicates: if group.is_some() { DuplicatePolicy::Always } else { settings.duplicate_policy() },
+                group_id: group,
                 description_chars: settings.description_chars as usize,
                 description,
                 source_app,
                 ..Default::default()
             };
             // Ditto's "On Copy Scripts": they may change the copy or stop it from being saved.
-            let copy = crate::scripts::on_copy(app, &settings, content, opts.source_app.as_deref())?;
+            let mut copy = crate::scripts::on_copy(app, &settings, content, opts.source_app.as_deref())?;
+            // As in Ditto, "Save Current Clipboard" saves what a filter would keep out.
+            if !forced && crate::copy_paste::excludes(&settings, &copy.content, &opts) {
+                return None;
+            }
+            if group.is_some() {
+                // As in Ditto, over the group that a script may have chosen.
+                copy.group_id = None;
+            }
             let result = {
                 let mut store = st.store();
                 let result = copy.save(&mut store, &opts);
@@ -99,6 +126,7 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
                     crate::copy_buffers::clip_saved(app, outcome.id());
                     emit_clip_captured(app, outcome.id());
                     emit_clips_changed(app);
+                    crate::hotkey_extras::saved(app, outcome.id(), group);
                     // A new image is read in the background so it can be found by its text.
                     crate::image_text::wake(app);
                     Some(outcome.id())

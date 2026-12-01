@@ -1,0 +1,7 @@
+/* What clip_tools.js adds to the quick-paste window. */
+.back-button { margin-inline-end: -2px; }
+:root[dir="rtl"] .back-button svg { transform: scaleX(-1); }
+.past-searches { width: 22px; height: 24px; }
+.past-searches svg { width: 13px; height: 13px; }
+/* Several files can have something wrong with them. */
+.toast { white-space: pre-line; overflow-wrap: anywhere; }

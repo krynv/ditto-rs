@@ -12,23 +12,32 @@
 //! | `GetForegroundWindow`               | [`focus::foreground_window`]                      |
 //! | `SetForegroundWindow`               | [`focus::activate`]                               |
 //! | `SendInput` Ctrl+V                  | [`input::send_paste`] (enigo)                     |
+//! | other keystrokes (`CSendKeys`)      | [`keystrokes::send`]                              |
 //! | "Clipboard Viewer Ignore" format    | [`clipboard::SELF_MARKER`] + privacy markers      |
 //! | other registered formats            | [`custom_formats`]                                |
+//! | `COleDataSource::DoDragDrop`        | [`drag`]                                          |
+//! | `IAccessible` / `GetGUIThreadInfo`  | [`caret::caret`]                                  |
+//! | `SetLayeredWindowAttributes`        | [`opacity::set`]                                  |
 //!
 //! [`ocr`] has no counterpart in Ditto: it reads the text in image clips so they can be searched.
 
+pub mod caret;
 pub mod clipboard;
 mod clipboard_context;
 pub mod custom_formats;
 pub mod datetime;
 pub mod disk;
+pub mod drag;
 pub mod focus;
 pub mod fonts;
 pub mod input;
 #[cfg(target_os = "windows")]
 pub mod keyboard_layout;
+pub mod keystrokes;
 pub mod netinfo;
 pub mod ocr;
+pub mod programs;
+pub mod opacity;
 pub mod sound;
 pub mod window_title;
 

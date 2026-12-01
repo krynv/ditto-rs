@@ -2,7 +2,7 @@
 //! pretend clipboard. No dialog is opened and the real clipboard is left alone.
 
 use ditto_core::formats;
-use ditto_core::store::ListQuery;
+use ditto_core::store::{DuplicatePolicy, ListQuery};
 use tempfile::TempDir;
 
 use super::*;

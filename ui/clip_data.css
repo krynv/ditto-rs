@@ -1,0 +1,89 @@
+/* "Delete Clip Data": the window that lists what every clip is made of. */
+html, body { overflow: hidden; }
+
+.clip-data { position: relative; display: flex; flex-direction: column; gap: 8px; height: 100vh; padding: 10px 12px; }
+.about { margin: 0; text-align: center; color: var(--muted); font-size: 12px; }
+
+/* ---- what is searched for ------------------------------------------------------- */
+.filters { flex: none; display: grid; grid-template-columns: minmax(110px, 240px) minmax(0, 1fr) auto; gap: 6px 18px; margin: 0; padding: 4px 12px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.filters legend { padding: 0 6px; font-size: 12px; color: var(--muted); }
+/* As in Ditto: what a clip is on the left, and when it was on the right. */
+.filter { display: flex; flex-direction: column; gap: 3px; min-width: 0; grid-column: 1; }
+.filter:nth-of-type(even) { grid-column: 2; }
+.filter .check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.filter input[type="text"], .filter select { width: 100%; }
+.range { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); }
+.filter input[type="datetime-local"] {
+  min-width: 0;
+  max-width: 230px;
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--text);
+  outline: none;
+}
+.filter input[type="datetime-local"]:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.filter input.invalid { border-color: var(--danger); }
+.filter :disabled { opacity: 0.5; }
+.filters > .btn { grid-column: 3; grid-row: 2; align-self: end; }
+
+/* ---- the list ------------------------------------------------------------------- */
+.middle { position: relative; flex: 1; min-height: 60px; }
+.items { position: absolute; inset: 0; overflow: auto; border: 1px solid var(--border); border-radius: 8px; outline: none; background: var(--bg); }
+.items:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.items.off { opacity: 0.55; pointer-events: none; }
+.head, .row {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.5fr) minmax(150px, 3.5fr) minmax(90px, 2fr) minmax(150px, 1.5fr) minmax(150px, 1.5fr) minmax(110px, 1.5fr) minmax(80px, 1fr);
+  min-width: 802px;
+}
+.head { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--border); }
+.head button { border: 0; background: transparent; padding: 5px 8px; text-align: left; font-weight: 600; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[dir="rtl"] .head button { text-align: right; }
+.head button:hover { background: var(--surface-2); }
+.head button .arrow { color: var(--accent); }
+.rows { position: relative; min-width: 802px; }
+.row { position: absolute; left: 0; right: 0; height: 24px; line-height: 23px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.row > span { padding: 0 8px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.row > .num { font-variant-numeric: tabular-nums; }
+.row:hover { background: var(--surface); }
+.row.selected { background: var(--accent-soft-2); }
+.row.caret { box-shadow: inset 3px 0 0 var(--accent); }
+:root[dir="rtl"] .row.caret { box-shadow: inset -3px 0 0 var(--accent); }
+.message { margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.message:empty { display: none; }
+
+/* ---- under the list ------------------------------------------------------------- */
+.foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.figure { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.figure b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+#delete { margin-inline-start: auto; }
+
+/* ---- the whole of an item (Ditto: the description window) ------------------------ */
+.description { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 60%); z-index: 10; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+:root[dir="rtl"] .description { right: auto; left: 0; }
+.description-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+:root[dir="rtl"] .description-head { padding: 6px 12px 6px 8px; }
+.description-about { flex: 1; min-width: 0; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.description-head .btn { padding: 2px 9px; font-size: 12px; }
+.description-body { flex: 1; overflow: auto; padding: 10px 12px; user-select: text; -webkit-user-select: text; cursor: text; }
+.description-body pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
+:root[dir="rtl"] .description-body pre { text-align: start; }
+.description-body img { display: block; max-width: 100%; height: auto; margin: 0 auto; background: var(--surface); }
+.description-body iframe { width: 100%; height: 100%; border: 0; background: #fff; border-radius: 4px; }
+
+/* ---- questions and how far it has got -------------------------------------------- */
+.layer { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.25); }
+.box { width: min(440px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.box h2 { margin: 0; font-size: 13.5px; }
+.box p { margin: 0; overflow-wrap: anywhere; }
+.box progress { width: 100%; }
+.box .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 860px) {
+  .filters { grid-template-columns: 140px minmax(0, 1fr) auto; gap: 6px 10px; padding: 4px 10px 8px; }
+  .range { gap: 4px; }
+  .filter input[type="datetime-local"] { padding: 4px; font-size: 12px; }
+}

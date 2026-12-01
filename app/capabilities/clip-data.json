@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "clip-data",
+  "description": "What the window that lists the clip data may do; its commands are defined in src/clip_data.rs.",
+  "windows": ["clip-data"],
+  "permissions": [
+    "core:default"
+  ]
+}

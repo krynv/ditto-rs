@@ -22,7 +22,7 @@
 
 use crate::ditto_import::{self, ImportReport};
 use crate::model::{ClipContent, ClipKind, formats, png_dimensions};
-use crate::{Error, Result, imaging, text};
+use crate::text;
 
 use super::remote::{self, MAX_FILES, MAX_HDROP_BYTES};
 use super::session::WireFormat;
@@ -34,6 +34,8 @@ pub const PNG: &str = "PNG";
 pub const CF_DIB: &str = "CF_DIB";
 pub const CF_DIBV5: &str = "CF_DIBV5";
 pub use super::remote::{CF_HDROP, REMOTE_CF_HDROP};
+pub use crate::imaging::png_to_dib;
+pub use crate::text::cf_html;
 
 /// The largest picture taken from the network or turned into a bitmap for it. A picture's
 /// size in memory is known only once its header is read, and a few hundred bytes can claim
@@ -104,6 +106,8 @@ pub fn from_wire(mut wire: Vec<WireFormat>) -> Incoming {
         }
         // Where the files are is found out here, never taken from the sender.
         REMOTE_CF_HDROP | remote::FORMAT => false,
+        // Files that are to be fetched when they are wanted do not come uninvited.
+        crate::clip_tools::file_contents::FORMAT => false,
         PNG => match png_dimensions(data) {
             Some((w, h)) if pixels_ok(w, h) => true,
             Some((w, h)) => {
@@ -177,28 +181,6 @@ fn utf16le(text: &str) -> Vec<u8> {
     text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect()
 }
 
-/// Wrap an HTML fragment as the Windows clipboard format "HTML Format" (CF_HTML).
-pub fn cf_html(fragment: &str) -> Vec<u8> {
-    const HEADER_LEN: usize = 105;
-    let header = |start_html: usize, end_html: usize, start_fragment: usize, end_fragment: usize| {
-        format!("Version:0.9\r\nStartHTML:{start_html:010}\r\nEndHTML:{end_html:010}\r\nStartFragment:{start_fragment:010}\r\nEndFragment:{end_fragment:010}\r\n")
-    };
-    // A whole document is sent as it is; a fragment gets the smallest document around it.
-    let is_document = fragment.as_bytes().windows(5).take(2048).any(|w| w.eq_ignore_ascii_case(b"<html"));
-    let (before, after) = if is_document { ("", "") } else { ("<html><body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body>\r\n</html>") };
-    let start_fragment = HEADER_LEN + before.len();
-    let end_fragment = start_fragment + fragment.len();
-    let head = header(HEADER_LEN, end_fragment + after.len(), start_fragment, end_fragment);
-    debug_assert_eq!(head.len(), HEADER_LEN);
-    let mut out = Vec::with_capacity(end_fragment + after.len() + 1);
-    out.extend_from_slice(head.as_bytes());
-    out.extend_from_slice(before.as_bytes());
-    out.extend_from_slice(fragment.as_bytes());
-    out.extend_from_slice(after.as_bytes());
-    out.push(0);
-    out
-}
-
 /// Width and height from the header of a `CF_DIB`/`CF_DIBV5` payload.
 fn dib_dimensions(dib: &[u8]) -> Option<(u32, u32)> {
     let header_size = u32::from_le_bytes(dib.get(0..4)?.try_into().ok()?);
@@ -236,44 +218,12 @@ fn dib_has_its_pixels(dib: &[u8]) -> bool {
     dib.len() as u64 >= u64::from(header_size).saturating_add(row.saturating_mul(u64::from(height)))
 }
 
-/// Convert a PNG to a Windows `CF_DIB`: a `BITMAPINFOHEADER` followed by 24-bit pixels,
-/// bottom row first. Transparent areas become white, because a bitmap of this kind has no
-/// transparency that programs agree on; the `PNG` format sent beside it keeps it.
-pub fn png_to_dib(png: &[u8]) -> Result<Vec<u8>> {
-    let (width, height) = png_dimensions(png).ok_or_else(|| Error::Invalid("not a PNG image".into()))?;
-    if !pixels_ok(width, height) {
-        return Err(Error::Invalid(format!("an image of {width} × {height} pixels is too large to send as a bitmap")));
-    }
-    let image = imaging::decode(png)?.to_rgba8();
-    let (width, height) = image.dimensions();
-    let row_len = (width as usize * 3).div_ceil(4) * 4;
-    let pixel_bytes = row_len * height as usize;
-    let mut dib = Vec::with_capacity(40 + pixel_bytes);
-    dib.extend_from_slice(&40u32.to_le_bytes()); // biSize
-    dib.extend_from_slice(&(width as i32).to_le_bytes());
-    dib.extend_from_slice(&(height as i32).to_le_bytes());
-    dib.extend_from_slice(&1u16.to_le_bytes()); // biPlanes
-    dib.extend_from_slice(&24u16.to_le_bytes()); // biBitCount
-    dib.extend_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
-    dib.extend_from_slice(&(pixel_bytes as u32).to_le_bytes()); // biSizeImage
-    dib.extend_from_slice(&[0u8; 16]); // resolution and palette: not used
-    let row_bytes = width as usize * 4;
-    for row in image.as_raw().chunks_exact(row_bytes.max(1)).rev() {
-        for pixel in row.chunks_exact(4) {
-            let alpha = u32::from(pixel[3]);
-            let over_white = |channel: u8| ((u32::from(channel) * alpha + 255 * (255 - alpha) + 127) / 255) as u8;
-            dib.extend_from_slice(&[over_white(pixel[2]), over_white(pixel[1]), over_white(pixel[0])]);
-        }
-        dib.resize(dib.len() + row_len - width as usize * 3, 0);
-    }
-    Ok(dib)
-}
-
 #[cfg(test)]
 mod tests {
     use image::{DynamicImage, Rgba, RgbaImage};
 
     use super::*;
+    use crate::imaging;
 
     fn png_of(image: RgbaImage) -> Vec<u8> {
         imaging::encode_png(&DynamicImage::ImageRgba8(image)).unwrap()

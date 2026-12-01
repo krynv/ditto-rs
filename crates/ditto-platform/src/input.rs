@@ -28,7 +28,8 @@ pub fn send_cut() -> Result<()> {
     send_with_modifier('x')
 }
 
-fn send_with_modifier(key: char) -> Result<()> {
+/// Whether keystrokes can be sent from here.
+pub(crate) fn ready_to_send() -> Result<()> {
     #[cfg(target_os = "macos")]
     if !is_main_thread() {
         return Err(PlatformError::Input("on macOS keystrokes must be sent from the main thread".into()));
@@ -39,10 +40,43 @@ fn send_with_modifier(key: char) -> Result<()> {
             "macOS has not granted Accessibility access, so the paste keystroke cannot be sent".into(),
         ));
     }
+    Ok(())
+}
+
+/// The key that has this letter, digit or sign. On a keyboard of another alphabet it is the one at
+/// its place on an American keyboard, which is the key that programs take for it there (Ditto sends
+/// `{VKEY86}`, "the base ascii value", for the same reason).
+pub(crate) fn character_key(c: char) -> Key {
+    #[cfg(target_os = "windows")]
+    if c.is_ascii_alphanumeric() {
+        return Key::Other(u32::from(c.to_ascii_uppercase()));
+    }
+    #[cfg(target_os = "macos")]
+    if let Some((_, place)) = AMERICAN_KEYS.iter().find(|(known, _)| *known == c) {
+        // One that is not found is 0, which is the place of a key too.
+        let found = |c: char| u16::try_from(Key::Unicode(c)).unwrap_or(0);
+        let here = found(c);
+        let latin = here != 0 || ['c', 'v', 'x'].into_iter().any(|letter| found(letter) != 0);
+        return Key::Other(u32::from(if latin { here } else { *place }));
+    }
+    Key::Unicode(c)
+}
+
+/// Where the keys of an American keyboard are on a Mac (`kVK_ANSI_V` and its like).
+#[cfg(target_os = "macos")]
+const AMERICAN_KEYS: [(char, u16); 48] = [
+    ('a', 0x00), ('s', 0x01), ('d', 0x02), ('f', 0x03), ('h', 0x04), ('g', 0x05), ('z', 0x06), ('x', 0x07), ('c', 0x08), ('v', 0x09), ('b', 0x0B), ('q', 0x0C),
+    ('w', 0x0D), ('e', 0x0E), ('r', 0x0F), ('y', 0x10), ('t', 0x11), ('1', 0x12), ('2', 0x13), ('3', 0x14), ('4', 0x15), ('6', 0x16), ('5', 0x17), ('=', 0x18),
+    ('9', 0x19), ('7', 0x1A), ('-', 0x1B), ('8', 0x1C), ('0', 0x1D), (']', 0x1E), ('o', 0x1F), ('u', 0x20), ('[', 0x21), ('i', 0x22), ('p', 0x23), ('l', 0x25),
+    ('j', 0x26), ('\'', 0x27), ('k', 0x28), (';', 0x29), ('\\', 0x2A), (',', 0x2B), ('/', 0x2C), ('n', 0x2D), ('m', 0x2E), ('.', 0x2F), (' ', 0x31), ('`', 0x32),
+];
+
+fn send_with_modifier(key: char) -> Result<()> {
+    ready_to_send()?;
     let mut enigo = Enigo::new(&Settings::default()).map_err(input_err)?;
     let modifier = if cfg!(target_os = "macos") { Key::Meta } else { Key::Control };
     enigo.key(modifier, Direction::Press).map_err(input_err)?;
-    let result = enigo.key(Key::Unicode(key), Direction::Click).map_err(input_err);
+    let result = enigo.key(character_key(key), Direction::Click).map_err(input_err);
     enigo.key(modifier, Direction::Release).map_err(input_err)?;
     result
 }
@@ -293,6 +327,20 @@ mod accessibility {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn every_letter_and_digit_has_one_place() {
+        let mut places: Vec<u16> = AMERICAN_KEYS.iter().map(|(_, place)| *place).collect();
+        places.sort_unstable();
+        places.dedup();
+        assert_eq!(places.len(), AMERICAN_KEYS.len());
+        for c in ('a'..='z').chain('0'..='9') {
+            assert!(AMERICAN_KEYS.iter().any(|(known, _)| *known == c), "{c}");
+        }
+        // The three of the keystrokes themselves.
+        assert!([('x', 0x07), ('c', 0x08), ('v', 0x09)].iter().all(|key| AMERICAN_KEYS.contains(key)));
+    }
 
     /// This only asks for the state of the Shift key: nothing is sent to anyone. Whatever the
     /// answer is, asking must work on every system, with or without a display.

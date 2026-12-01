@@ -13,6 +13,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
+use crate::clip_tools::file_contents::is_same_copy;
 use crate::i18n::mark;
 use crate::model::{ClipContent, ClipKind, ClipSummary, Group, formats};
 use crate::search::{CompiledSearch, SearchFields};
@@ -75,7 +76,7 @@ CREATE INDEX IF NOT EXISTS groups_parent     ON groups(parent_id);
 
 /// Clips that auto-delete may remove (Ditto `RemoveOldEntries`: no shortcut, not "never
 /// auto delete", not in a group, not sticky).
-const UNPROTECTED: &str = "hotkey IS NULL AND never_auto_delete = 0 AND group_id IS NULL \
+pub(crate) const UNPROTECTED: &str = "hotkey IS NULL AND never_auto_delete = 0 AND group_id IS NULL \
                            AND sticky_order IS NULL AND group_sticky_order IS NULL";
 
 /// Image clips whose text has not been recognised yet (`image_text`: NULL = not read,
@@ -96,6 +97,8 @@ pub enum DuplicatePolicy {
     Allow,
     /// Leave the existing clip untouched (imports).
     Skip,
+    /// Save every copy (Ditto `AllowBackToBackDuplicates`, and a copy that goes straight into a group).
+    Always,
 }
 
 #[derive(Debug, Clone)]
@@ -165,6 +168,9 @@ pub struct ListQuery<'a> {
     pub search: Option<&'a CompiledSearch>,
     pub offset: usize,
     pub limit: usize,
+    /// The starred clips, those that are never deleted automatically, of every group and whichever
+    /// list is open (Ditto: `m_bShowStarredClips`).
+    pub starred: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -219,6 +225,7 @@ pub struct ImageToRead {
 
 pub struct Store {
     conn: Connection,
+    on_added: Option<Box<dyn Fn() + Send>>,
 }
 
 impl Store {
@@ -234,8 +241,12 @@ impl Store {
     }
 
     fn init(conn: Connection) -> Result<Self> {
+        Self::init_with_journal(conn, "WAL")
+    }
+
+    pub(crate) fn init_with_journal(conn: Connection, journal: &str) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(5))?;
-        conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+        conn.pragma_update_and_check(None, "journal_mode", journal, |_| Ok(()))?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.execute_batch(SCHEMA)?;
@@ -260,7 +271,11 @@ impl Store {
         ))?;
         // Which clip each copy buffer holds (copy_buffer.rs; Ditto's `CopyBuffers` table).
         conn.execute_batch(crate::copy_buffer::TABLE)?;
-        Ok(Self { conn })
+        // "Hotkey available globally" of a clip (NULL: from before there was a choice, so it is), and
+        // the hot keys of groups.
+        ensure_column(&conn, "clips", "hotkey_global", "INTEGER")?;
+        conn.execute_batch(crate::hotkey_extras::TABLE)?;
+        Ok(Self { conn, on_added: None })
     }
 
     /// Raw connection access for advanced callers (backups, tests).
@@ -297,11 +312,12 @@ impl Store {
                     })
                     .optional()?;
                 if let Some((id, top_hash)) = top {
-                    if top_hash == hash && load_content(&self.conn, id)? == *content {
+                    if top_hash == hash && is_same_copy(load_content(&self.conn, id)?, content) {
                         return Ok(AddOutcome::Duplicate(id));
                     }
                 }
             }
+            DuplicatePolicy::Always => {}
         }
 
         let thumbnail = content.png().and_then(|png| match imaging::thumbnail_png(png, THUMB_MAX_W, THUMB_MAX_H) {
@@ -350,7 +366,17 @@ impl Store {
         let id = tx.last_insert_rowid();
         insert_formats(&tx, id, content)?;
         tx.commit()?;
+        // Not for what is brought over from another history as a whole.
+        if let (Some(told), false) = (&self.on_added, opts.duplicates == DuplicatePolicy::Skip) {
+            told();
+        }
         Ok(AddOutcome::Inserted(id))
+    }
+
+    /// Have `told` called whenever a clip is added, while the history is in use: it must not look
+    /// into it (Ditto: the end of `CClip::AddToDB`).
+    pub fn on_added(&mut self, told: impl Fn() + Send + 'static) {
+        self.on_added = Some(Box::new(told));
     }
 
     // ---- reading -------------------------------------------------------------------
@@ -372,6 +398,7 @@ impl Store {
         sql.push_str(" FROM clips c");
         let mut args: Vec<Value> = Vec::new();
         match q.scope {
+            _ if q.starred => sql.push_str(" WHERE c.never_auto_delete <> 0 ORDER BY c.sticky_order DESC, c.clip_order DESC"),
             ListScope::Main => {
                 if !q.include_grouped {
                     sql.push_str(" WHERE c.group_id IS NULL");
@@ -429,7 +456,7 @@ impl Store {
 
     /// The id at `position` (0-based) of a list, for "paste position N" hotkeys.
     pub fn clip_at(&self, scope: ListScope, include_grouped: bool, position: usize) -> Result<Option<i64>> {
-        let page = self.list(&ListQuery { scope, include_grouped, search: None, offset: position, limit: 1 })?;
+        let page = self.list(&ListQuery { scope, include_grouped, offset: position, limit: 1, ..Default::default() })?;
         Ok(page.items.first().map(|c| c.id))
     }
 
@@ -934,7 +961,7 @@ fn find_duplicate(conn: &Connection, hash: i64, content: &ClipContent) -> Result
     let mut stmt = conn.prepare("SELECT id FROM clips WHERE hash = ?1 ORDER BY clip_order DESC")?;
     let ids: Vec<i64> = stmt.query_map([hash], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     for id in ids {
-        if load_content(conn, id)? == *content {
+        if is_same_copy(load_content(conn, id)?, content) {
             return Ok(Some(id));
         }
     }
@@ -956,6 +983,7 @@ fn bump_counter(conn: &Connection, key: &str) -> Result<()> {
          ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)",
         [key],
     )?;
+    crate::statistics::bump_trip(conn, key)?;
     Ok(())
 }
 
@@ -1157,7 +1185,7 @@ mod tests {
         let (a, b, c) = (add(&mut s, "a"), add(&mut s, "b"), add(&mut s, "c"));
         s.move_to_group(&[a, b, c], Some(work)).unwrap();
         let in_group = |s: &Store| -> Vec<i64> {
-            s.list(&ListQuery { scope: ListScope::Group(work), include_grouped: true, search: None, offset: 0, limit: 9 }).unwrap().items.iter().map(|i| i.id).collect()
+            s.list(&ListQuery { scope: ListScope::Group(work), include_grouped: true, limit: 9, ..Default::default() }).unwrap().items.iter().map(|i| i.id).collect()
         };
         assert_eq!((main_ids(&s), in_group(&s)), (vec![c, b, a], vec![c, b, a]));
         s.mark_pasted(&[a], true, true).unwrap();

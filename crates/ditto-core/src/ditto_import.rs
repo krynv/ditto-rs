@@ -25,6 +25,8 @@ use std::path::Path;
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
+use crate::hotkey_extras::GroupHotkeys;
+use crate::clip_tools::file_contents;
 use crate::i18n::{Message, mark};
 use crate::model::{ClipContent, ClipKind, formats};
 use crate::store::{AddOptions, AddOutcome, DuplicatePolicy, ListScope, StickyOp, Store};
@@ -76,6 +78,22 @@ struct MainRow {
     global_shortcut: Option<i64>,
     last_paste: Option<i64>,
     sticky: Option<f64>,
+    move_shortcut: Option<i64>,
+    global_move_shortcut: Option<i64>,
+}
+
+fn is_on(flag: Option<i64>) -> bool {
+    flag.unwrap_or(0) != 0
+}
+
+impl MainRow {
+    /// Of a group: the hot key that opens it and the one that saves the selection into it.
+    fn group_hotkeys(&self) -> Option<GroupHotkeys> {
+        let accelerator = |key: Option<i64>| key.and_then(|s| hotkey_from_windows(s as u32));
+        let (hotkey, move_hotkey) = (accelerator(self.shortcut), accelerator(self.move_shortcut));
+        let any = hotkey.is_some() || move_hotkey.is_some();
+        any.then(|| GroupHotkeys { hotkey, hotkey_global: is_on(self.global_shortcut), move_hotkey, move_global: is_on(self.global_move_shortcut) })
+    }
 }
 
 pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> Result<ImportReport> {
@@ -92,7 +110,7 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
         if columns.contains(&name.to_ascii_lowercase()) { name.to_string() } else { format!("NULL AS {name}") }
     };
     let select = format!(
-        "SELECT lID, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} FROM Main",
+        "SELECT lID, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {} FROM Main",
         col("lDate"),
         col("mText"),
         col("lShortCut"),
@@ -103,6 +121,8 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
         col("lastPasteDate"),
         col("stickyClipOrder"),
         col("bIsGroup"),
+        col("MoveToGroupShortCut"),
+        col("GlobalMoveToGroupShortCut"),
     );
     let order = if columns.contains("cliporder") { "COALESCE(clipOrder, lID)" } else { "lID" };
 
@@ -125,6 +145,8 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
                     global_shortcut: r.get(7)?,
                     last_paste: r.get(8)?,
                     sticky: r.get(9)?,
+                    move_shortcut: r.get(11)?,
+                    global_move_shortcut: r.get(12)?,
                 },
                 is_group,
             ));
@@ -152,6 +174,11 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
                         Ok(new_id) => {
                             group_map.insert(g.id, new_id);
                             report.groups_imported += 1;
+                            if let Some(hotkeys) = g.group_hotkeys().filter(|_| opts.import_hotkeys) {
+                                if let Err(e) = store.set_group_hotkeys(new_id, &hotkeys) {
+                                    report.error(format!("hotkeys of group {}: {e}", g.id));
+                                }
+                            }
                         }
                         Err(e) => report.error(format!("group {}: {e}", g.id)),
                     }
@@ -210,9 +237,9 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
                 if let Some(order) = row.sticky.filter(|s| *s != INVALID_STICKY) {
                     sticky.push((id, order));
                 }
-                if opts.import_hotkeys && row.global_shortcut.unwrap_or(0) != 0 {
+                if opts.import_hotkeys {
                     if let Some(hotkey) = row.shortcut.and_then(|s| hotkey_from_windows(s as u32)) {
-                        if let Err(e) = store.set_hotkey(id, Some(&hotkey)) {
+                        if let Err(e) = store.set_clip_hotkey(id, Some(&hotkey), is_on(row.global_shortcut)) {
                             report.error(format!("hotkey of clip {}: {e}", row.id));
                         }
                     }
@@ -278,6 +305,8 @@ pub fn convert_formats(data: &[(String, Vec<u8>)], report: &mut ImportReport) ->
                 }
             }
             crate::net::remote::REMOTE_CF_HDROP => remote_marker = Some(bytes.as_slice()),
+            // Files that Ditto has been told to keep, one for each such format.
+            file_contents::FORMAT => content.add_kept_files(file_contents::from_ditto(bytes).as_slice()),
             _ => {
                 crate::custom_formats::keep(&mut content, name, bytes);
             }
@@ -501,6 +530,7 @@ mod tests {
         let hello = &page.items[3];
         assert_eq!(hello.hotkey.as_deref(), Some("Ctrl+Digit1"));
         assert!(hello.never_auto_delete);
+        assert!(store.clip_hotkey_is_global(hello.id).unwrap());
         assert_eq!(hello.quick_paste_text.as_deref(), Some("hi"));
         assert_eq!(hello.created_at, 1_700_000_000_000);
         assert_eq!(hello.last_used_at, 1_700_000_100_000);
@@ -530,6 +560,40 @@ mod tests {
         let again = import_ditto_db(&path, &mut store, &ImportOptions { import_groups: false, ..Default::default() }).unwrap();
         assert_eq!(again.clips_imported, 0);
         assert_eq!(again.duplicates_skipped, 6);
+    }
+
+    #[test]
+    fn hot_keys_come_over_as_they_are_in_ditto() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Ditto.db");
+        make_ditto_db(&path);
+        let ditto = Connection::open(&path).unwrap();
+        // "Bold" has one for the window only (with no flag at all). "Work" is opened by one that works
+        // everywhere and saved into by one for the window, "Snippets" the other way round.
+        ditto.execute_batch(&format!(
+            "UPDATE Main SET lShortCut = {f8}, globalShortCut = NULL WHERE lID = 11;
+             UPDATE Main SET lShortCut = {f9}, globalShortCut = 1, MoveToGroupShortCut = {alt_f9} WHERE lID = 1;
+             UPDATE Main SET MoveToGroupShortCut = {alt_f8}, GlobalMoveToGroupShortCut = 1 WHERE lID = 2;",
+            f8 = 0x77, f9 = 0x78, alt_f8 = (0x04 << 8) | 0x77, alt_f9 = (0x04 << 8) | 0x78,
+        ))
+        .unwrap();
+        let import = |import_hotkeys: bool| {
+            let mut store = Store::open_in_memory().unwrap();
+            let report = import_ditto_db(&path, &mut store, &ImportOptions { import_hotkeys, ..Default::default() }).unwrap();
+            assert!(report.errors.is_empty(), "{:?}", report.errors);
+            store
+        };
+        let store = import(true);
+        let group = |name: &str| store.group_hotkeys(store.groups().unwrap().iter().find(|g| g.name == name).unwrap().id).unwrap();
+        assert_eq!(group("Work"), GroupHotkeys { hotkey: Some("F9".into()), hotkey_global: true, move_hotkey: Some("Alt+F9".into()), move_global: false });
+        assert_eq!(group("Snippets"), GroupHotkeys { hotkey: None, hotkey_global: false, move_hotkey: Some("Alt+F8".into()), move_global: true });
+        let clips: Vec<(String, bool)> = store.stored_hotkeys().unwrap().into_iter().filter(|h| h.of == crate::hotkey_extras::HotkeyOf::Clip).map(|h| (h.accelerator, h.global)).collect();
+        assert_eq!(clips, vec![("Ctrl+Digit1".to_string(), true), ("F8".to_string(), false)]);
+        assert!(import(false).stored_hotkeys().unwrap().is_empty());
+
+        // An older Ditto knew of no hot keys of groups.
+        ditto.execute_batch("ALTER TABLE Main DROP COLUMN MoveToGroupShortCut; ALTER TABLE Main DROP COLUMN GlobalMoveToGroupShortCut;").unwrap();
+        assert_eq!(import(true).stored_hotkeys().unwrap().len(), 3);
     }
 
     #[test]

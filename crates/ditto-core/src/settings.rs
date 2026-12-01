@@ -28,8 +28,8 @@ impl Default for CaptureFormats {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PopupPosition {
-    /// Ditto's default is "At Caret"; reading the text caret is not portable, so the
-    /// mouse cursor is our default.
+    /// Ditto's default is "At Caret" (`window.at_caret`). The text caret cannot be found
+    /// everywhere, so the mouse cursor is our default.
     #[default]
     AtCursor,
     AtPreviousPosition,
@@ -165,6 +165,18 @@ pub struct Settings {
     /// The shortcuts of the quick-paste window that were changed (Ditto: Options → Quick Paste
     /// Keyboard).
     pub quick_paste_keyboard: crate::quick_paste_keyboard::QuickPasteKeyboard,
+    /// What is kept of a copy and how a paste is sent (Ditto: Advanced options).
+    #[serde(deserialize_with = "crate::copy_paste::lenient")]
+    pub copy_paste: crate::copy_paste::CopyPasteSettings,
+    /// More hot keys, and the mouse clicks among those shortcuts.
+    pub hotkeys_more: crate::hotkey_extras::HotkeyExtras,
+    /// Dragging clips out of the window and importing the contents of files.
+    pub clip_tools: crate::clip_tools::ClipToolsSettings,
+    /// The description window, the editors and the place of the database (Ditto: the description
+    /// window's menu, the editor's check box, Advanced, Database Path).
+    pub viewer: crate::viewer::ViewerSettings,
+    /// How the quick-paste window looks, where it opens and what becomes of it when it is left.
+    pub window: crate::window_look::WindowSettings,
 }
 
 impl Default for Settings {
@@ -224,6 +236,11 @@ impl Default for Settings {
             network: crate::net::NetworkSettings::default(),
             scripts: Default::default(),
             quick_paste_keyboard: Default::default(),
+            copy_paste: Default::default(),
+            hotkeys_more: Default::default(),
+            clip_tools: Default::default(),
+            viewer: Default::default(),
+            window: Default::default(),
         }
     }
 }
@@ -279,6 +296,10 @@ impl Settings {
         self.network.normalize();
         self.scripts.normalize();
         self.quick_paste_keyboard.normalize();
+        self.copy_paste.normalize();
+        self.hotkeys_more.normalize();
+        self.viewer.normalize();
+        self.window.normalize();
     }
 
     /// Whether a copy made in `app` should be saved (Ditto `CopyAppInclude`/`CopyAppExclude`).

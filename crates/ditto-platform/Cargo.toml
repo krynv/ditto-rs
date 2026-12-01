@@ -45,7 +45,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# WinRT text recognition (ocr.rs); the same version Tauri uses.
+# WinRT text recognition (ocr.rs), OLE for dragging (drag) and the text caret (caret.rs); the same version Tauri uses.
 windows = { version = "0.62", features = [
     "Foundation_Collections",
     "Globalization",
@@ -53,7 +53,20 @@ windows = { version = "0.62", features = [
     "Media_Ocr",
     "System_UserProfile",
     "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
 ] }
+# What `windows::core::implement` writes names this crate.
+windows-core = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 clipboard-rs = { version = "0.3.5", features = ["wayland"] }

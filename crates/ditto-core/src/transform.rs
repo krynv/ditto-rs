@@ -8,6 +8,8 @@ use std::hash::{BuildHasher, Hasher};
 
 use serde::{Deserialize, Serialize};
 
+use crate::slugify::slugify;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextTransform {
@@ -97,6 +99,11 @@ impl TextTransform {
             TextTransform::Slugify => slugify(input, "-"),
             TextTransform::PosixifyPaths => posixify(input),
         }
+    }
+
+    /// The same with the separator that the options have for a slug (Ditto: `SlugifySeparator`).
+    pub fn apply_with(self, input: &str, slug_separator: &str) -> String {
+        if self == TextTransform::Slugify { slugify(input, slug_separator) } else { self.apply(input) }
     }
 }
 
@@ -253,68 +260,6 @@ fn typoglycemia(input: &str, rng: &mut Rng) -> String {
         .join(" ")
 }
 
-fn transliterate(c: char) -> Option<&'static str> {
-    Some(match c {
-        'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ą' | 'Ă' => "A",
-        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ą' | 'ă' => "a",
-        'Æ' => "AE",
-        'æ' => "ae",
-        'Ç' | 'Ć' | 'Č' => "C",
-        'ç' | 'ć' | 'č' => "c",
-        'Ď' | 'Đ' | 'Ð' => "D",
-        'ď' | 'đ' | 'ð' => "d",
-        'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ę' | 'Ě' => "E",
-        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ę' | 'ě' => "e",
-        'Ğ' => "G",
-        'ğ' => "g",
-        'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' | 'İ' => "I",
-        'ì' | 'í' | 'î' | 'ï' | 'ī' | 'ı' => "i",
-        'Ł' | 'Ľ' | 'Ĺ' => "L",
-        'ł' | 'ľ' | 'ĺ' => "l",
-        'Ñ' | 'Ń' | 'Ň' => "N",
-        'ñ' | 'ń' | 'ň' => "n",
-        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ő' | 'Ø' | 'Ō' => "O",
-        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ő' | 'ø' | 'ō' => "o",
-        'Œ' => "OE",
-        'œ' => "oe",
-        'Ř' | 'Ŕ' => "R",
-        'ř' | 'ŕ' => "r",
-        'Ś' | 'Š' | 'Ş' | 'Ș' => "S",
-        'ś' | 'š' | 'ş' | 'ș' => "s",
-        'ß' => "ss",
-        'ẞ' => "SS",
-        'Ť' | 'Ţ' | 'Ț' => "T",
-        'ť' | 'ţ' | 'ț' => "t",
-        'Þ' => "TH",
-        'þ' => "th",
-        'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ű' | 'Ū' | 'Ů' => "U",
-        'ù' | 'ú' | 'û' | 'ü' | 'ű' | 'ū' | 'ů' => "u",
-        'Ý' | 'Ÿ' => "Y",
-        'ý' | 'ÿ' => "y",
-        'Ź' | 'Ž' | 'Ż' => "Z",
-        'ź' | 'ž' | 'ż' => "z",
-        _ => return None,
-    })
-}
-
-/// Ditto's Slugify: transliterate common Latin letters, lower-case, and join the remaining
-/// alphanumeric runs with `separator`.
-pub fn slugify(input: &str, separator: &str) -> String {
-    let mut ascii = String::with_capacity(input.len());
-    for c in input.chars() {
-        match transliterate(c) {
-            Some(s) => ascii.push_str(s),
-            None => ascii.push(c),
-        }
-    }
-    let lower = ascii.to_lowercase();
-    lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(separator)
-}
-
 /// Expand Ditto's multi-paste separator tokens (`[LF]`, `[CR]`, `[TAB]`; default `[LF]`).
 pub fn expand_separator(sep: &str) -> String {
     sep.replace("[LF]", LINE_ENDING).replace("[CR]", "\r").replace("[TAB]", "\t")
@@ -347,9 +292,13 @@ mod tests {
     }
 
     #[test]
-    fn slugify_transliterates() {
-        assert_eq!(Slugify.apply("Ça va? Größe & Œuvre -- 2024!"), "ca-va-grosse-oeuvre-2024");
-        assert_eq!(slugify("  --  ", "-"), "");
+    fn a_slug_has_the_separator_of_the_options() {
+        assert_eq!(Slugify.apply("Ça va? Größe & Œuvre -- 2024!"), "ca-va-grosse-and-oeuvre-2024");
+        assert_eq!(Slugify.apply_with("One Two", "_"), "one_two");
+        assert_eq!(Slugify.apply_with("One Two", ""), "onetwo");
+        for t in TextTransform::ALL.into_iter().filter(|t| !matches!(t, Slugify | Typoglycemia | AddCurrentTime)) {
+            assert_eq!(t.apply_with("One Two", "_"), t.apply("One Two"), "{t:?} has none");
+        }
     }
 
     #[test]

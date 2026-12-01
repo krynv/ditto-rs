@@ -1,0 +1,27 @@
+/* The hot keys of clips and groups, the list of those that are global, and the clicks among the
+   shortcuts (hotkey_extras.js, global_hotkeys.js). Sizes follow the text and everything wraps, so
+   that it works in a narrow window and at every interface size. */
+
+/* A hot key and whether it works everywhere, in a dialog (common.js: hotkeyField). */
+.hotkey-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.hotkey-field .hotkey-input:not(.recording) { color: var(--text); }
+.hotkey-field .check { color: var(--text); }
+.properties { display: flex; flex-direction: column; gap: 10px; }
+
+/* One press of a shortcut: what it is, the key if it is one, and what is held down with a click. */
+.press-field { flex: 1 1 9em; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.press-field select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.press-field .hotkey-input { flex: 1 1 8em; min-width: 0; }
+.click-modifiers { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+
+/* The window of the global hot keys (Ditto: "Global Hot Keys"). */
+.global-hotkeys { display: flex; flex-direction: column; gap: 10px; height: 100vh; padding: 12px; }
+.global-hotkeys .rows { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.global-hotkeys .rows:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.global-hotkeys table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.global-hotkeys th, .global-hotkeys td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: baseline; }
+.global-hotkeys th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 600; }
+.global-hotkeys td:first-child { width: 60%; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* What could not be had is said in words; the colour only underlines it. */
+.global-hotkeys .failed { color: var(--danger); font-weight: 600; }
+.global-hotkeys .actions { display: flex; justify-content: flex-end; }

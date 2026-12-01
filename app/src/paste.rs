@@ -4,6 +4,8 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use ditto_core::copy_buffer::BufferAction;
+use ditto_core::copy_paste::SpecialPaste;
 use ditto_core::i18n::Translator;
 use ditto_core::model::ClipContent;
 use ditto_core::settings::Settings;
@@ -15,7 +17,6 @@ use ditto_platform::input;
 use serde::Deserialize;
 use tauri::AppHandle;
 
-use crate::popup;
 use crate::state::{emit_clips_changed, state};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -34,10 +35,15 @@ pub struct PasteRequest {
     pub plain_text: bool,
     /// A Special Paste text transform.
     pub transform: Option<TextTransform>,
+    /// "Paste new Guid" and "Paste as Image".
+    pub special: Option<SpecialPaste>,
     /// "Multiple Images Horizontally/Vertically".
     pub combine_images: Option<Combine>,
     /// "Paste, Don't Change Clip Order".
     pub keep_order: bool,
+    /// Whether the clips move to the top, if that is not for the option of pastes to say: Ctrl+C in
+    /// the list has one of its own.
+    pub move_to_top: Option<bool>,
     /// Override "send paste after selection" (false = only load the clipboard).
     pub send_paste: Option<bool>,
     /// The request comes from the quick-paste window (hide it and restore focus).
@@ -59,8 +65,18 @@ pub fn build_content(store: &Store, settings: &Settings, req: &PasteRequest) -> 
 }
 
 /// The same, of clips that have been read from the history.
-pub fn combine(mut contents: Vec<ClipContent>, settings: &Settings, req: &PasteRequest) -> Result<ClipContent, String> {
+pub fn combine(contents: Vec<ClipContent>, settings: &Settings, req: &PasteRequest) -> Result<ClipContent, String> {
+    match req.special {
+        // Nothing of the clips is in it.
+        Some(SpecialPaste::NewGuid) => Ok(SpecialPaste::NewGuid.apply(ClipContent::new())),
+        Some(special) => together(contents, settings, req).map(|content| special.apply(content)),
+        None => together(contents, settings, req),
+    }
+}
+
+fn together(mut contents: Vec<ClipContent>, settings: &Settings, req: &PasteRequest) -> Result<ClipContent, String> {
     let tr = Translator::new(&settings.language);
+    crate::clip_tools::put_back_files(&mut contents, req);
     if let Some(direction) = req.combine_images {
         let pngs: Vec<&[u8]> = contents.iter().filter_map(ClipContent::png).collect();
         if pngs.is_empty() {
@@ -90,7 +106,7 @@ pub fn combine(mut contents: Vec<ClipContent>, settings: &Settings, req: &PasteR
     }
     let mut text = texts.join(&transform::expand_separator(&settings.multi_paste_separator));
     if let Some(t) = req.transform {
-        text = t.apply(&text);
+        text = t.apply_with(&text, &settings.copy_paste.slugify_separator);
     }
     Ok(ClipContent::from_text(text))
 }
@@ -108,7 +124,7 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
 
     let target = if req.from_popup { st.lock_previous_window().clone() } else { None };
     if req.from_popup {
-        popup::hide(app);
+        crate::window_look::pasted(app);
     }
     if req.send_paste.unwrap_or(settings.paste_after_selection) {
         send_paste_to(app, target, settings.paste_delay_ms);
@@ -116,15 +132,20 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the clips of a paste move to the top of the list.
+fn moves_to_top(settings: &Settings, req: &PasteRequest) -> bool {
+    req.move_to_top.unwrap_or(settings.move_to_top_on_paste && !req.keep_order)
+}
+
 /// The paste as far as the clipboard and the history are concerned.
 pub fn put_on_clipboard(app: &AppHandle, settings: &Settings, req: &PasteRequest, content: ClipContent) -> Result<(), String> {
     let st = state(app);
     // As in Ditto, a paste script sees the clip last, after any other Special Paste change.
     let content = crate::scripts::on_paste(app, settings, req.script.as_deref(), content)?;
-    clipboard::write(&content).map_err(|e| e.to_string())?;
+    crate::copy_paste::write(settings, req.ids.len(), &content)?;
     {
         let mut store = st.store();
-        let move_to_top = settings.move_to_top_on_paste && !req.keep_order;
+        let move_to_top = moves_to_top(settings, req);
         if let Err(e) = store.mark_pasted(&req.ids, move_to_top, req.from_group) {
             log::warn!("could not update the clips {:?}: {e}", req.ids);
         }
@@ -184,14 +205,10 @@ pub fn send_paste_to(app: &AppHandle, target: Option<ForeignWindow>, delay_ms: u
             log::debug!("modifier keys still held; pasting anyway");
         }
         std::thread::sleep(Duration::from_millis(delay_ms));
-        let sent = app.run_on_main_thread(|| {
-            log::debug!("sending the paste keystroke");
-            if let Err(e) = input::send_paste() {
-                log::warn!("could not send the paste keystroke: {e}");
-            }
-        });
-        if let Err(e) = sent {
-            log::warn!("could not schedule the paste keystroke: {e}");
+        // Some programs have keystrokes of their own.
+        let program = target.and_then(|t| t.app_name).or_else(focus::foreground_app_name);
+        if let Err(e) = crate::copy_paste::send(&app, BufferAction::Paste, program.as_deref()) {
+            log::warn!("could not send the paste keystroke: {e}");
         }
     });
 }
@@ -255,6 +272,59 @@ mod tests {
         let upper = PasteRequest { ids: ui_order, transform: Some(TextTransform::UpperCase), ..Default::default() };
         assert_eq!(build_content(&store, &s, &upper).unwrap().text().unwrap(), "THIRD, SECOND, FIRST");
         assert!(build_content(&store, &s, &PasteRequest::default()).is_err());
+    }
+
+    #[test]
+    fn a_slug_is_made_with_the_separator_of_the_options() {
+        let (store, ids) = setup();
+        let mut s = Settings::default();
+        let slug = PasteRequest { ids: vec![ids[1], ids[0]], transform: Some(TextTransform::Slugify), ..Default::default() };
+        assert_eq!(build_content(&store, &s, &slug).unwrap().text().unwrap(), "first-second");
+        s.copy_paste.slugify_separator = "_".into();
+        assert_eq!(build_content(&store, &s, &slug).unwrap().text().unwrap(), "first_second");
+    }
+
+    #[test]
+    fn a_new_guid_is_pasted_whatever_is_selected_and_a_picture_for_its_path() {
+        let mut store = Store::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("picture.png");
+        let picture = include_bytes!("../../crates/ditto-platform/tests/fixtures/ocr-sample.png").to_vec();
+        std::fs::write(&path, &picture).unwrap();
+        let mut add = |content: ClipContent| store.add_clip(&content, &AddOptions::default()).unwrap().id();
+        let named = add(ClipContent::from_text(path.display().to_string()));
+        let text = add(ClipContent::from_text("just text"));
+        let image = add(ClipContent::from_png(picture.clone()));
+        let other = add(ClipContent::from_png(imaging::combine_png(&[&picture, &picture], true).unwrap()));
+        let s = Settings::default();
+        let paste = |ids: &[i64], special| build_content(&store, &s, &PasteRequest { ids: ids.to_vec(), special: Some(special), ..Default::default() });
+        for ids in [&[text][..], &[image], &[text, named], &[image, other]] {
+            let guid = paste(ids, SpecialPaste::NewGuid).unwrap();
+            assert_eq!((guid.format_names(), guid.text().unwrap().len()), (vec!["text".to_string()], 36), "{ids:?}");
+        }
+        assert!(paste(&[], SpecialPaste::NewGuid).is_err(), "Ditto wants a clip to be selected");
+        assert_ne!(paste(&[text], SpecialPaste::NewGuid).unwrap(), paste(&[text], SpecialPaste::NewGuid).unwrap());
+        assert_eq!(paste(&[named], SpecialPaste::AsImage).unwrap(), ClipContent::from_png(picture.clone()));
+        assert_eq!(paste(&[text], SpecialPaste::AsImage).unwrap(), ClipContent::from_text("just text"));
+        assert_eq!(paste(&[image], SpecialPaste::AsImage).unwrap(), ClipContent::from_png(picture));
+        // Two texts are no path and are pasted as two texts.
+        assert!(paste(&[text, named], SpecialPaste::AsImage).unwrap().text().unwrap().ends_with("just text"));
+    }
+
+    #[test]
+    fn ctrl_c_has_an_option_of_its_own_for_the_order() {
+        let moves = |on_paste, req: &PasteRequest| moves_to_top(&Settings { move_to_top_on_paste: on_paste, ..Settings::default() }, req);
+        assert!(moves(true, &PasteRequest::default()) && !moves(false, &PasteRequest::default()));
+        assert!(!moves(true, &PasteRequest { keep_order: true, ..Default::default() }));
+        for on_paste in [false, true] {
+            assert!(moves(on_paste, &PasteRequest { move_to_top: Some(true), ..Default::default() }));
+            assert!(!moves(on_paste, &PasteRequest { move_to_top: Some(false), ..Default::default() }));
+        }
+        // What the window sends has neither of the two.
+        let sent: PasteRequest = serde_json::from_str(r#"{"ids": [1], "special": null, "keep_order": false}"#).unwrap();
+        assert_eq!((sent.special, sent.move_to_top), (None, None));
+        let guid: PasteRequest = serde_json::from_str(r#"{"ids": [1], "special": "new_guid"}"#).unwrap();
+        assert_eq!(guid.special, Some(SpecialPaste::NewGuid));
     }
 
     #[test]

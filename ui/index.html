@@ -8,6 +8,12 @@
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="qr.css">
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="hotkey_extras.css">
+  <link rel="stylesheet" href="clip_tools.css">
+  <link rel="stylesheet" href="editor-tabs.css">
+  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="clip-formats.css">
+  <link rel="stylesheet" href="window_look.css">
 </head>
 <body>
   <div id="app" class="popup">
@@ -35,6 +41,7 @@
         <div id="preview-tabs" class="tabs" role="tablist"></div>
         <span class="spacer"></span>
         <span id="preview-meta" class="muted preview-meta"></span>
+        <button id="preview-options" class="icon-button" title="Description Options" data-i18n-title aria-haspopup="menu"></button>
         <button id="preview-close" class="icon-button" title="Close (F3 or Esc)" data-i18n-title></button>
       </div>
       <div id="preview-body" class="preview-body"></div>
@@ -51,7 +58,15 @@
   <script src="friends.js"></script>
   <script src="scripts.js"></script>
   <script src="import_export.js"></script>
+  <script src="database.js"></script>
   <script src="editor.js"></script>
+  <script src="hotkey_extras.js"></script>
+  <script src="clip_tools.js"></script>
+  <script src="editor-tabs.js"></script>
+  <script src="viewer.js"></script>
+  <script src="clip-formats.js"></script>
+  <script src="swatches.js"></script>
+  <script src="window_look.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

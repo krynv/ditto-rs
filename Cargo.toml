@@ -26,7 +26,8 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 gethostname = "1"
 getrandom = "0.4"
 if-addrs = "0.15"
-image = { version = "0.25", default-features = false, features = ["png", "bmp"] }
+# jpeg, tiff and ico: the files that "Paste as Image" reads. Already built: clipboard-rs uses them.
+image = { version = "0.25", default-features = false, features = ["png", "bmp", "jpeg", "tiff", "ico"] }
 log = "0.4"
 qrcodegen = "1.8"
 regex = "1"

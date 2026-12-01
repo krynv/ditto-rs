@@ -48,6 +48,23 @@
       "reason": "Three files took \"draw\" for something else: \"add\", \"insert\" and \"extract RTF text\". It shows the formatting in the list."
     },
     {
+      "source": "Save Multi-Pastes",
+      "languages": [
+        "he",
+        "nl",
+        "tr",
+        "uk"
+      ],
+      "reason": "The Dutch file says \"paste several selected clips at the same time\" and the Turkish one \"multiple paste\": neither says that something is saved. The Hebrew and Ukrainian ones speak of pastes that are repeated, not of several clips pasted together."
+    },
+    {
+      "source": "Send custom strokes Per Application",
+      "languages": [
+        "ja"
+      ],
+      "reason": "In Ditto this is a link to a page of help, and the Japanese item says so: \"how to change the keys by program (in English)\". Here it is the heading of the keys themselves."
+    },
+    {
       "source": "Slugify",
       "languages": [
         "de",
@@ -1270,6 +1287,71 @@
         "zh-Hant"
       ],
       "reason": "pt-BR: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Global HotKeys",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Keyboard Shortcut",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Mouse Click",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "[Always on top]",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Always on top",
+      "languages": [
+        "el"
+      ],
+      "reason": "The Greek item has the keys of another command in it ('Ctrl-Space')."
+    },
+    {
+      "source": "Database Path",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Environment Variables",
+      "languages": [
+        "ja",
+        "zh-Hant"
+      ],
+      "reason": "The Japanese item says \"(web)\" after it, and the Traditional Chinese file holds this text in simplified characters."
+    },
+    {
+      "source": "Restore Database",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "The Traditional Chinese file holds this text in simplified characters, taken over from the other file."
+    },
+    {
+      "source": "Toggle Description Word Wrap",
+      "languages": [
+        "ja",
+        "zh-Hant"
+      ],
+      "reason": "The Japanese item asks in brackets whether it is void, and the Traditional Chinese file holds this text in simplified characters."
     }
   ],
   "not_from": [
@@ -1327,6 +1409,11 @@
       "source": "days",
       "ditto": "Days",
       "reason": "The unit after the number of \"Paste entries expire after\", which is Ditto's \"Paste Entries Expire after [n] Days\"; ours is in small letters like the other units on the page."
+    },
+    {
+      "source": "Restore Database",
+      "ditto": "Restore Dastabase",
+      "reason": "The same entry of the tray menu: Ditto's files spell it wrongly there."
     }
   ]
 }

@@ -1027,6 +1027,7 @@ dependencies = [
  "rustix",
  "thiserror 2.0.21",
  "windows 0.62.2",
+ "windows-core 0.62.2",
  "windows-sys 0.61.2",
  "x11rb",
 ]
@@ -1043,7 +1044,9 @@ dependencies = [
  "ditto-platform",
  "env_logger",
  "global-hotkey",
+ "gtk",
  "log",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "sha2 0.11.0",

@@ -1,5 +1,6 @@
 //! Global hotkeys (Ditto: `CHotKeys`): open the window, text-only paste, paste positions
-//! 1–10 ("Global Hot Keys for Last Ten Items Copied") and per-clip hotkeys.
+//! 1–10 ("Global Hot Keys for Last Ten Items Copied") and per-clip hotkeys. What the others do is
+//! in their own files (`hotkey_extras.rs`, `copy_buffers.rs`); all of them are registered here.
 //!
 //! Uses the `global-hotkey` crate directly (0.10 recognises ISO keys such as
 //! `IntlBackslash`, which tauri-plugin-global-shortcut's pinned 0.8 rejects). macOS requires
@@ -34,6 +35,12 @@ pub enum HotkeyAction {
     PasteClip(i64),
     /// The Copy, Paste or Cut hot key of a copy buffer (0-based).
     CopyBuffer(usize, ditto_core::copy_buffer::BufferAction),
+    /// Save what is on the clipboard, or what is copied first.
+    SaveClipboard,
+    CopyAndSaveClipboard,
+    /// A group's: open it, or save the selection straight into it.
+    OpenGroup(i64),
+    SaveToGroup(i64),
 }
 
 /// How often a hotkey that another program has is asked for again.
@@ -253,28 +260,32 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
     // The names the problems are reported under, in the user's language.
     let tr = crate::i18n::translator(app);
 
+    // In the order in which Ditto makes them, which is that of its list of them.
     let mut wanted: Vec<(String, HotkeyAction, String)> = Vec::new();
+    let [second, third, save, copy_and_save] = crate::hotkey_extras::global_hotkeys(&settings, &tr);
     wanted.push((settings.hotkey_activate.clone(), HotkeyAction::ShowPopup, tr.t("Open Ditto-RS").into()));
-    wanted.push((settings.hotkey_text_only_paste.clone(), HotkeyAction::TextOnlyPaste, tr.t("Text Only Paste").into()));
+    wanted.extend([second, third]);
     for (i, hk) in settings.position_hotkeys.iter().enumerate() {
         // Ditto's own ten labels, so that its translations of them apply.
         let label = POSITIONS.get(i).map_or_else(|| format!("Position {}", i + 1), |english| tr.t(english).to_string());
         wanted.push((hk.clone(), HotkeyAction::PastePosition(i), label));
     }
     wanted.extend(crate::copy_buffers::global_hotkeys(&settings));
-    match st.store().hotkey_clips() {
-        Ok(clips) => wanted.extend(clips.into_iter().map(|(id, hk)| (hk, HotkeyAction::PasteClip(id), tr.t_with("Clip {id}", &[("id", &id)])))),
-        Err(e) => log::warn!("could not read clip hotkeys: {e}"),
-    }
+    wanted.push((settings.hotkey_text_only_paste.clone(), HotkeyAction::TextOnlyPaste, tr.t("Text Only Paste").into()));
+    wanted.extend([save, copy_and_save]);
+    wanted.extend(crate::hotkey_extras::of_clips_and_groups(&st.store(), &tr));
 
     let mut problems = Vec::new();
     let mut seen = HashSet::new();
     let mut parsed = Vec::new();
+    let mut listed = Vec::new();
     for (accelerator, action, label) in wanted {
         if accelerator.trim().is_empty() {
             continue;
         }
+        listed.push((label.clone(), accelerator.clone(), action));
         match parse(&accelerator) {
+            Ok(hotkey) if crate::hotkey_extras::sends_itself(action, &hotkey) => problems.push(crate::hotkey_extras::sends_itself_text(&tr, &label, &accelerator)),
             Ok(hotkey) if !seen.insert(hotkey.id()) => {
                 problems.push(tr.t_with("{label}: {accelerator} is already used by another Ditto-RS hotkey", &[("label", &label), ("accelerator", &accelerator)]));
             }
@@ -294,6 +305,8 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         };
         let mut actions = HashMap::new();
         let mut failures = Vec::new();
+        // By the names they have in the settings: on Windows they are registered by others.
+        let mut kept = HashSet::new();
         #[cfg(windows)]
         let mut raw = Vec::new();
         for (hotkey, action, label, accelerator) in parsed {
@@ -315,6 +328,7 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
                 Ok(()) => {
                     registered.push(hotkey);
                     actions.insert(hotkey.id(), action);
+                    kept.insert(accelerator);
                 }
                 Err(global_hotkey::Error::AlreadyRegistered(_)) => {
                     taken.push(Taken::Named(hotkey));
@@ -330,22 +344,24 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
                 let app = handle.clone();
                 let _ = handle.run_on_main_thread(move || on_hotkey(&app, id));
             };
-            let (kept, refused) = ditto_platform::keyboard_layout::RawHotkeys::register(raw.iter().map(|r| r.0).collect(), on_press);
-            *m.raw.lock().unwrap_or_else(|p| p.into_inner()) = Some(kept);
+            let (those, refused) = ditto_platform::keyboard_layout::RawHotkeys::register(raw.iter().map(|r| r.0).collect(), on_press);
+            *m.raw.lock().unwrap_or_else(|p| p.into_inner()) = Some(those);
             for (hotkey, action, label, accelerator) in raw {
                 if refused.contains(&hotkey.id) {
                     taken.push(Taken::Raw(hotkey));
                     failures.push(in_use(&label, &accelerator));
                 } else {
                     actions.insert(hotkey.id, action);
+                    kept.insert(accelerator);
                 }
             }
         }
         *m.taken.lock().unwrap_or_else(|p| p.into_inner()) = taken;
-        (actions, failures)
+        (actions, failures, kept)
     });
-    let (actions, failures) =
-        outcome.unwrap_or_else(|| (HashMap::new(), vec![tr.t("global hotkeys are unavailable on this system").into()]));
+    let (actions, failures, kept) =
+        outcome.unwrap_or_else(|| (HashMap::new(), vec![tr.t("global hotkeys are unavailable on this system").into()], HashSet::new()));
+    crate::hotkey_extras::registered(app, listed, &kept);
     problems.extend(failures);
     for p in &problems {
         log::warn!("hotkey: {p}");
@@ -361,7 +377,13 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
 }
 
 fn on_hotkey(app: &AppHandle, id: u32) {
+    if crate::copy_paste::pressed_by_ourselves(id) {
+        return;
+    }
     let Some(action) = state(app).lock_hotkeys().get(&id).copied() else { return };
+    if crate::hotkey_extras::is_for_the_window(app, action) {
+        return;
+    }
     match action {
         HotkeyAction::ShowPopup => popup::on_hotkey(app),
         HotkeyAction::TextOnlyPaste => {
@@ -369,6 +391,7 @@ fn on_hotkey(app: &AppHandle, id: u32) {
             std::thread::spawn(move || paste::paste_clipboard_as_plain_text(&app));
         }
         HotkeyAction::PastePosition(position) => {
+            crate::hotkey_extras::call_off(app);
             let st = state(app);
             let settings = st.settings();
             let id = st.store().clip_at(ListScope::Main, settings.show_grouped_in_main, position).ok().flatten();
@@ -376,8 +399,14 @@ fn on_hotkey(app: &AppHandle, id: u32) {
                 run_paste(app, id, Some(settings.position_hotkeys_send_paste), !settings.position_hotkeys_move_to_top);
             }
         }
-        HotkeyAction::PasteClip(id) => run_paste(app, id, Some(true), false),
+        HotkeyAction::PasteClip(id) => {
+            crate::hotkey_extras::call_off(app);
+            run_paste(app, id, Some(true), false);
+        }
         HotkeyAction::CopyBuffer(buffer, action) => crate::copy_buffers::on_hotkey(app, buffer, action),
+        HotkeyAction::SaveClipboard | HotkeyAction::CopyAndSaveClipboard | HotkeyAction::OpenGroup(_) | HotkeyAction::SaveToGroup(_) => {
+            crate::hotkey_extras::on_hotkey(app, action);
+        }
     }
 }
 

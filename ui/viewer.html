@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ditto-RS</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body class="viewer-window">
+  <div class="viewer">
+    <div id="viewer-head" class="preview-head">
+      <div id="viewer-tabs" class="tabs" role="tablist"></div>
+      <span id="viewer-title" class="viewer-title"></span>
+      <button id="viewer-close" class="icon-button" title="Close" data-i18n-title></button>
+    </div>
+    <div id="viewer-body" class="preview-body" tabindex="0" aria-label="Clip preview" data-i18n-aria-label></div>
+    <div class="viewer-foot">
+      <button id="viewer-options" class="icon-button" title="Description Options" data-i18n-title aria-haspopup="menu"></button>
+      <div class="lines">
+        <div id="viewer-data"></div>
+        <div id="viewer-folder" hidden></div>
+      </div>
+    </div>
+  </div>
+  <script src="common.js"></script>
+  <script src="i18n.js"></script>
+  <script src="shortcuts.js"></script>
+  <script src="remote-files.js"></script>
+  <script src="hotkey_extras.js"></script>
+  <script src="viewer.js"></script>
+  <script src="viewer-window.js"></script>
+</body>
+</html>

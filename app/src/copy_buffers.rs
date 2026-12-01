@@ -18,7 +18,7 @@ use ditto_core::i18n::Translator;
 use ditto_core::model::ClipContent;
 use ditto_core::settings::Settings;
 use ditto_platform::clipboard::{self, ReadOptions};
-use ditto_platform::input;
+use ditto_platform::{focus, input};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 use crate::hotkeys::{self, HotkeyAction};
@@ -30,8 +30,6 @@ pub const EVENT_PUT_SELECTED: &str = "copy-buffer-put";
 
 /// How long a keystroke waits for the hot key's own modifier keys to be released (as paste.rs).
 const MODIFIER_WAIT: Duration = Duration::from_millis(1500);
-/// How long the worker waits for the main thread to send a keystroke.
-const MAIN_THREAD_WAIT: Duration = Duration::from_secs(5);
 
 enum Message {
     /// A buffer's hot key was pressed.
@@ -143,18 +141,7 @@ impl Host for AppHost {
             log::debug!("modifier keys still held; sending the keystroke anyway");
         }
         std::thread::sleep(Duration::from_millis(state(&self.app).settings().paste_delay_ms));
-        let (sent, outcome) = mpsc::channel();
-        self.app
-            .run_on_main_thread(move || {
-                let result = match keystroke {
-                    BufferAction::Copy => input::send_copy(),
-                    BufferAction::Paste => input::send_paste(),
-                    BufferAction::Cut => input::send_cut(),
-                };
-                let _ = sent.send(result.map_err(|e| e.to_string()));
-            })
-            .map_err(|e| e.to_string())?;
-        outcome.recv_timeout(MAIN_THREAD_WAIT).map_err(|_| "the keystroke was not sent in time".to_string())?
+        crate::copy_paste::send(&self.app, keystroke, focus::foreground_app_name().as_deref())
     }
 
     fn shift_is_down(&mut self) -> bool {
@@ -169,7 +156,8 @@ impl Host for AppHost {
             (id, store.content(id).map_err(|e| e.to_string())?)
         };
         // Copied files that are on another computer are fetched before anything is touched.
-        Ok(Some((id, crate::remote_files::with_files_here(&self.app, content)?)))
+        let content = crate::remote_files::with_files_here(&self.app, content)?;
+        Ok(Some((id, crate::clip_tools::with_kept_files(content))))
     }
 
     fn set_buffer_clip(&mut self, buffer: usize, clip_id: i64) -> HostResult<()> {

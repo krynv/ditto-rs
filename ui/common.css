@@ -175,10 +175,11 @@ kbd {
 }
 .toast.error { background: var(--danger); color: var(--accent-text); }
 
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 10px; border: 2px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: var(--faint); }
-::-webkit-scrollbar-track { background: transparent; }
+/* Unless the system's own are wanted (window_look.js). */
+:root:not([data-scroll-bar^="native"]) ::-webkit-scrollbar, :root:not([data-scroll-bar^="native"])::-webkit-scrollbar { width: 10px; height: 10px; }
+:root:not([data-scroll-bar^="native"]) ::-webkit-scrollbar-thumb, :root:not([data-scroll-bar^="native"])::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 10px; border: 2px solid var(--bg); }
+:root:not([data-scroll-bar^="native"]) ::-webkit-scrollbar-thumb:hover, :root:not([data-scroll-bar^="native"])::-webkit-scrollbar-thumb:hover { background: var(--faint); }
+:root:not([data-scroll-bar^="native"]) ::-webkit-scrollbar-track, :root:not([data-scroll-bar^="native"])::-webkit-scrollbar-track { background: transparent; }
 
 /* ---- right to left (Hebrew, Persian) ---------------------------------------------------------
    i18n.js puts dir="rtl" on <html>, and what is laid out with flex, grid and tables turns round

@@ -8,6 +8,7 @@
 //
 //   "Mod+E"  "F2"  "Shift+Enter"  "Mod+Shift+1"  "Mod+Num1"  "Mod+,"
 //   "Mod+K Mod+C"   two keys, pressed one after the other (Ditto: "Enable Second Keypress")
+//   "DoubleClick"  "Shift+MiddleClick"   a click (Ditto: "Mouse Click"), alone or one of the two
 //
 // Mod is Ctrl, or ⌘ on a Mac. Ctrl is the Control key of a Mac and the same as Mod elsewhere;
 // Super is the Windows key and the same as Mod on a Mac. A letter is the letter the keyboard
@@ -21,6 +22,8 @@
 
   /** How many shortcuts a command can have. Ditto has room for ten. */
   const MAX_KEYS = 2;
+  /** And how many that begin with a click. As in ditto-core's hotkey_extras.rs. */
+  const MAX_CLICKS = 2;
   /** How long a second key is waited for (Ditto: DoubleKeyStrokeTimeout). As in ditto-core's quick_paste_keyboard.rs. */
   const TIMEOUT_MS = { default: 350, min: 50, max: 10000 };
   /** No shortcut is longer than this. As in ditto-core's quick_paste_keyboard.rs. */
@@ -28,8 +31,8 @@
 
   // ---- the commands -----------------------------------------------------------------------
 
-  // The keys are the defaults. `repeat`: goes on while the key is held down (Ditto:
-  // m_handleRepeatKeys). `shiftToo`: its function keys work with Shift as well (Ditto:
+  // The keys and the clicks (`mouse`) are the defaults. `repeat`: goes on while the key is held
+  // down (Ditto: m_handleRepeatKeys). `shiftToo`: its function keys work with Shift as well (Ditto:
   // LoadShortcuts). `transform`: a Special Paste of ditto-core's transform.rs.
   //
   // First what Ditto has in its menus only, or not at all, then Ditto's commands in its order and
@@ -63,7 +66,7 @@
     { id: 'view_full_description', name: mark('View Full Description'), keys: ['F3'], shiftToo: true },
     { id: 'next_full_description', name: mark('Next Full Description'), repeat: true },
     { id: 'previous_full_description', name: mark('Previous Full Description'), repeat: true },
-    { id: 'show_context_menu', name: mark('Show Context Menu'), keys: ['Shift+F10'] },
+    { id: 'show_context_menu', name: mark('Show Context Menu'), keys: ['Shift+F10'], mouse: ['RightClick'] },
     { id: 'new_group', name: mark('New Group'), keys: ['Mod+F7'] },
     { id: 'new_group_selection', name: mark('New Group Selection'), keys: ['F7'] },
     { id: 'close_window', name: mark('Close Window') },
@@ -71,12 +74,15 @@
     { id: 'new_clip', name: mark('New Clip'), keys: ['Mod+N'] },
     { id: 'edit_clip', name: mark('Edit Clip'), keys: ['Mod+E', 'F2'] },
     { id: 'cancel_filter', name: mark('Cancel Filter') },
+    { id: 'back_group', name: mark('Back Group') },
     { id: 'toggle_show_persistent', name: mark('Toggle Show Persistent'), keys: ['Ctrl+Space'] },
-    { id: 'paste_selected', name: mark('Paste Selected') },
+    { id: 'paste_selected', name: mark('Paste Selected'), mouse: ['DoubleClick'] },
     { id: 'delete_selected', name: mark('Delete Selected'), keys: ['Mod+Backspace', 'Shift+Delete'], repeat: true },
     { id: 'clip_properties', name: mark('Clip Properties'), keys: ['Alt+Enter'] },
     { id: 'paste_selected_plain_text', name: mark('Paste Selected Plain Text'), keys: ['Shift+Enter'] },
     { id: 'move_clip_to_group', name: mark('Move Clip To Group') },
+    // There is no taskbar on a Mac.
+    ...(isMac ? [] : [{ id: 'show_in_taskbar', name: mark('Option - Show In TaskBar') }]),
     { id: 'compare_selected_clips', name: mark('Compare Selected Clips'), keys: ['Mod+F2'] },
     { id: 'select_left_side_compare', name: mark('Select Left File For Compare') },
     { id: 'select_right_side_and_compare', name: mark('Select Right File And Do Compare') },
@@ -85,6 +91,7 @@
     { id: 'move_clip_up', name: mark('Move Clip Up'), repeat: true },
     { id: 'move_clip_down', name: mark('Move Clip Down'), repeat: true },
     { id: 'move_clip_top', name: mark('Move Clip Top') },
+    { id: 'filter_on_selected_clip', name: mark('Filter On Selected Clip') },
     { id: 'paste_upper_case', name: mark('Paste Upper Case'), transform: 'upper_case' },
     { id: 'paste_lower_case', name: mark('Paste Lower Case'), transform: 'lower_case' },
     { id: 'paste_capitalize', name: mark('Paste Capitalise'), transform: 'capitalize' },
@@ -105,26 +112,46 @@
     ].map((name, i) => ({ id: `paste_position_${i + 1}`, name, position: i, keys: [`Mod+${(i + 1) % 10}`, `Mod+Num${(i + 1) % 10}`] })),
     { id: 'show_first_ten_text', name: mark('Option - Show text for first ten copy hot keys') },
     { id: 'show_clip_was_pasted', name: mark('Option - Show indicator a clip has been pasted') },
+    { id: 'toggle_last_group', name: mark('Toggle Last Group Toggle') },
     { id: 'make_top_sticky', name: mark('Make Top Sticky Clip') },
     { id: 'make_last_sticky', name: mark('Make Last Sticky Clip') },
     { id: 'remove_sticky', name: mark('Remove Sticky Setting') },
     { id: 'paste_add_current_time', name: mark('Paste Add Current Time'), transform: 'add_current_time' },
     { id: 'import_clips', name: mark('Import Clip') },
+    { id: 'global_hotkeys', name: mark('Global HotKeys') },
+    { id: 'delete_clip_data', name: mark('Delete Clip Data') },
     { id: 'replace_top_sticky_clip', name: mark('Replace Top Sticky Clip') },
     { id: 'prompt_send_to_friend', name: mark('Prompt send to friend') },
+    { id: 'import_file_contents', name: mark('Save copied file (cf_hdrop) contents into Ditto') },
     { id: 'toggle_clipboard_connection', name: mark('Toggle clipboard connection') },
     { id: 'move_selection_up', name: mark('Move Selection Up'), repeat: true },
     { id: 'move_selection_down', name: mark('Move Selection Down'), repeat: true },
+    { id: 'toggle_description_word_wrap', name: mark('Toggle Description Word Wrap') },
+    { id: 'apply_last_search', name: mark('Apply Last Search') },
     { id: 'toggle_search_method', name: mark('Toggle Search Method') },
     { id: 'move_clip_last', name: mark('Move Clip Last') },
     { id: 'paste_dont_move_clip', name: mark("Paste, Don't Change Clip Order") },
     { id: 'paste_trim_white_space', name: mark('Paste, Trim White Space'), transform: 'trim_white_space' },
+    { id: 'transparency_none', name: mark('Set Transparency None') },
+    { id: 'transparency_5', name: mark('Set Transparency 5%') },
+    { id: 'transparency_10', name: mark('Set Transparency 10%') },
+    { id: 'transparency_15', name: mark('Set Transparency 15%') },
+    { id: 'transparency_20', name: mark('Set Transparency 20%') },
+    { id: 'transparency_25', name: mark('Set Transparency 25%') },
+    { id: 'transparency_30', name: mark('Set Transparency 30%') },
+    { id: 'transparency_35', name: mark('Set Transparency 35%') },
+    { id: 'transparency_40', name: mark('Set Transparency 40%') },
+    { id: 'transparency_toggle', name: mark('Toggle Transparency Enabled') },
+    { id: 'transparency_increase', name: mark('Increase Transparency %') },
+    { id: 'transparency_decrease', name: mark('Decrease Transparency %') },
     { id: 'paste_slugify', name: mark('Slugify'), transform: 'slugify' },
     { id: 'paste_invert_case', name: mark('Invert Case'), transform: 'invert_case' },
     { id: 'copy_selection', name: mark('Copy Selection'), keys: ['Mod+C'] },
     { id: 'force_close_window', name: mark('Force Close Window') },
     { id: 'refresh_list', name: mark('Refresh List'), keys: ['F5'] },
+    { id: 'delete_all_non_used_clips', name: mark('Delete all non used clips') },
     { id: 'show_system_context_menu', name: mark('Show System Context Menu') },
+    { id: 'set_drag_file_name', name: mark('Set Drag File Name'), keys: ['F4'] },
     { id: 'paste_camel_case', name: mark('Paste CamelCase'), transform: 'camel_case' },
     { id: 'paste_multi_image_horizontal', name: mark('Paste Multiple Images Horizontally') },
     { id: 'paste_multi_image_vertical', name: mark('Paste Multiple Images Vertically') },
@@ -137,7 +164,10 @@
       plain: true,
       keys: [`Mod+Shift+${(i + 1) % 10}`, `Mod+Shift+Num${(i + 1) % 10}`],
     })),
+    { id: 'generate_guid', name: mark('Generate GUID') },
     { id: 'paste_posixify_paths', name: mark('Paste, Posixify Paths'), transform: 'posixify_paths' },
+    { id: 'paste_as_image', name: mark('Paste as Image') },
+    { id: 'show_starred_clips', name: mark('Show Starred Clips') },
   ];
 
   const SCRIPT = 'paste_script:';
@@ -162,10 +192,12 @@
   // ---- how a shortcut is written ----------------------------------------------------------
 
   const MODIFIERS = ['Mod', 'Ctrl', 'Alt', 'Shift', 'Super'];
+  /** The clicks, as Ditto names them. */
+  const CLICKS = new Map([['Click', mark('Click')], ['DoubleClick', mark('Double Click')], ['RightClick', mark('Right Click')], ['MiddleClick', mark('Middle Click')]]);
   /** Keys that type nothing. */
   const NAMED_KEYS = new Set([
     'Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ContextMenu', 'Pause', 'ScrollLock',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ContextMenu', 'Pause', 'ScrollLock', ...CLICKS.keys(),
     ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
   ]);
   /** Keys that type something, but are not written as the character they type. */
@@ -210,6 +242,10 @@
     return all && all.every((press, i) => !reserved(press, i > 0)) ? all.map((press) => press.text).join(' ') : '';
   }
 
+  const isClick = (text) => { const press = parsePress(text); return !!press && CLICKS.has(press.key); };
+  /** Whether a shortcut begins with a click. */
+  const beginsWithClick = (keys) => isClick(String(keys).split(' ')[0]);
+
   // ---- what a key press is ----------------------------------------------------------------
 
   const ON_US_KEYBOARD = {
@@ -247,19 +283,30 @@
     return characterKey(key);
   }
 
-  /** A key press as it is written in a shortcut ("Mod+Shift+E"), or '' when it is none. */
-  function pressOf(e) {
-    // AltGr types characters. Windows reports it as Ctrl and Alt.
-    if (!isMac && typeof e.getModifierState === 'function' && e.getModifierState('AltGraph') && [...(e.key || '')].length === 1) return '';
-    const key = keyOf(e);
-    if (!key) return '';
+  /** The modifiers of a key press or a click, as they are written in a shortcut. */
+  function modifiersOf(e) {
     const mods = [];
     if (isMac ? e.metaKey : e.ctrlKey) mods.push('Mod');
     if (isMac && e.ctrlKey) mods.push('Ctrl');
     if (e.altKey) mods.push('Alt');
     if (e.shiftKey) mods.push('Shift');
     if (!isMac && e.metaKey) mods.push('Super');
-    return [...mods, key].join('+');
+    return mods;
+  }
+
+  /** A click as it is written in a shortcut ("Shift+DoubleClick"). */
+  function clickOf(e, click) {
+    // With the Control key a click is the right one of a Mac.
+    const own = modifiersOf(e).filter((m) => !(isMac && m === 'Ctrl' && click === 'RightClick' && e.button === 0));
+    return [...own, click].join('+');
+  }
+
+  /** A key press as it is written in a shortcut ("Mod+Shift+E"), or '' when it is none. */
+  function pressOf(e) {
+    // AltGr types characters. Windows reports it as Ctrl and Alt.
+    if (!isMac && typeof e.getModifierState === 'function' && e.getModifierState('AltGraph') && [...(e.key || '')].length === 1) return '';
+    const key = keyOf(e);
+    return key ? [...modifiersOf(e), key].join('+') : '';
   }
 
   // ---- the keys that are fixed ------------------------------------------------------------
@@ -281,7 +328,7 @@
   // After the first key of a shortcut of two, only those that are fixed `throughout` still are.
   const FIXED = [
     { keys: () => t('Letters, digits and other characters'), what: mark('Search'), is: types },
-    { keys: () => t('Enter / double-click'), what: mark('Paste the selected clip(s)'), command: 'paste_selected', press: 'Enter', is: (p) => p.key === 'Enter' && only(p) },
+    { keys: () => 'Enter', what: mark('Paste the selected clip(s)'), command: 'paste_selected', press: 'Enter', is: (p) => p.key === 'Enter' && only(p) },
     {
       keys: () => '↑ ↓ PgUp PgDn Home End',
       what: mark('Move the selection'),
@@ -297,7 +344,7 @@
     },
     { keys: () => 'Esc', what: mark('Clear the search, then close'), command: 'close_window', press: 'Escape', throughout: true, is: (p) => p.key === 'Escape' && only(p) },
     { keys: () => 'Tab', what: mark('Go to the next control'), throughout: true, is: (p) => p.key === 'Tab' },
-    { keys: () => t('Right-click, Menu key'), what: mark('Show Context Menu'), command: 'show_context_menu', throughout: true, is: (p) => p.key === 'ContextMenu' },
+    { keys: () => keyLabel('ContextMenu'), what: mark('Show Context Menu'), command: 'show_context_menu', throughout: true, is: (p) => p.key === 'ContextMenu' },
     {
       keys: () => `${MOD}+ ${MOD}-`,
       what: mark('Interface Size'),
@@ -311,6 +358,13 @@
   /** The entry of FIXED that a key press belongs to, or null. */
   function reserved(press, second = false) {
     return FIXED.find((fixed) => (!second || fixed.throughout) && fixed.is(press)) || null;
+  }
+
+  /** What a key press is for: 'types' a character, is 'fixed' otherwise, or can be assigned (''). */
+  function kindOf(text) {
+    const press = parsePress(text);
+    const fixed = press && reserved(press);
+    return !fixed ? '' : fixed.is === types ? 'types' : 'fixed';
   }
 
   /** Why a key press cannot be used in a shortcut, in words, or ''. */
@@ -355,19 +409,36 @@
   function cleanList(list) {
     if (!Array.isArray(list)) return null;
     const keys = list.slice(0, MAX_KEYS).map(clean);
-    return keys.every(Boolean) ? [...new Set(keys)] : null;
+    return keys.every((k) => k && !beginsWithClick(k)) ? [...new Set(keys)] : null;
   }
+
+  // The shortcuts that begin with a click have a place of their own (settings.hotkeys_more.mouse):
+  // what an earlier version has kept of a command's keys says nothing about its clicks.
+  const savedClicks = (settings) => { const saved = settings && settings.hotkeys_more && settings.hotkeys_more.mouse; return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; };
+  const defaultClicks = (command) => (command.mouse || []).map(clean);
+
+  function cleanClicks(list) {
+    if (!Array.isArray(list)) return null;
+    const clicks = list.slice(0, MAX_CLICKS).map(clean);
+    return clicks.every((c) => c && beginsWithClick(c)) ? [...new Set(clicks)] : null;
+  }
+
+  /** The shortcuts of a command that begin with a click. */
+  const clicksOf = (settings, command) => cleanClicks(savedClicks(settings)[command.id]) || defaultClicks(command);
 
   /** The shortcuts of a command: what the settings say or, if they say nothing that can be used, the defaults. */
   function keysOf(settings, command) {
     return cleanList(savedKeys(settings)[command.id]) || defaults(command);
   }
 
-  /** The shortcuts of every command: id -> list. */
-  const bindings = (settings) => new Map(commands(settings).map((command) => [command.id, keysOf(settings, command)]));
+  /** All of them, with keys and with clicks. */
+  const allOf = (settings, command) => [...keysOf(settings, command), ...clicksOf(settings, command)];
 
-  /** Whether a command has its default keys. */
-  const isDefault = (settings, command) => same(keysOf(settings, command), defaults(command));
+  /** The shortcuts of every command: id -> list. */
+  const bindings = (settings) => new Map(commands(settings).map((command) => [command.id, allOf(settings, command)]));
+
+  /** Whether a command has its default keys and clicks. */
+  const isDefault = (settings, command) => same(keysOf(settings, command), defaults(command)) && same(clicksOf(settings, command), defaultClicks(command));
 
   /** `settings.quick_paste_keyboard` with other shortcuts for a command. Defaults are not kept: they may change. */
   function assign(settings, command, list) {
@@ -376,6 +447,15 @@
     if (same(next, defaults(command))) delete keys[command.id];
     else keys[command.id] = next;
     return { ...keyboard(settings), keys: Object.fromEntries(Object.entries(keys).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
+  }
+
+  /** `settings.hotkeys_more.mouse` with other clicks for a command. */
+  function assignClicks(settings, command, list) {
+    const clicks = { ...savedClicks(settings) };
+    const next = cleanClicks(list.filter(Boolean)) || [];
+    if (same(next, defaultClicks(command))) delete clicks[command.id];
+    else clicks[command.id] = next;
+    return Object.fromEntries(Object.entries(clicks).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   }
 
   /** `settings.quick_paste_keyboard` with the defaults for every command. */
@@ -389,12 +469,6 @@
 
   // ---- conflicts --------------------------------------------------------------------------
 
-  /** The global hot keys for positions, as Ditto names them. */
-  const POSITIONS = [
-    mark('Position 1'), mark('Position 2'), mark('Position 3'), mark('Position 4'), mark('Position 5'),
-    mark('Position 6'), mark('Position 7'), mark('Position 8'), mark('Position 9'), mark('Position 10'),
-  ];
-
   /** A global hot key ("Ctrl+Shift+KeyV") as it would be written as a shortcut, or ''. */
   function fromAccelerator(accelerator) {
     const parts = String(accelerator || '').split('+');
@@ -405,7 +479,11 @@
     return press ? press.text : '';
   }
 
-  /** The global hot keys in the settings: shortcut -> what it is for. They reach this program before any window does. */
+  /**
+   * The global hot keys in the settings that go before the shortcuts of the window: shortcut -> what
+   * it is for. While the window is in front the others are keys like any other (Ditto:
+   * m_bUnRegisterOnShowDitto), save those that put the selected clip in a copy buffer.
+   */
   function globalKeys(settings) {
     const out = new Map();
     const add = (accelerator, name) => {
@@ -413,11 +491,12 @@
       if (keys && !out.has(keys)) out.set(keys, name);
     };
     const s = settings || {};
-    add(s.hotkey_activate, t('Open Ditto-RS'));
-    add(s.hotkey_text_only_paste, t('Paste clipboard as plain text'));
-    (Array.isArray(s.position_hotkeys) ? s.position_hotkeys : []).slice(0, 10).forEach((keys, i) => add(keys, t(POSITIONS[i])));
+    const more = s.hotkeys_more || {};
+    for (const keys of [s.hotkey_activate, more.activate_2, more.activate_3]) add(keys, t('Open Ditto-RS'));
+    add(more.save_clipboard, t('Save Current Clipboard'));
+    add(more.copy_and_save_clipboard, t('Copy And Save Current Clipboard'));
     const buffers = s.copy_buffers && Array.isArray(s.copy_buffers.buffers) ? s.copy_buffers.buffers : [];
-    buffers.forEach((buffer, i) => ['copy_hotkey', 'paste_hotkey', 'cut_hotkey'].forEach((field) => add(buffer && buffer[field], t('Copy Buffer {number}', { number: i + 1 }))));
+    buffers.slice(0, 3).forEach((buffer, i) => add(buffer && buffer.copy_hotkey, t('Copy Buffer {number}', { number: i + 1 })));
     return out;
   }
 
@@ -490,7 +569,7 @@
       const all = commands(settings);
       repeats = new Set(all.filter((command) => command.repeat).map((command) => command.id));
       for (const command of all) {
-        for (const keys of keysOf(settings, command)) {
+        for (const keys of allOf(settings, command)) {
           const [start, second] = keys.split(' ');
           if (second) {
             double.set(keys, command.id);
@@ -519,6 +598,11 @@
         first = '';
         const id = double.get(`${start} ${key.text}`) || double.get(`${start} ${digitAlias(key)}`);
         if (id) return { run: id };
+        // A click that is not the second press has nothing to do with it: the wait goes on.
+        if (CLICKS.has(key.key)) {
+          first = start;
+          return null;
+        }
         // Esc calls the wait off.
         if (key.key === 'Escape' && !key.mods.size) return { run: null };
         if (single.has(start)) return { run: single.get(start), late: true };
@@ -563,7 +647,7 @@
   const MODIFIER_LABELS = isMac
     ? [['Ctrl', '⌃'], ['Alt', '⌥'], ['Shift', '⇧'], ['Mod', '⌘']]
     : [['Mod', 'Ctrl'], ['Alt', 'Alt'], ['Shift', 'Shift'], ['Super', 'Win']];
-  const keyLabel = (key) => KEY_LABELS[key] || key.replace(/^Num([0-9])$/, 'Num $1');
+  const keyLabel = (key) => (CLICKS.has(key) ? t(CLICKS.get(key)) : KEY_LABELS[key] || key.replace(/^Num([0-9])$/, 'Num $1'));
 
   /**
    * Keys inside a sentence. They keep their order where the words run from right to left: an
@@ -577,7 +661,8 @@
     if (!all) return '';
     return all.map(({ mods, key }) => {
       const parts = MODIFIER_LABELS.filter(([m]) => mods.has(m)).map(([, label]) => label);
-      return isMac ? parts.join('') + keyLabel(key) : [...parts, keyLabel(key)].join('+');
+      // A symbol and a word: "⇧Click" reads as one, "⇧ Click" does not.
+      return isMac && !CLICKS.has(key) ? parts.join('') + keyLabel(key) : isMac ? [parts.join(''), keyLabel(key)].filter(Boolean).join(' ') : [...parts, keyLabel(key)].join('+');
     }).join(' - ');
   }
 
@@ -609,7 +694,7 @@
 
   /** The shortcut that stands beside a command in a menu: the key that always does it, if there is one, or else its first. */
   function menuKeys(settings, command) {
-    const own = keysOf(settings, command)[0] || '';
+    const own = allOf(settings, command)[0] || '';
     const fixed = FIXED.find((f) => f.command === command.id && f.press);
     // The keyboard of most Macs has no Del.
     return !fixed || (isMac && fixed.press === 'Delete' && own) ? own : fixed.press;
@@ -625,7 +710,7 @@
    */
   function titleWithKeys(settings, command, text, { named = false, more = [] } = {}) {
     if (named && isDefault(settings, command)) return text;
-    const keys = [...keysOf(settings, command).map(display), ...more];
+    const keys = [...allOf(settings, command).map(display), ...more];
     const words = named ? withoutKeys(text) : text;
     return keys.length ? `${words} (${keys.join(', ')})` : words;
   }
@@ -644,9 +729,9 @@
   }
 
   D.shortcuts = {
-    MAX_KEYS, TIMEOUT_MS, FIXED, BROWSER_KEYS,
-    commands, nameOf, presses, clean, pressOf, problem, editing,
-    keysOf, defaults, bindings, isDefault, assign, resetAll, timeout,
+    MAX_KEYS, MAX_CLICKS, TIMEOUT_MS, FIXED, BROWSER_KEYS, CLICKS,
+    commands, nameOf, presses, clean, pressOf, problem, editing, kindOf, isClick, beginsWithClick, clickOf, fromAccelerator,
+    keysOf, defaults, clicksOf, defaultClicks, allOf, bindings, isDefault, assign, assignClicks, resetAll, timeout,
     conflicts, createMatcher, display, inText, spoken, accelerator, menuKeys, menuEntry, titleWithKeys,
   };
 })();

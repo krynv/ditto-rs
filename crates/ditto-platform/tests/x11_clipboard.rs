@@ -281,6 +281,23 @@ fn the_clipboard_is_put_back_as_it_was() {
 
 #[test]
 #[ignore = "needs an X server of its own"]
+fn the_picture_beside_a_text_can_be_left_out() {
+    let png: &[u8] = include_bytes!("fixtures/ocr-sample.png");
+    let formats = |images_beside_text| match clipboard::read(&ReadOptions { images_beside_text, ..ReadOptions::default() }) {
+        Ok(ReadOutcome::Content(content)) => content.format_names(),
+        other => panic!("{other:?}"),
+    };
+    {
+        let _cells = Program::start().copy(&[("UTF8_STRING", b"1\t2"), ("image/png", png)], Manner::Good);
+        assert_eq!(formats(true), ["png", "text"]);
+        assert_eq!(formats(false), ["text"]);
+    }
+    let _picture = Program::start().copy(&[("image/png", png)], Manner::Good);
+    assert_eq!(formats(false), ["png"], "without a text it is the copy itself");
+}
+
+#[test]
+#[ignore = "needs an X server of its own"]
 fn a_new_copy_is_noticed() {
     let noticed = Arc::new(AtomicUsize::new(0));
     let count = noticed.clone();

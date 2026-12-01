@@ -1,0 +1,7 @@
+/* The formats of a clip in Clip Properties. */
+.clip-formats { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.clip-formats select.formats { min-height: 62px; padding: 2px; color: var(--text); font-family: var(--mono); }
+.clip-formats .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.clip-formats .line .btn { padding: 2px 10px; color: var(--text); font-size: 12px; }
+.clip-formats .line .label { margin-inline-start: auto; }
+.clip-formats .line input { flex: 1 1 250px; min-width: 0; padding: 2px 6px; color: var(--text); font-family: var(--mono); font-size: 11px; }

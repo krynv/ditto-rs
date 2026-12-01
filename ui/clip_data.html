@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delete Clip Data</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="clip_data.css">
+</head>
+<body>
+  <div id="clip-data" class="clip-data">
+    <p class="about" data-i18n>Each clip in Ditto is made of multiple clipboard items, all clipboard items in Ditto are listed below.</p>
+    <fieldset id="filters" class="filters">
+      <legend data-i18n>Search Options</legend>
+      <div class="filter">
+        <label class="check"><input id="by-title" type="checkbox"> <span data-i18n>Title</span></label>
+        <input id="title" type="text" disabled spellcheck="false" autocomplete="off" aria-label="Title" data-i18n-aria-label>
+      </div>
+      <div class="filter">
+        <label class="check"><input id="by-created" type="checkbox"> <span data-i18n>Create Date Range</span></label>
+        <span class="range">
+          <input id="created-from" type="datetime-local" step="1" disabled aria-label="Create Date Range" data-i18n-aria-label>
+          <span aria-hidden="true">↔</span>
+          <input id="created-to" type="datetime-local" step="1" disabled aria-label="Create Date Range" data-i18n-aria-label>
+        </span>
+      </div>
+      <div class="filter">
+        <label class="check"><input id="by-format" type="checkbox"> <span data-i18n>Format</span></label>
+        <select id="format" disabled aria-label="Format" data-i18n-aria-label></select>
+      </div>
+      <div class="filter">
+        <label class="check"><input id="by-used" type="checkbox"> <span data-i18n>Last Used Range</span></label>
+        <span class="range">
+          <input id="used-from" type="datetime-local" step="1" disabled aria-label="Last Used Range" data-i18n-aria-label>
+          <span aria-hidden="true">↔</span>
+          <input id="used-to" type="datetime-local" step="1" disabled aria-label="Last Used Range" data-i18n-aria-label>
+        </span>
+      </div>
+      <button id="search" class="btn" data-i18n>Search</button>
+    </fieldset>
+    <div class="middle">
+      <main id="items" class="items" role="grid" tabindex="0" aria-label="Delete Clip Data" data-i18n-aria-label aria-multiselectable="true">
+        <div id="head" class="head" role="row"></div>
+        <div id="rows" class="rows" role="rowgroup"></div>
+        <p id="message" class="message"></p>
+      </main>
+      <section id="description" class="description" hidden aria-label="View Full Description" data-i18n-aria-label>
+        <header class="description-head">
+          <span id="description-about" class="description-about" dir="auto"></span>
+          <button id="description-close" class="btn"></button>
+        </header>
+        <div id="description-body" class="description-body"></div>
+      </section>
+    </div>
+    <footer class="foot">
+      <span class="figure"><span data-i18n>Database Size</span> <b id="database-size"></b></span>
+      <span class="figure"><span data-i18n>Selected Size</span> <b id="selected-size"></b></span>
+      <span class="figure"><span data-i18n>Selected Count</span> <b id="selected-count"></b></span>
+      <button id="compact" class="btn" data-i18n>Compact and Repair Database</button>
+      <button id="delete" class="btn danger" data-i18n>Delete</button>
+      <button id="close" class="btn" data-i18n>Close</button>
+    </footer>
+    <div id="layer" class="layer" hidden></div>
+  </div>
+  <script src="common.js"></script>
+  <script src="i18n.js"></script>
+  <script src="clip_data.js"></script>
+</body>
+</html>

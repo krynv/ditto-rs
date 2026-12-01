@@ -31,6 +31,12 @@ tauri-plugin-autostart = "2.7"
 tauri-plugin-dialog = "2.8"
 tauri-plugin-single-instance = "2.5"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The same version Tauri uses. Only for the window a drag begins at (dragging.rs).
+gtk = "0.18"
+# The quick-paste window's X11 id (window_look.rs); the same version Tauri uses.
+raw-window-handle = "0.6"
+
 [dev-dependencies]
 # The network tests forge a message header, which needs its hash.
 sha2.workspace = true

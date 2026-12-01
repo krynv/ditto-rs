@@ -30,7 +30,7 @@
     set(draft, path, value);
     if (path === 'theme' || path === 'font_size') D.applyAppearance(draft);
     // A hot key may be in the way of a shortcut now.
-    if (path !== 'quick_paste_keyboard') D.shortcutOptions.optionChanged();
+    if (path !== 'quick_paste_keyboard' && path !== 'hotkeys_more.mouse') D.shortcutOptions.optionChanged();
     refreshDependents();
     updateSaveBar();
   }
@@ -192,6 +192,7 @@
 
   /** Settings the app changed by itself are not part of the unsaved edits. */
   function adoptAppliedSettings(applied) {
+    D.database.adoptApplied(draft, saved, applied);
     saved = applied;
     for (const key of ['ui_zoom', 'window_width', 'window_height', 'last_position']) draft[key] = applied[key];
     if (D.friends) D.friends.adoptApplied(draft, applied);
@@ -258,7 +259,11 @@
     return row;
   }
 
+  // Options of copying and pasting (copy_paste.js), beside those they belong to.
+  const copyPaste = () => D.copyPaste.options({ saved, draft, info, section, text, check, changed });
+
   function pageGeneral() {
+    const more = copyPaste();
     const types = el('div', 'chips');
     types.append(
       check('capture.text', t('Plain text')),
@@ -278,11 +283,12 @@
         checkNumber('expire_entries', t('Paste entries expire after'), 'expire_days', { min: 1, max: 36500, suffix: t('days') }),
         el('p', 'hint', t('Clips that are sticky, in a group, have a hot key or are marked "never auto delete" are always kept.')),
         check('allow_duplicates', t('Allow duplicates'), t('Off: copying something that is already saved moves the existing clip to the top.')),
+        more.backToBack(),
         number('max_clip_bytes', t('Skip copies larger than'), { min: 0, max: 10000, step: 1, scale: 1048576, suffix: t('MB (0 = no limit)') }),
         number('description_chars', t('Characters shown in the list'), { min: 16, max: 100000 }),
       ),
       // Ditto's own list of other formats is in custom_formats.js.
-      section(t('Supported types'), types, D.customFormats && D.customFormats.list({ saved, draft, info, changed })),
+      section(t('Supported types'), types, D.customFormats && D.customFormats.list({ saved, draft, info, changed }), more.allTypes()),
       section(t('Text in images'), imageText),
       section(
         t('Applications'),
@@ -292,11 +298,16 @@
           hint: t('Separate names with a semicolon. * and ? are wildcards. Names look like chrome.exe (Windows), Safari (macOS) or firefox (Linux).'),
         }),
         check('respect_privacy_markers', t('Skip copies that password managers mark as secret'), t('Honours Clipboard Viewer Ignore / ExcludeClipboardContentFromMonitorProcessing (Windows), org.nspasteboard.ConcealedType (macOS) and x-kde-passwordManagerHint (Linux).')),
+        more.pictures(),
       ),
+      more.sound(),
+      more.filters(),
     ];
   }
 
   function pageKeyboard() {
+    const more = copyPaste();
+    const hot = D.hotkeyExtras ? D.hotkeyExtras.optionRows({ saved, draft, hotkey, number }) : { activate: [], save: [] };
     const grid = el('div', 'grid2');
     for (let i = 0; i < 10; i++) grid.append(hotkey(`position_hotkeys.${i}`, t(POSITIONS[i])));
     return [
@@ -304,9 +315,12 @@
       section(
         t('Global hot keys'),
         hotkey('hotkey_activate', t('Open Ditto-RS')),
+        ...hot.activate,
         hotkey('hotkey_text_only_paste', t('Paste clipboard as plain text')),
+        ...hot.save,
         check('hotkey_again_moves_selection', t('Pressing "Open Ditto-RS" again with its modifiers still held moves the selection down. Letting go of them pastes.')),
         check('move_to_top_on_paste', t('Move clips to the top of the list on paste')),
+        more.order(),
       ),
       section(
         t('Paste positions (global hot keys for the last ten copies)'),
@@ -316,6 +330,7 @@
       ),
       // Ditto's "Quick Paste Keyboard" page, and what the keys do (shortcuts-options.js).
       ...D.shortcutOptions.sections({ saved, draft, changed, section, number }),
+      more.keystrokes(),
       info && info.os === 'linux'
         ? section(null, el('p', 'hint', t('Wayland does not let apps register global hot keys. Bind “ditto-rs --show” to a shortcut in your desktop keyboard settings instead.')))
         : null,
@@ -323,21 +338,25 @@
   }
 
   function pageQuickPaste() {
+    const more = copyPaste();
     const scopes = el('div', 'chips');
     scopes.append(
       check('search_scopes.description', t('Description')),
       check('search_scopes.full_text', t('Full text')),
       check('search_scopes.quick_paste', t('Quick paste text')),
     );
+    // Ditto's other options of the window are in window_look-options.js.
+    const look = D.windowOptions && draft.window ? D.windowOptions : null;
+    const page = { draft, info, changed, nameAfter, section, check, number, checkNumber, select, render };
     return [
       header(t('Quick Paste'), t('The window that opens with the hot key.')),
       section(
         t('Appearance'),
-        select('theme', t('Theme'), [['system', t('Same as the system')], ['light', t('Light')], ['dark', t('Dark')]]),
+        look ? look.theme(page) : select('theme', t('Theme'), [['system', t('Same as the system')], ['light', t('Light')], ['dark', t('Dark')]]),
         interfaceSize(),
         number('font_size', t('Clip text size'), { min: 9, max: 24, suffix: 'px' }),
         number('lines_per_clip', t('Lines per clip'), { min: 1, max: 5 }),
-        select('popup_position', t('Open the window'), [['at_cursor', t('At the mouse cursor')], ['at_previous_position', t('Where it was last')], ['center_of_screen', t('In the middle of the screen')]]),
+        look ? look.position(page) : select('popup_position', t('Open the window'), [['at_cursor', t('At the mouse cursor')], ['at_previous_position', t('Where it was last')], ['center_of_screen', t('In the middle of the screen')]]),
         check('show_quick_paste_numbers', t('Show numbers for the first ten clips')),
         check('show_pasted_indicator', t('Show indicator a clip has been pasted')),
         check('show_thumbnails', t('Show thumbnails')),
@@ -352,12 +371,16 @@
         check('prompt_on_delete', t('Prompt when deleting clips')),
         check('show_grouped_in_main', t('Show clips that are in groups in main list')),
         check('keep_open_on_blur', t('Keep the window open when it loses focus')),
+        ...(draft.clip_tools ? [check('clip_tools.file_drop_on_drag', t('Add file drop when dragging clips'))] : []),
       ),
+      ...(look ? look.sections(page) : []),
       section(
         t('Pasting several clips'),
         text('multi_paste_separator', t('Separator'), { hint: t('[LF] = new line, [TAB] = tab, [CR] = carriage return.') }),
         check('multi_paste_reverse', t('Paste the oldest clip first')),
+        more.multiPastes(),
       ),
+      section(t('Special Paste'), more.slug()),
       section(
         t('Search'),
         select('search_mode', t('Mode'), [['wildcard', t('Wildcard (AND / OR / NOT, "phrases", *)')], ['contains', t('Contains text')], ['regex', t('Regular expression')]]),
@@ -366,6 +389,7 @@
         el('p', 'hint', t('Start a search with /f to search the full text or with /q for quick paste text.')),
       ),
       D.compare && D.compare.options({ section, text, check, changed, draft }),
+      D.externalEditors && D.externalEditors.options({ section, text, check, number, changed, draft }),
     ];
   }
 
@@ -390,8 +414,8 @@
       ? t('Counting since {since} - oldest clip from {oldest}.', { since: D.formatDate(stats.since), oldest: D.formatDate(stats.oldest_clip) })
       : t('Counting since {since}.', { since: D.formatDate(stats.since) }));
 
-    const where = el('div');
-    where.append(el('p', 'hint', t('History')), el('div', 'path', info.db_path));
+    const where = D.database.location({ draft, saved, info, changed, moved: afterMove });
+    const more = await D.database.statistics({ section, stat, redraw: render });
 
     const buttons = el('div', 'buttons');
     const run = (b, fn) => async () => {
@@ -415,10 +439,8 @@
       toast(t('Database compacted'));
       render();
     });
-    button(t('Backup Database'), async () => {
-      const path = await invoke('backup_database');
-      toast(t('Backup written to {path}', { path }));
-    });
+    button(t('Backup Database'), D.database.backup);
+    button(t('Restore Database'), D.database.restore);
     button(t('Import Ditto Database…'), async () => {
       const r = await invoke('import_ditto_database');
       if (r) {
@@ -436,7 +458,8 @@
     return [
       header(t('Database'), t('Your clips are stored locally in a SQLite database.')),
       section(t('Statistics'), grid, since),
-      section(t('Location'), where, portable, el('p', 'hint', t('Data folder: {path}', { path: info.data_dir })), buttons),
+      ...more,
+      section(t('Location'), ...where, portable, el('p', 'hint', t('Data folder: {path}', { path: info.data_dir })), buttons),
       section(null, el('p', 'hint', t('Moving from Ditto on Windows? “Import Ditto Database…” reads Ditto.db (usually in %APPDATA%\\Ditto) and brings over clips, groups, sticky clips, quick paste text and hot keys.'))),
     ];
   }
@@ -553,8 +576,21 @@
     }
   }
 
+  /** Another history is open: what the options are now, and what there is to say about that. */
+  async function afterMove({ settings, text }) {
+    adoptAppliedSettings(settings);
+    draft.viewer.database_path = settings.viewer.database_path;
+    info = await invoke('app_info');
+    render();
+    updateSaveBar(text, 'note');
+  }
+
   async function save() {
+    let move = null;
     try {
+      // Another place for the database is looked at, and asked about, before anything is saved.
+      move = await D.database.beforeSave({ draft, saved });
+      if (move === false) return;
       const res = await invoke('save_settings', { settings: draft });
       saved = res.settings;
       draft = clone(saved);
@@ -567,9 +603,15 @@
       } else {
         updateSaveBar(t('Saved'));
       }
-      render();
+      if (move) await afterMove(await D.database.move(move));
+      else render();
     } catch (e) {
-      updateSaveBar(t(String(e)), 'error');
+      // What was typed is still there to be put right.
+      if (move && saved.viewer.database_path === draft.viewer.database_path) {
+        draft.viewer.database_path = move.path;
+        render();
+      }
+      updateSaveBar(e instanceof Error ? e.message : t(String(e)), 'error');
     }
   }
 
@@ -614,6 +656,10 @@
         e.preventDefault();
         if (isDirty()) save();
       }
+    });
+    listen('database-changed', async () => {
+      info = await invoke('app_info');
+      render();
     });
     // A hotkey that another program had can be had now, say.
     listen('hotkeys-changed', (e) => {

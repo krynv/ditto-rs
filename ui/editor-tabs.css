@@ -1,0 +1,53 @@
+/* The editor with several clips in it: its toolbar, its tabs and the line below. */
+.editor-window { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; }
+
+.editor-tools { display: flex; align-items: center; gap: 4px 8px; }
+.editor-tools h2 { flex: 1; min-width: 0; margin: 0; padding: 6px 0 0; font-size: 13.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.editor-tools .set { display: inline-flex; gap: 1px; }
+.editor-tools button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.editor-tools button:hover { background: var(--surface-2); }
+.editor-tools button:focus-visible, .editor-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor-tools svg { width: 16px; height: 16px; }
+
+/* More tabs than there is room for are scrolled to. */
+.editor-strip { display: flex; flex: none; gap: 2px; padding: 1px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.editor-strip::-webkit-scrollbar { display: none; }
+.editor-tab {
+  flex: none;
+  max-width: 160px;
+  min-height: 25px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.editor-tab:hover { background: var(--surface-2); }
+.editor-tab[aria-selected="true"] { border-color: var(--border); background: var(--accent-soft-2); color: var(--text); font-weight: 600; }
+
+.editor-page { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.editor-page .editor.away { position: absolute; inset: 0; visibility: hidden; }
+
+.editor-foot { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }
+.editor-foot .hint { font-size: 11px; color: var(--faint); }
+
+/* The question about a new clip's properties covers the editor. */
+.editor-over { position: absolute; inset: -4px -12px -10px; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 8px; background: rgba(0, 0, 0, 0.25); }
+.editor-over .dialog { max-height: 100%; }

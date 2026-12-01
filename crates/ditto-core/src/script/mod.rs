@@ -38,7 +38,7 @@ mod lexer;
 pub(crate) mod md5;
 mod parser;
 mod reference;
-mod regex;
+pub(crate) mod regex;
 mod strftime;
 #[cfg(test)]
 mod tests;

@@ -591,7 +591,7 @@ mod saving {
 
     /// What a list shows, top first.
     fn list(store: &Store, scope: ListScope) -> Vec<String> {
-        store.list(&ListQuery { scope, include_grouped: false, search: None, offset: 0, limit: 100 }).expect("the list").items.into_iter().map(|item| item.description).collect()
+        store.list(&ListQuery { scope, limit: 100, ..Default::default() }).expect("the list").items.into_iter().map(|item| item.description).collect()
     }
 
     /// The whole path of a copy: the scripts, then the store.
@@ -704,7 +704,7 @@ mod saving {
         let names = list(&store, ListScope::Main);
         assert_eq!(names[0], "new top");
         assert!(store.summary(replaced.unwrap().id()).unwrap().sticky);
-        let old_top = store.list(&ListQuery { scope: ListScope::Main, include_grouped: false, search: None, offset: 0, limit: 100 }).unwrap().items.into_iter().find(|item| item.description == "top").unwrap();
+        let old_top = store.list(&ListQuery { limit: 100, ..Default::default() }).unwrap().items.into_iter().find(|item| item.description == "top").unwrap();
         assert!(!old_top.sticky, "the clip that was on top is no longer sticky");
 
         // As in Ditto, a copy that is found among the saved clips is not made sticky.

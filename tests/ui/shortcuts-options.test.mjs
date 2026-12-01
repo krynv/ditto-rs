@@ -58,7 +58,7 @@ test('every command is in the list, in alphabetical order, with its keys', () =>
   const p = open({ scripts: { on_paste: [{ active: true, name: 'Trim', guid: 'g-1' }, { active: false, name: 'Off', guid: 'g-2' }] } });
   const names = p.shown();
   assert.equal(names.length, p.D.shortcuts.commands(p.draft).length);
-  assert.deepEqual([names[0], names[1]], ['All clips', 'Ascii Text Only']);
+  assert.deepEqual([names[0], names[1], names[2]], ['All clips', 'Apply Last Search', 'Ascii Text Only']);
   assert.ok(names.includes('Paste Script: Trim') && !names.includes('Paste Script: Off'));
   assert.deepEqual(names.filter((n) => /^Paste Position \d+$/.test(n)), Array.from({ length: 10 }, (_, i) => `Paste Position ${i + 1}`), 'numbers as numbers');
   assert.deepEqual(p.keysOf('Edit Clip'), ['Ctrl+E', 'F2']);
@@ -119,7 +119,7 @@ test('a screen reader is told the name, the keys and the marks of a command', ()
   assert.equal(p.row('Edit Clip').getAttribute('aria-label'), 'Edit Clip, Ctrl N, Conflict, changed');
   assert.equal(p.row('Cancel Filter').getAttribute('aria-label'), 'Cancel Filter, No shortcut');
   assert.equal(p.row('Close Window').getAttribute('aria-label'), 'Close Window, Always: Esc');
-  assert.equal(p.row('Paste Selected').getAttribute('aria-label'), 'Paste Selected, Always: Enter / double-click');
+  assert.equal(p.row('Paste Selected').getAttribute('aria-label'), 'Paste Selected, Always: Enter, Double Click');
   assert.equal(p.row('Options').getAttribute('aria-label'), 'Options, Ctrl comma');
   assert.equal(open({}, { isMac: true }).row('Delete Selected').getAttribute('aria-label'), 'Delete Selected, Always: Delete, Command Backspace, Shift Del');
   // The same can be seen.
@@ -416,7 +416,7 @@ test('the table says what the keys do now, and which of them are fixed', () => {
   assert.deepEqual(row('New group from the selection / new group'), [['F7 / Ctrl+F7', '']]);
   assert.deepEqual(row('Keep the window open'), [['Ctrl+Space', '']]);
   assert.deepEqual(row('Clip properties'), [['Alt+Enter', '']]);
-  assert.deepEqual(row('Paste the selected clip(s)'), [['Enter / double-click', 'fixed']]);
+  assert.deepEqual(row('Paste the selected clip(s)'), [['Enter', 'fixed'], ['Double Click', '']]);
   assert.deepEqual(row('Delete the selected clip(s)'), [['Delete', 'fixed'], ['Ctrl+Backspace Shift+Del', '']]);
   assert.deepEqual(row('Clear the search, then close'), [['Esc', 'fixed']]);
   assert.deepEqual(row('Move the selection'), [['↑ ↓ PgUp PgDn Home End', 'fixed']]);
@@ -434,7 +434,7 @@ test('the table says what the keys do now, and which of them are fixed', () => {
   assert.deepEqual(row('Edit clip'), [['No shortcut', '']]);
   p.select('Paste Selected');
   p.record('first-0', 'F9');
-  assert.deepEqual(row('Paste the selected clip(s)'), [['Enter / double-click', 'fixed'], ['F9', '']]);
+  assert.deepEqual(row('Paste the selected clip(s)'), [['Enter', 'fixed'], ['F9 Double Click', '']]);
   p.select('Paste Position 1');
   p.record('first-0', 'F11');
   assert.deepEqual(row('Paste clip 1 to 10'), [['F11 Ctrl+2 Ctrl+3 Ctrl+4 Ctrl+5 Ctrl+6 Ctrl+7 Ctrl+8 Ctrl+9 Ctrl+0', '']]);

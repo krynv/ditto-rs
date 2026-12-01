@@ -6,6 +6,11 @@
 
 use std::path::{Path, PathBuf};
 
+use ditto_core::database;
+use ditto_core::store::Store;
+
+const OWN_DB: &str = "history.db";
+
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub data_dir: PathBuf,
@@ -28,7 +33,26 @@ impl Paths {
     }
 
     fn in_dir(dir: PathBuf, portable: bool) -> Paths {
-        Paths { db: dir.join("history.db"), settings: dir.join("settings.json"), data_dir: dir, portable }
+        let settings = dir.join("settings.json");
+        // The place of the user's choice, if there is one (Ditto: "Database Path").
+        let db = database::chosen_path(&settings).map_or_else(|| dir.join(OWN_DB), |typed| database::resolve(&typed, &dir));
+        Paths { db, settings, data_dir: dir, portable }
+    }
+
+    /// Where the history is unless the user has chosen another place.
+    pub fn own_db(&self) -> PathBuf {
+        self.data_dir.join(OWN_DB)
+    }
+
+    /// Open the history where it is.
+    pub fn open_store(&self) -> ditto_core::Result<Store> {
+        self.open_at(&self.db)
+    }
+
+    /// Open the history at a path. One in our own folder that is not there is begun; at a place of
+    /// the user's choice it has to be there.
+    pub fn open_at(&self, db: &Path) -> ditto_core::Result<Store> {
+        if db == self.own_db() { Store::open(db) } else { Store::open_chosen(db) }
     }
 
     pub fn backups_dir(&self) -> PathBuf {

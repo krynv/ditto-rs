@@ -11,6 +11,7 @@ use tauri::{
 };
 
 use crate::state::{EVENT_HOTKEY_AGAIN, EVENT_KEYS_RELEASED, EVENT_POPUP_SHOWN, state};
+use crate::window_look;
 
 pub const POPUP: &str = "popup";
 pub const SETTINGS: &str = "settings";
@@ -102,12 +103,13 @@ pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .visible_on_all_workspaces(true)
         .build()?;
     apply_zoom(&window, zoom);
+    window_look::apply(&window, &s);
     Ok(window)
 }
 
 /// Give the quick-paste window its size for the saved 100 % size, the interface size and
 /// the screen it is on (or about to open on). Returns that size in logical pixels.
-fn size_popup(window: &WebviewWindow, settings: &Settings, monitor: Option<&Monitor>) -> (f64, f64) {
+pub fn size_popup(window: &WebviewWindow, settings: &Settings, monitor: Option<&Monitor>) -> (f64, f64) {
     let (size, min) = scaled_size(popup_base(settings), POPUP_MIN, zoom_factor(settings), monitor.map(screen_of));
     let _ = window.set_min_size(Some(LogicalSize::new(min.0, min.1)));
     let already = logical_inner_size(window).is_some_and(|(w, h)| (w - size.0).abs() <= 0.5 && (h - size.1).abs() <= 0.5);
@@ -115,6 +117,11 @@ fn size_popup(window: &WebviewWindow, settings: &Settings, monitor: Option<&Moni
         let _ = window.set_size(LogicalSize::new(size.0, size.1));
     }
     size
+}
+
+/// How small the quick-paste window can be made, in logical pixels.
+pub fn min_size(settings: &Settings, monitor: Option<&Monitor>) -> (f64, f64) {
+    scaled_size(popup_base(settings), POPUP_MIN, zoom_factor(settings), monitor.map(screen_of)).1
 }
 
 /// Move a window that is `size` (logical, outer) back inside its screen if it sticks out.
@@ -145,10 +152,11 @@ pub fn zoom_changed(app: &AppHandle, old_percent: u32) {
     let old_zoom = f64::from(old_percent.max(1)) / 100.0;
 
     if let Some(window) = app.get_webview_window(POPUP) {
+        let unrolled = window_look::unroll(app, false);
         let monitor = window.current_monitor().ok().flatten();
         // If the window is open and was resized by hand, that has not been saved yet.
-        if window.is_visible().unwrap_or(false) {
-            if let Some(actual) = logical_inner_size(&window) {
+        if window_look::is_shown(&window) && !window.is_minimized().unwrap_or(false) {
+            if let Some(actual) = unrolled.or_else(|| logical_inner_size(&window)) {
                 let base = (settings.window_width, settings.window_height);
                 let (expected, _) = scaled_size(popup_base(&settings), POPUP_MIN, old_zoom, monitor.as_ref().map(screen_of));
                 let (w, h) = base_after(actual, expected, base, old_zoom);
@@ -192,6 +200,14 @@ struct PopupShown {
     /// Nothing was remembered to paste into (e.g. opened from the tray).
     has_target: bool,
     target_app: Option<String>,
+    /// It could be seen already, behind another window: what was typed and selected in it stays.
+    again: bool,
+    /// The activation hotkey opened it, or the command line.
+    by_hotkey: bool,
+    /// The modifiers of the hotkey that has opened it are still held.
+    held: bool,
+    /// The group it opens with: it was a group's hotkey.
+    group: Option<i64>,
 }
 
 /// The modifiers of the activation hotkey while they are held down after it has opened the window
@@ -269,8 +285,14 @@ fn watch_held_keys(app: &AppHandle) {
         }
         if st.held_keys.still(turn) {
             st.held_keys.end();
+            let _ = app.emit_to(POPUP, crate::hotkey_extras::EVENT_KEYS_UP, ());
         }
     });
+}
+
+/// Esc, with the modifiers still held: letting go of them does not paste any more.
+pub fn let_go(app: &AppHandle) {
+    state(app).held_keys.end();
 }
 
 /// The activation hotkey (Ditto: `CMainFrame::OnHotKey`). With its modifiers still held since it
@@ -279,28 +301,34 @@ fn watch_held_keys(app: &AppHandle) {
 pub fn on_hotkey(app: &AppHandle) {
     let st = state(app);
     let window = app.get_webview_window(POPUP);
-    let visible = window.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false));
+    let visible = window.as_ref().is_some_and(window_look::is_shown);
     if visible && st.held_keys.held() {
         st.held_keys.moved.store(true, Ordering::SeqCst);
         let _ = app.emit_to(POPUP, EVENT_HOTKEY_AGAIN, ());
         return;
     }
-    let in_front = visible && window.is_some_and(|w| w.is_focused().unwrap_or(false));
+    let in_front = visible && (window.is_some_and(|w| w.is_focused().unwrap_or(false)) || crate::viewer::has_the_focus(app));
     if in_front && !st.settings().keep_open_on_blur {
         hide(app);
         return;
     }
     watch_held_keys(app);
-    open(app);
+    open(app, true);
+}
+
+/// Show the quick-paste window for another hotkey than the activation one (a group's).
+pub fn show_for_hotkey(app: &AppHandle) {
+    watch_held_keys(app);
+    open(app, false);
 }
 
 /// Show the quick-paste window (tray).
 pub fn show(app: &AppHandle) {
     state(app).held_keys.end();
-    open(app);
+    open(app, false);
 }
 
-fn open(app: &AppHandle) {
+fn open(app: &AppHandle, by_hotkey: bool) {
     let window = match create_popup(app) {
         Ok(w) => w,
         Err(e) => {
@@ -310,26 +338,42 @@ fn open(app: &AppHandle) {
     };
     let st = state(app);
     let settings = st.settings();
-    let visible = window.is_visible().unwrap_or(false);
+    let visible = window_look::is_shown(&window);
+    window_look::unroll(app, false);
     if visible && window.is_focused().unwrap_or(false) {
         return;
     }
 
     let target = focus::foreground_window().filter(|w| !w.is_own_process());
     log::debug!("showing the quick-paste window; paste target: {:?}", target.as_ref().map(|t| &t.app_name));
-    let payload = PopupShown { has_target: target.is_some(), target_app: target.as_ref().and_then(|t| t.app_name.clone()) };
+    let payload = PopupShown {
+        has_target: target.is_some(),
+        target_app: target.as_ref().and_then(|t| t.app_name.clone()),
+        again: visible,
+        by_hotkey,
+        held: st.held_keys.held(),
+        group: crate::hotkey_extras::group_to_open(app),
+    };
     if target.is_some() || !visible {
         *st.lock_previous_window() = target;
     }
 
-    if !visible {
+    if window_look::opens_anew(app, &window, &settings, visible) && !window_look::position(app, &window, &settings) {
         position(app, &window, &settings);
     }
     *st.lock_popup_shown_at() = Some(Instant::now());
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
+    window_look::shown(app);
     let _ = window.emit(EVENT_POPUP_SHOWN, payload);
+}
+
+/// The window has been opened out of the taskbar, where it was instead of being hidden.
+fn opened_from_taskbar(window: &Window) {
+    let target_app = state(window.app_handle()).lock_previous_window().as_ref().and_then(|t| t.app_name.clone());
+    let payload = PopupShown { has_target: target_app.is_some(), target_app, again: false, by_hotkey: false, held: false, group: None };
+    let _ = window.emit_to(POPUP, EVENT_POPUP_SHOWN, payload);
 }
 
 /// Place the window per the "Popup Positioning" option, keeping it fully on screen
@@ -369,17 +413,28 @@ fn position(app: &AppHandle, window: &WebviewWindow, settings: &Settings) {
 /// Hide the quick-paste window, remembering its position and, if it was resized, its size.
 pub fn hide(app: &AppHandle) {
     let Some(window) = app.get_webview_window(POPUP) else { return };
-    if !window.is_visible().unwrap_or(false) {
+    if !window_look::is_shown(&window) {
         return;
     }
     let st = state(app);
     st.held_keys.end();
     let current = st.settings();
     let zoom = zoom_factor(&current);
-    let position = window.outer_position().ok().map(|p| (p.x, p.y));
-    let actual = logical_inner_size(&window);
+    // Rolled up, it is remembered as it was before.
+    let rolled = window_look::take_rolled(app);
+    let position = rolled.map(|r| r.position).or_else(|| window.outer_position().ok().map(|p| (p.x, p.y)));
+    let actual = rolled.map(|r| r.size).or_else(|| logical_inner_size(&window));
     let screen = window.current_monitor().ok().flatten().as_ref().map(screen_of);
-    let _ = window.hide();
+    let minimized = window.is_minimized().unwrap_or(false);
+    window_look::hide(app, &window, &current);
+    crate::viewer::popup_hidden(app);
+    if let Some(rolled) = rolled {
+        window_look::restore_hidden(&window, rolled);
+    }
+    // In the taskbar it has no place.
+    if minimized {
+        return;
+    }
 
     let base = (current.window_width, current.window_height);
     let (expected, _) = scaled_size(popup_base(&current), POPUP_MIN, zoom, screen);
@@ -406,21 +461,34 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     match event {
         WindowEvent::Focused(false) => {
-            let st = state(app);
-            st.held_keys.end();
-            let recently_shown = st.lock_popup_shown_at().is_some_and(|t| t.elapsed() < BLUR_GRACE);
-            let menu_just_opened = st.lock_menu_shown_at().is_some_and(|t| t.elapsed() < MENU_BLUR_GRACE);
-            let editing = st.editing.load(Ordering::SeqCst);
-            if !recently_shown && !menu_just_opened && !editing && !st.settings().keep_open_on_blur {
-                hide(app);
+            state(app).held_keys.end();
+            // The description window is part of this one.
+            if !crate::viewer::may_have_the_focus(app) {
+                lost_focus(app);
             }
         }
+        WindowEvent::Focused(true) if window_look::came_from_taskbar(app) => opened_from_taskbar(window),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             hide(app);
         }
         _ => {}
     }
+}
+
+/// The focus has gone to another program: the window is hidden, unless it is to stay. Returns whether
+/// that is so, or whether something only looks like it.
+pub fn lost_focus(app: &AppHandle) -> bool {
+    let st = state(app);
+    let recently_shown = st.lock_popup_shown_at().is_some_and(|t| t.elapsed() < BLUR_GRACE);
+    let menu_just_opened = st.lock_menu_shown_at().is_some_and(|t| t.elapsed() < MENU_BLUR_GRACE);
+    if recently_shown || menu_just_opened {
+        return false;
+    }
+    if !st.editing.load(Ordering::SeqCst) && !crate::dragging::is_on() && !window_look::left(app) {
+        hide(app);
+    }
+    true
 }
 
 /// The language has changed: an options window that is open is titled again.
@@ -437,7 +505,10 @@ pub fn open_settings(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    hide(app);
+    // One that is kept open stays beside the options.
+    if !window_look::left(app) {
+        hide(app);
+    }
     let zoom = zoom_factor(&state(app).settings());
     // Larger at a larger interface size, but never larger than the screen (less its title bar).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(screen_of).map(|(w, h)| (w, h - 40.0));

@@ -277,7 +277,7 @@ mod tests {
     }
 
     fn descriptions(store: &Store, scope: ListScope) -> Vec<String> {
-        store.list(&ListQuery { scope, include_grouped: false, search: None, offset: 0, limit: 50 }).unwrap().items.into_iter().map(|clip| clip.description).collect()
+        store.list(&ListQuery { scope, limit: 50, ..Default::default() }).unwrap().items.into_iter().map(|clip| clip.description).collect()
     }
 
     #[test]

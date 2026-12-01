@@ -26,7 +26,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-fn data_url(mime: &str, bytes: &[u8]) -> String {
+pub fn data_url(mime: &str, bytes: &[u8]) -> String {
     format!("data:{mime};base64,{}", B64.encode(bytes))
 }
 
@@ -39,13 +39,15 @@ pub struct ListRequest {
     pub query: String,
     pub mode: Option<SearchMode>,
     pub scopes: Option<SearchScopes>,
+    /// Ditto "Show Starred Clips": those that are never auto deleted, of every group.
+    pub starred: bool,
     pub offset: usize,
     pub limit: usize,
 }
 
 impl Default for ListRequest {
     fn default() -> Self {
-        Self { scope: ListScope::Main, query: String::new(), mode: None, scopes: None, offset: 0, limit: 100 }
+        Self { scope: ListScope::Main, query: String::new(), mode: None, scopes: None, starred: false, offset: 0, limit: 100 }
     }
 }
 
@@ -80,13 +82,14 @@ pub fn list_clips(app: AppHandle, request: ListRequest) -> CmdResult<ListRespons
         scope: request.scope,
         include_grouped: settings.show_grouped_in_main,
         search: search.as_ref(),
+        starred: request.starred,
         offset: request.offset,
         limit: request.limit.clamp(1, 1000),
     };
     let store = st.store();
     let page = store.list(&query).map_err(err)?;
     let groups = match &search {
-        Some(search) if !page.has_more => {
+        Some(search) if !page.has_more && !request.starred => {
             let within = match request.scope {
                 ListScope::Main => None,
                 ListScope::Group(id) => Some(id),
@@ -176,7 +179,9 @@ pub fn paste_clips(app: AppHandle, request: PasteRequest) -> CmdResult<()> {
 /// Put the selection on the clipboard without pasting or closing (Ctrl+C in the list).
 #[tauri::command(rename_all = "snake_case")]
 pub fn copy_clips(app: AppHandle, ids: Vec<i64>, plain_text: bool) -> CmdResult<()> {
-    paste::paste(&app, PasteRequest { ids, plain_text, keep_order: true, send_paste: Some(false), ..Default::default() })
+    // Ditto has an option of its own for this, whatever the one for pastes says.
+    let move_to_top = Some(state(&app).settings().copy_paste.update_order_on_ctrl_c);
+    paste::paste(&app, PasteRequest { ids, plain_text, move_to_top, send_paste: Some(false), ..Default::default() })
 }
 
 #[derive(Debug, Serialize)]
@@ -208,8 +213,9 @@ pub fn delete_clips(app: AppHandle, ids: Vec<i64>) -> CmdResult<usize> {
 #[tauri::command(rename_all = "snake_case")]
 pub fn update_clip_text(app: AppHandle, id: i64, text: String) -> CmdResult<()> {
     let st = state(&app);
-    let chars = st.settings().description_chars as usize;
-    st.store().update_text(id, &text, chars).map_err(err)?;
+    let settings = st.settings();
+    let chars = settings.description_chars as usize;
+    st.store().change_clip(id, settings.viewer.update_description, |store| store.update_text(id, &text, chars)).map_err(err)?;
     emit_clips_changed(&app);
     Ok(())
 }
@@ -256,12 +262,13 @@ pub fn system_fonts() -> Vec<String> {
 #[tauri::command(rename_all = "snake_case")]
 pub fn update_clip_rich(app: AppHandle, id: i64, html: String) -> CmdResult<()> {
     let st = state(&app);
-    let chars = st.settings().description_chars as usize;
+    let settings = st.settings();
+    let chars = settings.description_chars as usize;
     let saved = saved_formats(&app);
     {
         let mut store = st.store();
         let content = ditto_core::rich::edited(&store.content(id).map_err(err)?, &html, saved);
-        store.replace_content(id, &content, chars).map_err(err)?;
+        store.replace_content_as(id, &content, chars, settings.viewer.update_description).map_err(err)?;
     }
     emit_clips_changed(&app);
     Ok(())
@@ -297,6 +304,9 @@ pub struct ClipProperties {
     quick_paste_text: Option<String>,
     never_auto_delete: bool,
     hotkey: Option<String>,
+    /// "Hotkey available globally". Not given: as it is.
+    #[serde(default)]
+    hotkey_global: Option<bool>,
 }
 
 /// Ditto "Copy Properties" dialog.
@@ -316,9 +326,11 @@ pub fn update_clip_properties(app: AppHandle, id: i64, properties: ClipPropertie
         }
         store.set_quick_paste_text(id, properties.quick_paste_text.as_deref()).map_err(err)?;
         store.set_never_auto_delete(id, properties.never_auto_delete).map_err(err)?;
-        hotkey_changed = before.hotkey.as_deref() != hotkey;
+        let was_global = store.clip_hotkey_is_global(id).map_err(err)?;
+        let global = properties.hotkey_global.unwrap_or(was_global);
+        hotkey_changed = before.hotkey.as_deref() != hotkey || (hotkey.is_some() && global != was_global);
         if hotkey_changed {
-            store.set_hotkey(id, hotkey).map_err(err)?;
+            store.set_clip_hotkey(id, hotkey, global).map_err(err)?;
         }
     }
     let problems = if hotkey_changed { hotkeys::register_all(&app) } else { Vec::new() };
@@ -374,7 +386,12 @@ pub fn rename_group(app: AppHandle, id: i64, name: String) -> CmdResult<()> {
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn delete_group(app: AppHandle, id: i64, delete_clips: bool) -> CmdResult<()> {
+    let had_hotkeys = state(&app).store().group_hotkeys(id).map_err(err)? != Default::default();
     state(&app).store().delete_group(id, delete_clips).map_err(err)?;
+    // Its clips may have had some too.
+    if had_hotkeys || delete_clips {
+        hotkeys::register_all(&app);
+    }
     emit_groups_changed(&app);
     emit_clips_changed(&app);
     Ok(())
@@ -412,9 +429,12 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
         hotkeys::parse(hk)?;
     }
     crate::copy_buffers::validate(&settings)?;
+    crate::hotkey_extras::validate(&settings)?;
     let st = state(&app);
     let old_zoom = st.settings().ui_zoom;
     let old_language = st.settings().language;
+    let old_copy_paste = st.settings().copy_paste;
+    let settings = Settings { viewer: settings.viewer.clone().saved_by_options(&st.settings().viewer), ..settings };
     let mut saved = st.set_settings(settings).map_err(err)?;
     if saved.language != old_language {
         // The windows follow through the settings-changed event; the tray menu and the title of
@@ -432,6 +452,10 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
     let mut warnings = hotkeys::register_all(&app);
     if let Err(e) = apply_autostart(&app, saved.start_on_login) {
         warnings.push(crate::i18n::translator(&app).t_with("Start on login: {error}", &[("error", &e)]));
+    }
+    // What cannot be used of what has just been entered.
+    if saved.copy_paste != old_copy_paste {
+        warnings.extend(saved.copy_paste.problems(&crate::i18n::translator(&app)));
     }
     if capture::apply_retention(&mut st.store(), &saved) > 0 {
         emit_clips_changed(&app);
@@ -486,6 +510,10 @@ pub struct AppInfo {
     os: &'static str,
     data_dir: String,
     db_path: String,
+    /// Why the history is not open, while it is waited for.
+    database_problem: Option<String>,
+    /// The description has a window of its own here.
+    description_window: bool,
     portable: bool,
     can_paste: bool,
     /// Whether "Interface size" works here (the web view can zoom).
@@ -501,7 +529,9 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         version: env!("CARGO_PKG_VERSION"),
         os: std::env::consts::OS,
         data_dir: st.paths.data_dir.display().to_string(),
-        db_path: st.paths.db.display().to_string(),
+        db_path: crate::database::path(&app).display().to_string(),
+        database_problem: crate::database::problem(&app),
+        description_window: true,
         portable: st.paths.portable,
         can_paste: input::can_send_keystrokes(false),
         zoom_supported: ditto_platform::webview_zoom_supported(),
@@ -543,17 +573,6 @@ pub fn compact_database(app: AppHandle) -> CmdResult<Stats> {
     let mut store = st.store();
     store.compact().map_err(err)?;
     store.stats().map_err(err)
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub fn backup_database(app: AppHandle) -> CmdResult<String> {
-    let st = state(&app);
-    let dir = st.paths.backups_dir();
-    std::fs::create_dir_all(&dir).map_err(err)?;
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let path = dir.join(format!("history-{stamp}.db"));
-    st.store().backup_to(&path).map_err(err)?;
-    Ok(path.display().to_string())
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -672,6 +691,7 @@ pub fn toggle_keep_open(app: AppHandle) -> bool {
     let st = state(&app);
     let keep = !st.settings().keep_open_on_blur;
     st.update_settings(|s| s.keep_open_on_blur = keep);
+    crate::window_look::keep_open_changed(&app);
     keep
 }
 

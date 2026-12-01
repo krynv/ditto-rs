@@ -3,10 +3,18 @@
 
 mod capture;
 mod cli;
+mod clip_data;
+mod clip_tools;
+mod clip_formats;
 mod commands;
 mod copy_buffers;
+mod copy_paste;
 mod compare;
 mod custom_formats;
+mod hotkey_extras;
+mod dragging;
+mod database;
+mod external_edit;
 mod hotkeys;
 mod i18n;
 mod image_text;
@@ -20,9 +28,10 @@ mod remote_files;
 mod scripts;
 mod state;
 mod tray;
+mod viewer;
+mod window_look;
 
 use ditto_core::settings::Settings;
-use ditto_core::store::Store;
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -74,13 +83,7 @@ fn load_settings(paths: &Paths) -> Settings {
 
 fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zoom: Option<u32>) {
     let settings = load_settings(&paths);
-    let store = match Store::open(&paths.db) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("cannot open the clip history {}: {e}", paths.db.display());
-            std::process::exit(1);
-        }
-    };
+    let (store, database) = database::open_at_start(&paths);
     let state = AppState::new(paths, store, settings);
 
     tauri::Builder::default()
@@ -93,6 +96,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--background"])))
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .manage(database)
         .invoke_handler(tauri::generate_handler![
             commands::list_clips,
             commands::clip_details,
@@ -122,7 +126,27 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::app_info,
             commands::stats,
             commands::compact_database,
-            commands::backup_database,
+            database::backup_database,
+            database::restore_database,
+            database::database_look,
+            database::database_resolve,
+            database::database_move,
+            database::database_browse,
+            database::more_stats,
+            database::reset_trip,
+            clip_formats::clip_format_md5,
+            clip_formats::delete_clip_formats,
+            external_edit::edit_clips,
+            external_edit::edit_new_clip,
+            external_edit::pick_program,
+            viewer::viewer_show,
+            viewer::viewer_fit,
+            viewer::viewer_shown,
+            viewer::viewer_rtf,
+            viewer::viewer_toggle_on_top,
+            viewer::viewer_ask,
+            viewer::viewer_find,
+            viewer::viewer_hide,
             commands::clear_history,
             commands::import_ditto_database,
             commands::save_clip_to_file,
@@ -143,6 +167,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             qr::qr_copy_image,
             qr::qr_save_image,
             copy_buffers::copy_buffer_put_clip,
+            copy_paste::copy_paste_pick_sound,
             i18n::list_languages,
             i18n::language_catalogue,
             compare::compare_clips,
@@ -160,6 +185,33 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             scripts::script_reference,
             custom_formats::custom_format_choices,
             custom_formats::custom_format_check,
+            hotkey_extras::window_hotkeys,
+            hotkey_extras::group_properties,
+            hotkey_extras::set_group_properties,
+            hotkey_extras::hotkeys_let_go,
+            hotkey_extras::global_hotkeys_show,
+            hotkey_extras::global_hotkeys_list,
+            hotkey_extras::global_hotkeys_close,
+            clip_tools::import_file_contents,
+            clip_tools::toggle_last_group,
+            clip_tools::clip_position,
+            clip_tools::past_searches,
+            clip_tools::remember_search,
+            clip_tools::forget_searches,
+            clip_tools::set_drag_file_name,
+            dragging::drag_clips,
+            clip_data::clip_data_open,
+            clip_data::clip_data_close,
+            clip_data::clip_data_items,
+            clip_data::clip_data_item,
+            clip_data::clip_data_delete,
+            clip_data::clip_data_save,
+            clip_data::clip_data_compact,
+            clip_data::clip_data_properties,
+            window_look::window_themes,
+            window_look::window_theme,
+            window_look::preview_theme,
+            window_look::roll_window,
         ])
         .setup(move |app| {
             if quit {
@@ -176,7 +228,9 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
 
             let handle = app.handle().clone();
             scripts::init(&handle);
+            copy_paste::init(&handle);
             i18n::init(&handle);
+            window_look::init(&handle);
             popup::create_popup(&handle)?;
             if let Some(percent) = zoom {
                 // `--zoom` on the launch that starts the app.
@@ -184,6 +238,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
                     log::warn!("could not set the interface size: {e}");
                 }
             }
+            hotkey_extras::init(&handle);
             tray::create(&handle)?;
             if let Err(e) = hotkeys::init(&handle) {
                 log::error!("global hotkeys are unavailable: {e}");
@@ -201,6 +256,8 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             compare::init(&handle);
             network::init(&handle);
             remote_files::init(&handle);
+            clip_tools::init(&handle);
+            clip_data::init(&handle);
             let settings = handle.state::<AppState>().settings();
             if let Err(e) = commands::apply_autostart(&handle, settings.start_on_login) {
                 log::warn!("start on login: {e}");
@@ -211,6 +268,9 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
                 popup::show(&handle);
             }
             import_export::init(&handle);
+            viewer::init(&handle);
+            external_edit::init(&handle);
+            database::init(&handle);
             Ok(())
         })
         .on_window_event(popup::on_window_event)
@@ -218,6 +278,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
         .expect("error while building the Ditto-RS application")
         .run(|app, event| {
             remote_files::on_run_event(app, &event);
+            clip_tools::on_run_event(&event);
             // Stay in the tray when the options window closes; exit only via "Exit".
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
                 api.prevent_exit();

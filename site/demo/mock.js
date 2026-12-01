@@ -136,6 +136,7 @@
       never_auto_delete: false,
       quick_paste_text: fields.quick_paste_text || null,
       hotkey: null,
+      hotkey_global: false,
       source_app: fields.source_app || null,
       size_bytes: fields.image ? 184320 : new Blob([text || description]).size,
       formats,
@@ -167,6 +168,8 @@
     clip({ text: 'Remember: right-click a clip for Special Paste, groups and more.', group_id: 1, source_app: 'Notes', age: 900 }),
   ];
   let groups = [{ id: 1, name: 'Tips', parent_id: null }];
+  let pastSearches = [];
+  let lastGroup = null;
   let nextGroupId = 2;
 
   const settings = {
@@ -182,11 +185,16 @@
     theme: params.get('theme') || 'system', font_size: 13, ui_zoom: 100, window_width: 420, window_height: 520,
     last_position: null, search_mode: 'contains', search_scopes: { description: true, full_text: false, quick_paste: false },
     paste_delay_ms: 120, language: params.get('lang') || 'en',
+    viewer: {
+      remember_position: false, size_to_content: true, scale_images: true, hide_on_click: true, wrap_text: false, position: null, size: [300, 300],
+      update_description: true, text_editor: '', rtf_editor: '', image_editor: '', save_delay_after_load_seconds: 3, save_delay_after_save_seconds: 3, database_path: '',
+    },
     network: {
       friends: [], custom_friends: [], receive: false, port: 23443, bind_address: '*', password: '', extra_passwords: '',
       put_on_clipboard: '', log_send_receive: false, append_sender_to_description: true, show_received_message: true,
       request_files_using_ip: false,
     },
+    hotkeys_more: { activate_2: '', activate_3: '', save_clipboard: '', copy_and_save_clipboard: '', copy_and_save_delay_ms: 1000, mouse: {} },
   };
   let capturePaused = false;
 
@@ -207,7 +215,7 @@
   // ---- helpers ------------------------------------------------------------------------------
 
   const summary = (c) => {
-    const { text, html, files, image, ...rest } = c;
+    const { text, html, files, image, hotkey_global, ...rest } = c;
     return rest;
   };
   const find = (id) => clips.find((c) => c.id === id);
@@ -320,13 +328,13 @@
       } catch (e) {
         return { items: [], has_more: false, search_error: String(e.message || e) };
       }
-      const found = clips.filter((c) => inScope(c, request.scope) && (!match || match(c)));
+      const found = clips.filter((c) => (request.starred ? c.never_auto_delete : inScope(c, request.scope)) && (!match || match(c)));
       const page = found.slice(request.offset, request.offset + request.limit);
       const hasMore = request.offset + page.length < found.length;
       // A search finds groups by their names too.
       const query = (request.query || '').trim().toLowerCase();
       const within = request.scope && request.scope.kind === 'group' ? request.scope.id : null;
-      const named = query && !hasMore ? groups.filter((g) => g.name.toLowerCase().includes(query) && (within == null || g.parent_id === within)) : [];
+      const named = query && !hasMore && !request.starred ? groups.filter((g) => g.name.toLowerCase().includes(query) && (within == null || g.parent_id === within)) : [];
       const counted = named.map((g) => ({ ...g, clip_count: clips.filter((c) => c.group_id === g.id).length }));
       return { items: page.map(summary), has_more: hasMore, groups: counted, search_error: null };
     },
@@ -358,6 +366,7 @@
       let text = chosen.filter((c) => !c.image).map(plainText).join(separator());
       const transform = TRANSFORMS.find(([id]) => id === request.transform);
       if (transform) text = transform[2](text);
+      if (request.special === 'new_guid') text = crypto.randomUUID();
       if (!request.keep_order && settings.move_to_top_on_paste) chosen.slice().reverse().forEach(toTop);
       chosen.forEach((c) => { c.last_used_at = Date.now(); });
       changed();
@@ -383,7 +392,7 @@
     },
     update_clip_text: ({ id, text }) => {
       const c = find(id);
-      if (c) Object.assign(c, { text, description: text, html: null, formats: ['text'] });
+      if (c) Object.assign(c, { text, description: settings.viewer.update_description ? text : c.description, html: null, formats: ['text'] });
       changed();
       return null;
     },
@@ -392,6 +401,18 @@
       return { text: c.text, html: c.html ? c.html.replace(/^<p>/, '<div>').replace(/<\/p>$/, '</div>') : null };
     },
     clip_row: ({ id }) => { const c = find(id); return c && c.rtf ? c.rtf : null; },
+    // Nothing but the editor of the page itself can be had here.
+    edit_clips: ({ ids }) => ({ own: ids.filter((id) => find(id) && !find(id).image && !find(id).files.length), opened: 0, not_editable: ids.filter((id) => find(id) && (find(id).image || find(id).files.length)).length, problems: [] }),
+    edit_new_clip: () => false,
+    clip_format_md5: () => null,
+    delete_clip_formats: ({ id, names }) => {
+      const c = find(id);
+      if (!c) return null;
+      c.formats = c.formats.filter((name) => !names.includes(name));
+      if (names.includes('html')) c.html = null;
+      changed();
+      return null;
+    },
     set_editing: () => null,
     suspend_hotkeys: () => null,
     system_fonts: () => ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Trebuchet MS', 'Verdana'],
@@ -408,7 +429,7 @@
       });
       walk(new DOMParser().parseFromString(html, 'text/html').body);
       text = text.replace(/\n$/, '');
-      if (c) Object.assign(c, { html, text, description: text, formats: ['html', 'text'] });
+      if (c) Object.assign(c, { html, text, description: settings.viewer.update_description ? text : c.description, formats: ['html', 'text'] });
       changed();
       return null;
     },
@@ -420,6 +441,7 @@
           quick_paste_text: properties.quick_paste_text || null,
           never_auto_delete: !!properties.never_auto_delete,
           hotkey: properties.hotkey || null,
+          hotkey_global: !!properties.hotkey_global,
         });
       }
       changed();
@@ -473,6 +495,22 @@
       changed();
       return null;
     },
+    // The hot keys of clips and groups that work in this window. In a browser none works anywhere else.
+    window_hotkeys: () => [
+      ...clips.filter((c) => c.hotkey).map((c) => ({ of: 'clip', id: c.id, accelerator: c.hotkey, global: c.hotkey_global })),
+      ...groups.filter((g) => g.hotkey).map((g) => ({ of: 'group', id: g.id, accelerator: g.hotkey, global: g.hotkey_global })),
+      ...groups.filter((g) => g.move_hotkey).map((g) => ({ of: 'move_to_group', id: g.id, accelerator: g.move_hotkey, global: g.move_global })),
+    ],
+    group_properties: ({ id }) => {
+      const { hotkey = null, hotkey_global = false, move_hotkey = null, move_global = false } = groups.find((g) => g.id === id) || {};
+      return { hotkey, hotkey_global, move_hotkey, move_global };
+    },
+    set_group_properties: ({ id, properties }) => {
+      Object.assign(groups.find((g) => g.id === id) || {}, properties);
+      emit('groups-changed', null);
+      return [];
+    },
+    hotkeys_let_go: () => null,
     move_to_group: ({ ids, group_id }) => {
       clips.forEach((c) => { if (ids.includes(c.id)) c.group_id = group_id; });
       emit('groups-changed', null);
@@ -499,13 +537,49 @@
     list_languages: () => null,
     language_catalogue: () => null,
 
+    // Clips and groups (ui/clip_tools.js).
+    past_searches: () => [...pastSearches],
+    clip_position: ({ id, scope }) => {
+      const at = clips.filter((c) => inScope(c, scope)).findIndex((c) => c.id === id);
+      return at < 0 ? null : at;
+    },
+    remember_search: ({ text }) => {
+      pastSearches = [...pastSearches.filter((s) => s !== text), text].slice(-10);
+      return [...pastSearches];
+    },
+    forget_searches: () => { pastSearches = []; return null; },
+    toggle_last_group: ({ scope }) => {
+      if (scope.kind === 'group') {
+        lastGroup = scope.id;
+        return { kind: 'main' };
+      }
+      return groups.some((g) => g.id === lastGroup) ? { kind: 'group', id: lastGroup } : null;
+    },
+    clear_history: () => {
+      const before = clips.length;
+      clips = clips.filter((c) => c.group_id != null || c.never_auto_delete || c.hotkey || c.sticky);
+      changed();
+      return before - clips.length;
+    },
+    set_drag_file_name: () => null,
+
     // Things that need the real app.
+    drag_clips: () => {
+      emit('clips-drag-ended', null);
+      tell('note', 'In the app, this drags the clip into another program.');
+      return null;
+    },
+    import_file_contents: () => { tell('note', 'In the app, this keeps the copied files themselves in the history.'); return []; },
+    clip_data_open: () => { tell('note', 'In the app, this lists the data of all clips.'); return null; },
     open_settings: () => { tell('note', 'In the app, this opens the Options window.'); return null; },
     import_ditto_database: () => { tell('note', 'In the app, this imports your clips from Ditto on Windows.'); return null; },
     save_clip_to_file: () => { tell('note', 'In the app, this saves the clip as a file.'); return null; },
+    backup_database: () => { tell('note', 'In the app, this saves a copy of your history as a file.'); return null; },
+    restore_database: () => { tell('note', 'In the app, this brings a saved history back.'); return null; },
     import_clips: () => { tell('note', 'In the app, this imports clips from a file that was exported.'); return null; },
     export_clips: () => { tell('note', 'In the app, this exports the selected clips to a file for Ditto or Ditto-RS.'); return null; },
     qr_code: () => { tell('note', 'In the app, this shows the clip as a QR code for a phone to scan.'); return null; },
+    global_hotkeys_show: () => { tell('note', 'In the app, this lists the hot keys that work everywhere.'); return null; },
     save_current_clipboard: () => { tell('note', 'In the app, this saves what is on the clipboard right now.'); return null; },
     compare_clips: () => { tell('note', 'In the app, this shows the differences between the two clips.'); return null; },
     network_send: () => { tell('note', 'In the app, this sends the clip to another computer.'); return null; },

@@ -183,7 +183,7 @@ impl ClipContent {
     }
 
     pub fn kind(&self) -> ClipKind {
-        if !self.files().is_empty() || self.remote_files().is_some() {
+        if !self.files().is_empty() || self.remote_files().is_some() || self.has(crate::clip_tools::file_contents::FORMAT) {
             ClipKind::Files
         } else if self.text().is_some_and(|t| !t.trim().is_empty()) {
             ClipKind::Text

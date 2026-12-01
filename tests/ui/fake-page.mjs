@@ -32,9 +32,9 @@ class Element {
     };
   }
 
-  // The caret goes to the end when a text is set, as in a browser.
+  // The caret goes to the end when a text is set, as in a browser, and a field of one line has no more.
   get value() { return this.content; }
-  set value(text) { this.content = String(text); this.selectionStart = this.selectionEnd = this.content.length; }
+  set value(text) { this.content = this.tagName === 'INPUT' ? String(text).replace(/[\r\n]/g, '') : String(text); this.selectionStart = this.selectionEnd = this.content.length; }
   get textContent() { return this.children.length ? this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') : this.text; }
   set textContent(text) { this.replaceChildren(); this.text = String(text); }
   // What is written as HTML (the icons) is one element; what is in it makes no difference here.

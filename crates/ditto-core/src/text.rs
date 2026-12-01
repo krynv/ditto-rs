@@ -402,6 +402,28 @@ pub fn rtf_to_text(rtf: &str) -> String {
     tidy_lines(&out)
 }
 
+/// Wrap an HTML fragment as the Windows clipboard format "HTML Format" (CF_HTML).
+pub fn cf_html(fragment: &str) -> Vec<u8> {
+    const HEADER_LEN: usize = 105;
+    let header = |start_html: usize, end_html: usize, start_fragment: usize, end_fragment: usize| {
+        format!("Version:0.9\r\nStartHTML:{start_html:010}\r\nEndHTML:{end_html:010}\r\nStartFragment:{start_fragment:010}\r\nEndFragment:{end_fragment:010}\r\n")
+    };
+    // A whole document is sent as it is; a fragment gets the smallest document around it.
+    let is_document = fragment.as_bytes().windows(5).take(2048).any(|w| w.eq_ignore_ascii_case(b"<html"));
+    let (before, after) = if is_document { ("", "") } else { ("<html><body>\r\n<!--StartFragment-->", "<!--EndFragment-->\r\n</body>\r\n</html>") };
+    let start_fragment = HEADER_LEN + before.len();
+    let end_fragment = start_fragment + fragment.len();
+    let head = header(HEADER_LEN, end_fragment + after.len(), start_fragment, end_fragment);
+    debug_assert_eq!(head.len(), HEADER_LEN);
+    let mut out = Vec::with_capacity(end_fragment + after.len() + 1);
+    out.extend_from_slice(head.as_bytes());
+    out.extend_from_slice(before.as_bytes());
+    out.extend_from_slice(fragment.as_bytes());
+    out.extend_from_slice(after.as_bytes());
+    out.push(0);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

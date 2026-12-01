@@ -11,7 +11,9 @@ use ditto_core::clip_file::{self, EXTENSION, ImportReport, Reader};
 use ditto_core::i18n::Translator;
 use ditto_core::model::ClipContent;
 use ditto_core::settings::Settings;
-use ditto_core::store::{AddOptions, DuplicatePolicy, Store};
+use ditto_core::store::AddOptions;
+#[cfg(test)]
+use ditto_core::store::Store;
 use ditto_platform::clipboard;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Wry};
@@ -53,7 +55,7 @@ fn not_parsed(tr: &Translator, why: &Error) -> Outcome {
 /// already is moved to the top, unless duplicates are kept.
 fn add_options(settings: &Settings, description: &str) -> AddOptions {
     AddOptions {
-        duplicates: if settings.allow_duplicates { DuplicatePolicy::Allow } else { DuplicatePolicy::MoveToTop },
+        duplicates: settings.duplicate_policy(),
         description_chars: settings.description_chars as usize,
         description: Some(description.to_string()),
         // Nobody copied it.
@@ -126,7 +128,7 @@ pub fn import_from_tray(app: &AppHandle) {
 
 /// `--import` with a file of exported clips. Returns the exit code of the process.
 pub fn import_from_command_line(file: &Path, paths: &Paths) -> i32 {
-    let mut store = match Store::open(&paths.db) {
+    let mut store = match paths.open_store() {
         Ok(store) => store,
         Err(e) => {
             eprintln!("error: {e}");
@@ -297,7 +299,7 @@ fn folder_of(file: &Path) -> Option<String> {
 /// The quick-paste window usually closes when a dialog opens. If it is still there it is handed
 /// the outcome to show. Otherwise a message box shows it, as in Ditto.
 fn for_the_window(app: &AppHandle, outcome: Outcome) -> Option<Outcome> {
-    if app.get_webview_window(popup::POPUP).is_some_and(|window| window.is_visible().unwrap_or(false)) {
+    if app.get_webview_window(popup::POPUP).is_some_and(|window| crate::window_look::is_shown(&window)) {
         return Some(outcome);
     }
     if !outcome.minor {
