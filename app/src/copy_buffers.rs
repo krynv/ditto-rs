@@ -122,7 +122,7 @@ impl Host for AppHost {
     }
 
     fn save_clipboard(&mut self) -> HostResult<SavedClipboard> {
-        clipboard::save().map_err(|e| e.to_string())
+        crate::custom_formats::save_clipboard(&state(&self.app).settings()).map_err(|e| e.to_string())
     }
 
     fn restore_clipboard(&mut self, saved: &SavedClipboard) -> HostResult<()> {
@@ -162,10 +162,14 @@ impl Host for AppHost {
     }
 
     fn buffer_clip(&mut self, buffer: usize) -> HostResult<Option<(i64, ClipContent)>> {
-        let st = state(&self.app);
-        let store = st.store();
-        let Some(id) = store.copy_buffer_clip(buffer).map_err(|e| e.to_string())? else { return Ok(None) };
-        Ok(Some((id, store.content(id).map_err(|e| e.to_string())?)))
+        let (id, content) = {
+            let st = state(&self.app);
+            let store = st.store();
+            let Some(id) = store.copy_buffer_clip(buffer).map_err(|e| e.to_string())? else { return Ok(None) };
+            (id, store.content(id).map_err(|e| e.to_string())?)
+        };
+        // Copied files that are on another computer are fetched before anything is touched.
+        Ok(Some((id, crate::remote_files::with_files_here(&self.app, content)?)))
     }
 
     fn set_buffer_clip(&mut self, buffer: usize, clip_id: i64) -> HostResult<()> {
@@ -267,7 +271,7 @@ pub fn on_hotkey(app: &AppHandle, buffer: usize, action: BufferAction) {
     match effect(quick_paste.is_some(), buffer, action) {
         Effect::Run => {
             // Nothing is touched if the keystroke could not be sent anyway.
-            if paste::can_send_keystrokes(app) {
+            if paste::can_send_keystrokes(app) && !crate::remote_files::copy_buffers_wait(app) {
                 send(app, Message::Hotkey(buffer, action));
             }
         }

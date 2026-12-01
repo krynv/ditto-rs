@@ -1,6 +1,7 @@
 //! Tests of the language, of Ditto's functions and of whole scripts, all through the same
 //! door the app uses: a script's text goes in, a verdict and a clip come out.
 
+mod custom_formats;
 mod ditto_api;
 mod flows;
 mod language;

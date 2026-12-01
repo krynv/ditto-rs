@@ -1,12 +1,11 @@
 // Clip compare as far as the quick-paste and options windows are concerned: Ditto's "Compare"
-// submenu of the clip menu with its shortcut, and the option that names a diff application.
+// submenu of the clip menu with its commands, and the option that names a diff application.
 // popup.js and settings.js only call in here. The compare window itself is compare.js.
 'use strict';
 
 (function () {
   const D = window.Ditto;
-  const { invoke, isMac, el, toast, t } = D;
-  const MOD = isMac ? '⌘' : 'Ctrl+';
+  const { invoke, el, toast, t } = D;
 
   // The clip chosen with "Select Left Text" (Ditto: m_leftSelectedCompareId). As in Ditto it is
   // remembered until another one is chosen.
@@ -44,27 +43,30 @@
     /**
      * Ditto's "Compare" submenu, for the selected clips in list order. Ditto leaves its three
      * entries enabled and does nothing when one cannot be used; here they are greyed out.
+     * `keys(command)` is the shortcut a command has.
      */
-    menu(clips) {
+    menu(clips, keys = () => '') {
       return {
         label: t('Compare'),
         submenu: () => [
-          { label: t('Select Left Text'), disabled: !clips.length, action: () => selectLeft(clips[0]) },
-          { label: t('Select Right Text And Compare Against Left'), disabled: !left || !clips.length, action: () => compare(left.id, clips[0].id) },
-          { label: t('Compare'), shortcut: `${MOD}F2`, disabled: clips.length < 2, action: () => compare(clips[0].id, clips[1].id) },
+          { label: t('Select Left Text'), shortcut: keys('select_left_side_compare'), disabled: !clips.length, action: () => selectLeft(clips[0]) },
+          { label: t('Select Right Text And Compare Against Left'), shortcut: keys('select_right_side_and_compare'), disabled: !left || !clips.length, action: () => compare(left.id, clips[0].id) },
+          { label: t('Compare'), shortcut: keys('compare_selected_clips'), disabled: clips.length < 2, action: () => compare(clips[0].id, clips[1].id) },
         ],
       };
     },
 
-    /** Ditto: Ctrl+F2 compares the selected clips. Returns true when `e` was that shortcut. */
-    key(e, clips) {
-      if (e.key !== 'F2' || !(isMac ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return false;
-      e.preventDefault();
-      // A key held down asks once.
-      if (e.repeat) return true;
+    // What the shortcuts of the three entries do (shortcuts.js, popup.js).
+    selected(clips) {
       if (clips.length < 2) toast(t('Select two clips to compare them'), 'error');
       else compare(clips[0].id, clips[1].id);
-      return true;
+    },
+    selectLeft(clips) {
+      if (clips.length) selectLeft(clips[0]);
+    },
+    selectRight(clips) {
+      if (!left) toast(t('Select the left text first'), 'error');
+      else if (clips.length) compare(left.id, clips[0].id);
     },
 
     /** The "Compare" section of the Quick Paste options, built with the helpers of settings.js. */

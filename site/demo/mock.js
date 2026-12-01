@@ -185,6 +185,7 @@
     network: {
       friends: [], custom_friends: [], receive: false, port: 23443, bind_address: '*', password: '', extra_passwords: '',
       put_on_clipboard: '', log_send_receive: false, append_sender_to_description: true, show_received_message: true,
+      request_files_using_ip: false,
     },
   };
   let capturePaused = false;
@@ -470,6 +471,8 @@
     open_settings: () => { tell('note', 'In the app, this opens the Options window.'); return null; },
     import_ditto_database: () => { tell('note', 'In the app, this imports your clips from Ditto on Windows.'); return null; },
     save_clip_to_file: () => { tell('note', 'In the app, this saves the clip as a file.'); return null; },
+    import_clips: () => { tell('note', 'In the app, this imports clips from a file that was exported.'); return null; },
+    export_clips: () => { tell('note', 'In the app, this exports the selected clips to a file for Ditto or Ditto-RS.'); return null; },
     qr_code: () => { tell('note', 'In the app, this shows the clip as a QR code for a phone to scan.'); return null; },
     save_current_clipboard: () => { tell('note', 'In the app, this saves what is on the clipboard right now.'); return null; },
     compare_clips: () => { tell('note', 'In the app, this shows the differences between the two clips.'); return null; },

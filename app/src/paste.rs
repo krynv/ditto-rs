@@ -52,8 +52,13 @@ pub fn build_content(store: &Store, settings: &Settings, req: &PasteRequest) -> 
     if req.ids.is_empty() {
         return Err(tr.t("nothing selected").into());
     }
-    let mut contents = req.ids.iter().map(|&id| store.content(id)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    let contents = req.ids.iter().map(|&id| store.content(id)).collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+    combine(contents, settings, req)
+}
 
+/// The same, of clips that have been read from the history.
+pub fn combine(mut contents: Vec<ClipContent>, settings: &Settings, req: &PasteRequest) -> Result<ClipContent, String> {
+    let tr = Translator::new(&settings.language);
     if let Some(direction) = req.combine_images {
         let pngs: Vec<&[u8]> = contents.iter().filter_map(ClipContent::png).collect();
         if pngs.is_empty() {
@@ -93,9 +98,28 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
     log::debug!("paste request: {req:?}");
     let st = state(app);
     let settings = st.settings();
+    // Copied files that are on another computer are fetched first. The paste goes on from there.
+    if crate::remote_files::fetch_first(app, &req)? {
+        return Ok(());
+    }
     let content = build_content(&st.store(), &settings, &req)?;
+    put_on_clipboard(app, &settings, &req, content)?;
+
+    let target = if req.from_popup { st.lock_previous_window().clone() } else { None };
+    if req.from_popup {
+        popup::hide(app);
+    }
+    if req.send_paste.unwrap_or(settings.paste_after_selection) {
+        send_paste_to(app, target, settings.paste_delay_ms);
+    }
+    Ok(())
+}
+
+/// The paste as far as the clipboard and the history are concerned.
+pub fn put_on_clipboard(app: &AppHandle, settings: &Settings, req: &PasteRequest, content: ClipContent) -> Result<(), String> {
+    let st = state(app);
     // As in Ditto, a paste script sees the clip last, after any other Special Paste change.
-    let content = crate::scripts::on_paste(app, &settings, req.script.as_deref(), content)?;
+    let content = crate::scripts::on_paste(app, settings, req.script.as_deref(), content)?;
     clipboard::write(&content).map_err(|e| e.to_string())?;
     {
         let mut store = st.store();
@@ -107,14 +131,6 @@ pub fn paste(app: &AppHandle, req: PasteRequest) -> Result<(), String> {
         }
     }
     emit_clips_changed(app);
-
-    let target = if req.from_popup { st.lock_previous_window().clone() } else { None };
-    if req.from_popup {
-        popup::hide(app);
-    }
-    if req.send_paste.unwrap_or(settings.paste_after_selection) {
-        send_paste_to(app, target, settings.paste_delay_ms);
-    }
     Ok(())
 }
 
@@ -136,7 +152,7 @@ pub fn can_send_keystrokes(app: &AppHandle) -> bool {
 /// The waiting happens on a helper thread, but focus changes and the keystroke itself are
 /// dispatched to the main thread: on macOS, enigo resolves the layout-dependent key code
 /// through the Text Input Sources API, which traps when called off the main queue.
-fn send_paste_to(app: &AppHandle, target: Option<ForeignWindow>, delay_ms: u64) {
+pub fn send_paste_to(app: &AppHandle, target: Option<ForeignWindow>, delay_ms: u64) {
     // Without it the clip is on the clipboard all the same, to be pasted by hand.
     if !can_send_keystrokes(app) {
         return;

@@ -9,11 +9,14 @@
 //! * [`settings`]: user options with Ditto's defaults.
 //! * [`i18n`]: the translations of the interface, carried over from Ditto's language files.
 //! * [`ditto_import`]: import of an existing Windows `Ditto.db`.
+//! * [`clip_file`]: export and import of single clips, in Ditto's `.dto` files.
 //! * [`diff`] and [`compare`]: comparing the text of two clips, here or in an external diff program.
 //! * [`net`]: sending clips to other computers and receiving theirs, in Ditto's network protocol.
+//! * [`custom_formats`]: clipboard formats the user adds to those that are saved.
 
 pub mod copy_buffer;
 pub mod compare;
+pub mod custom_formats;
 pub mod diff;
 pub mod error;
 pub mod hash;
@@ -21,6 +24,7 @@ pub mod i18n;
 pub mod imaging;
 pub mod model;
 pub mod qr;
+pub mod quick_paste_keyboard;
 pub mod net;
 pub mod script;
 pub mod search;
@@ -28,6 +32,8 @@ pub mod settings;
 pub mod text;
 pub mod transform;
 
+#[cfg(feature = "store")]
+pub mod clip_file;
 #[cfg(feature = "store")]
 pub mod ditto_import;
 #[cfg(feature = "store")]

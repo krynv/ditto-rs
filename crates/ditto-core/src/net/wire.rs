@@ -20,7 +20,7 @@
 //! 340  char      m_manualSend            1 when sent with "Send To", 0 for "send all copies"
 //! 341  (1 byte of padding)
 //! 342  short     m_respondPort           the sender's own port when it is not 23443
-//! 344  char      m_cExtra[15]            unused
+//! 344  char      m_cExtra[15]            unused by Ditto (see `files::ENCRYPTED` for what is put here)
 //! 359  (1 byte of padding)
 //! 360
 //! ```
@@ -102,6 +102,8 @@ pub struct SendInfo {
     pub md5: String,
     pub manual_send: bool,
     pub respond_port: u16,
+    /// Zeros in everything Ditto sends, and never looked at by it.
+    pub extra: [u8; layout::EXTRA_LEN],
 }
 
 impl SendInfo {
@@ -118,6 +120,7 @@ impl SendInfo {
             md5: String::new(),
             manual_send: false,
             respond_port: 0,
+            extra: [0; layout::EXTRA_LEN],
         }
     }
 
@@ -139,6 +142,7 @@ impl SendInfo {
         out[MD5..MD5 + len].copy_from_slice(&md5[..len]);
         out[MANUAL_SEND] = u8::from(self.manual_send);
         out[RESPOND_PORT..RESPOND_PORT + 2].copy_from_slice(&self.respond_port.to_le_bytes());
+        out[EXTRA..EXTRA + EXTRA_LEN].copy_from_slice(&self.extra);
         out
     }
 
@@ -169,8 +173,16 @@ impl SendInfo {
             md5: get_text(&record[MD5..MD5 + MD5_LEN]),
             manual_send: record[MANUAL_SEND] != 0,
             respond_port: u16::from_le_bytes([record[RESPOND_PORT], record[RESPOND_PORT + 1]]),
+            extra: std::array::from_fn(|i| record[EXTRA + i]),
         })
     }
+}
+
+/// What is left of a description after Ditto has put it into `m_cDesc` (with `strncpy`, which
+/// may cut through a character) and it has been read again.
+pub(crate) fn cut_by_ditto(text: &str) -> String {
+    let bytes = text.as_bytes();
+    get_text(&bytes[..bytes.len().min(layout::DESCRIPTION_LEN - 1)])
 }
 
 /// Copy text into a `CHAR[n]` member: at most `n - 1` bytes, then zeros.

@@ -108,23 +108,40 @@
 
   /**
    * The "Send To" entry of the clip menu, as in Ditto: the friends, the names remembered from
-   * "Prompt For Name", and the prompt itself. `ctx` is { settings, ids, openDialog, field }.
+   * "Prompt For Name", and the prompt itself. `ctx` is { settings, ids, openDialog, field, keys }:
+   * `keys(command)` is the shortcut a command has.
    */
   function sendToMenu(ctx) {
     const net = (ctx.settings && ctx.settings.network) || {};
-    const friends = (net.friends || []).filter((f) => f.address).slice(0, MAX_FRIENDS);
+    const keys = ctx.keys || (() => '');
+    const friends = (net.friends || []).map((f, i) => ({ ...f, number: i + 1 })).filter((f) => f.address).slice(0, MAX_FRIENDS);
     const custom = (net.custom_friends || []).filter((c) => c.name);
     return {
       label: t('Send To'),
       disabled: !ctx.ids.length,
       submenu: () => [
-        ...friends.map((f) => ({ label: menuLabel(f.address, f.description), action: () => send(ctx.ids, f.address) })),
+        ...friends.map((f) => ({ label: menuLabel(f.address, f.description), shortcut: keys(`send_to_friend_${f.number}`), action: () => send(ctx.ids, f.address) })),
         '-',
         ...custom.map((c) => ({ label: menuLabel(c.name, c.description), action: () => send(ctx.ids, c.name) })),
         '-',
-        { label: t('Prompt For Name'), action: () => promptDialog(ctx, custom.length > 0) },
+        { label: t('Prompt For Name'), shortcut: keys('prompt_send_to_friend'), action: () => promptDialog(ctx, custom.length > 0) },
       ],
     };
+  }
+
+  // What the shortcuts of these entries do (shortcuts.js, popup.js).
+
+  /** Ditto's "Send to friend 1" to "15": the clips to the friend at that place of the list (from 0). */
+  function sendToFriend(index, ctx) {
+    const friend = (((ctx.settings && ctx.settings.network) || {}).friends || [])[index];
+    if (!friend || !friend.address) toast(t('There is no friend {number} in the options', { number: index + 1 }), 'error');
+    else if (ctx.ids.length) send(ctx.ids, friend.address);
+  }
+
+  /** Ditto's "Prompt send to friend". */
+  function promptToSend(ctx) {
+    const custom = ((ctx.settings && ctx.settings.network) || {}).custom_friends || [];
+    if (ctx.ids.length) promptDialog(ctx, custom.some((c) => c.name));
   }
 
   // ---- the Friends page (Options window) ---------------------------------------------------------
@@ -416,6 +433,7 @@
         el('p', 'hint', t('If Send All Copies is selected then all copies from this computer will be sent to the other computer. If that is not selected then it will just be in the right click menu to send a copy to that computer.')),
         friendsBox,
       ),
+      D.remoteFiles ? D.remoteFiles.options({ draft, changed, section }) : null,
       section(
         null,
         named(check('network.log_send_receive', t('Log Send Receive Commands')), t('Log Send Receive Commands')),
@@ -424,7 +442,7 @@
       ),
       section(
         null,
-        el('p', 'hint', t('Clips travel encrypted with the network password, in the way Ditto encrypts them. Anyone who knows the password and can reach this computer can send it clips, so use this on a network you trust, with a password that is hard to guess. Copied files are not sent yet.')),
+        el('p', 'hint', t('Clips travel encrypted with the network password, in the way Ditto encrypts them. Anyone who knows the password and can reach this computer can send it clips, so use this on a network you trust, with a password that is hard to guess.')),
       ),
     ];
   }
@@ -437,5 +455,5 @@
     if (draft && draft.network && applied && applied.network) draft.network.custom_friends = applied.network.custom_friends;
   }
 
-  D.friends = { sendToMenu, page, adoptApplied, menuLabel };
+  D.friends = { sendToMenu, sendToFriend, promptToSend, page, adoptApplied, menuLabel };
 })();

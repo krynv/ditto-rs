@@ -6,14 +6,17 @@ mod cli;
 mod commands;
 mod copy_buffers;
 mod compare;
+mod custom_formats;
 mod hotkeys;
 mod i18n;
 mod image_text;
+mod import_export;
 mod network;
 mod paste;
 mod paths;
 mod popup;
 mod qr;
+mod remote_files;
 mod scripts;
 mod state;
 mod tray;
@@ -31,12 +34,19 @@ fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .format_timestamp_millis()
         .init();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // Not `args`, which panics for a file name that is not valid Unicode.
+    let args: Vec<String> = std::env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect();
     let paths = Paths::resolve();
     match cli::parse(&args) {
         // Always start through Tauri: if Ditto-RS is already running, the single-instance
         // plugin forwards these flags to it and this process exits.
         Ok(Command::Gui { show, options, background, quit, zoom }) => run_gui(paths, show || !background, options, quit, zoom),
+        // A file of exported clips goes to the clipboard, which it has to be there for: the app
+        // is the one that holds it, so if it is not running it starts, in the tray.
+        Ok(Command::Open(file)) => {
+            import_export::open_when_started(file);
+            run_gui(paths, false, false, false, None)
+        }
         Ok(cmd) => std::process::exit(cli::run(cmd, &paths)),
         Err(e) => {
             ditto_platform::attach_parent_console();
@@ -74,7 +84,11 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
 
     tauri::Builder::default()
         // Must be the first plugin: a second launch forwards its arguments and exits.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| cli::handle_forwarded(app, &argv)))
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            if !import_export::forwarded(app, &argv, &cwd) {
+                cli::handle_forwarded(app, &argv)
+            }
+        }))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--background"])))
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
@@ -116,6 +130,8 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::save_current_clipboard,
             commands::request_paste_permission,
             commands::quit,
+            import_export::import_clips,
+            import_export::export_clips,
             qr::qr_code,
             qr::qr_copy_image,
             qr::qr_save_image,
@@ -129,10 +145,14 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             network::network_status,
             network::network_send,
             network::network_clear_send_to_list,
+            remote_files::remote_files_view,
+            remote_files::remote_files_cancel,
             scripts::test_script,
             scripts::check_script,
             scripts::script_status,
             scripts::script_reference,
+            custom_formats::custom_format_choices,
+            custom_formats::custom_format_check,
         ])
         .setup(move |app| {
             if quit {
@@ -173,6 +193,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             }
             compare::init(&handle);
             network::init(&handle);
+            remote_files::init(&handle);
             let settings = handle.state::<AppState>().settings();
             if let Err(e) = commands::apply_autostart(&handle, settings.start_on_login) {
                 log::warn!("start on login: {e}");
@@ -182,12 +203,14 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             } else if show_on_start {
                 popup::show(&handle);
             }
+            import_export::init(&handle);
             Ok(())
         })
         .on_window_event(popup::on_window_event)
         .build(tauri::generate_context!())
         .expect("error while building the Ditto-RS application")
-        .run(|_app, event| {
+        .run(|app, event| {
+            remote_files::on_run_event(app, &event);
             // Stay in the tray when the options window closes; exit only via "Exit".
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
                 api.prevent_exit();

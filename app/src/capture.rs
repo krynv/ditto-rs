@@ -59,11 +59,14 @@ pub fn capture_now(app: &AppHandle, forced: bool) -> Option<i64> {
         log::info!("not saving a copy made in {source_app:?} (include/exclude list)");
         return None;
     }
-    match clipboard::read(&crate::copy_buffers::read_options(app, ReadOptions::from_settings(&settings))) {
+    let options = crate::copy_buffers::read_options(app, ReadOptions::from_settings(&settings));
+    let (outcome, description) = crate::custom_formats::read(&settings, &options);
+    match outcome {
         Ok(ReadOutcome::Content(content)) => {
             let opts = AddOptions {
                 duplicates: if settings.allow_duplicates { DuplicatePolicy::Allow } else { DuplicatePolicy::MoveToTop },
                 description_chars: settings.description_chars as usize,
+                description,
                 source_app,
                 ..Default::default()
             };

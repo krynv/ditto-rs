@@ -9,6 +9,8 @@
 //! * one thread that sends every new copy to the friends marked "Send All Copies";
 //! * a thread for each "Send To" from the menu.
 //!
+//! Who gets which copied files, and from whom they are fetched, is in [`files`].
+//!
 //! Safety rules, all of them deliberate differences from Ditto: nothing listens by default;
 //! there is no built-in password and nothing moves without one; every read and write has a
 //! time-out and every connection an overall time limit; a sender that fails the password is
@@ -22,8 +24,11 @@
 //! marker gets lost on the way through the system clipboard, a copy that looks like a clip
 //! just put there for a friend is not sent either ([`Echo`]).
 
+use std::cell::Cell;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpListener, TcpStream, ToSocketAddrs};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -32,7 +37,10 @@ use std::time::{Duration, Instant};
 
 use ditto_core::i18n::{Message, Translator, mark};
 use ditto_core::model::{ClipContent, png_dimensions};
+use ditto_core::net::files::FileLimits;
 use ditto_core::net::formats as wire_formats;
+use ditto_core::net::remote::{self, RemoteFiles};
+use ditto_core::net::sent::{self, SentClips};
 use ditto_core::net::session::{self, Budget, Identity, Limits, OutgoingClip, Received, Sender, WireFormat};
 use ditto_core::net::settings::{MAX_CUSTOM_FRIENDS, MAX_FRIENDS, parse_address};
 use ditto_core::net::wire::{self, DEFAULT_PORT};
@@ -43,6 +51,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Listener, Manager};
 
 use crate::state::{AppState, EVENT_CLIP_CAPTURED, EVENT_SETTINGS_CHANGED, emit_clips_changed, state};
+
+mod files;
+pub use files::{FetchError, Stage, Watch};
 
 /// Something to tell the user: `{ text, error }`. The windows show it as a toast.
 pub const EVENT_NETWORK_MESSAGE: &str = "network-message";
@@ -58,6 +69,8 @@ const MAX_MANUAL_SENDS: usize = 4;
 const AUTO_SEND_QUEUE: usize = 256;
 /// A friend's name may resolve to several addresses; this many are tried.
 const MAX_ADDRESSES_TRIED: usize = 4;
+/// And this many are looked at to find out whether an address is the friend's.
+const MAX_NAME_ADDRESSES: usize = 64;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -86,6 +99,20 @@ pub trait Host: Send + Sync + 'static {
     fn notify(&self, notice: Notice);
     /// The listener started, stopped or failed.
     fn status_changed(&self);
+    /// The folder for what has to be kept: the files that are fetched, and a note of what was sent
+    /// to whom. Without one, no files are fetched, and the note is forgotten with the program.
+    fn data_dir(&self) -> Option<PathBuf> {
+        None
+    }
+    /// The free space of the disk a folder is on, if it is known.
+    fn free_space(&self, _folder: &Path) -> Option<u64> {
+        None
+    }
+    /// The addresses a computer's name leads to. Nothing if nobody answers to it.
+    fn resolve(&self, name: &str) -> Vec<Ipv4Addr> {
+        let found = (name, 0).to_socket_addrs().map(|all| all.take(MAX_NAME_ADDRESSES).collect()).unwrap_or_else(|_| Vec::new());
+        found.iter().filter_map(|address| if let IpAddr::V4(ip) = address.ip() { Some(ip) } else { None }).collect()
+    }
 }
 
 /// Time-outs and limits. The defaults are what the app uses; tests shorten them.
@@ -112,6 +139,11 @@ pub struct Tuning {
     pub throttle: bool,
     /// How long a clip put on the clipboard for a friend is remembered (see [`Echo`]).
     pub echo_window: Duration,
+    /// For a connection that files are copied over, in either direction, however many there are.
+    pub file_timeout: Duration,
+    /// Connections that are sent files at once; further requests are answered with none.
+    pub max_serving: usize,
+    pub file_limits: FileLimits,
 }
 
 impl Default for Tuning {
@@ -128,6 +160,9 @@ impl Default for Tuning {
             accept_poll: Duration::from_millis(200),
             throttle: true,
             echo_window: Duration::from_secs(30),
+            file_timeout: Duration::from_secs(3600),
+            max_serving: 4,
+            file_limits: FileLimits::default(),
         }
     }
 }
@@ -139,24 +174,32 @@ impl Default for Tuning {
 /// keep a thread for ever.
 struct Link<'a> {
     stream: &'a TcpStream,
-    deadline: Instant,
+    /// Can be moved while the connection is in use: files take longer than clips.
+    deadline: Rc<Cell<Instant>>,
     io_timeout: Duration,
 }
 
 impl<'a> Link<'a> {
     fn new(stream: &'a TcpStream, tuning: &Tuning) -> Link<'a> {
-        Link { stream, deadline: Instant::now() + tuning.session_timeout, io_timeout: tuning.io_timeout }
+        Link { stream, deadline: Rc::new(Cell::new(Instant::now() + tuning.session_timeout)), io_timeout: tuning.io_timeout }
     }
 
     fn time_left(&self) -> io::Result<Duration> {
-        let left = self.deadline.saturating_duration_since(Instant::now()).min(self.io_timeout);
+        let left = self.deadline.get().saturating_duration_since(Instant::now()).min(self.io_timeout);
         if left.is_zero() { Err(io::ErrorKind::TimedOut.into()) } else { Ok(left) }
     }
 }
 
+/// The outcome of setting a time-out. On macOS a socket that is closed at both ends takes no
+/// options any more ("Invalid argument"). Nothing waits on such a socket: reading or writing
+/// says at once how it ended.
+fn time_out_set(outcome: io::Result<()>) -> io::Result<()> {
+    outcome.or_else(|e| if e.kind() == io::ErrorKind::InvalidInput { Ok(()) } else { Err(e) })
+}
+
 impl Read for Link<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.stream.set_read_timeout(Some(self.time_left()?))?;
+        time_out_set(self.stream.set_read_timeout(Some(self.time_left()?)))?;
         let mut stream = self.stream;
         stream.read(buf)
     }
@@ -164,7 +207,7 @@ impl Read for Link<'_> {
 
 impl Write for Link<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.stream.set_write_timeout(Some(self.time_left()?))?;
+        time_out_set(self.stream.set_write_timeout(Some(self.time_left()?)))?;
         let mut stream = self.stream;
         stream.write(buf)
     }
@@ -238,21 +281,25 @@ impl Throttle {
 /// mark be lost (another clipboard tool taking over the clipboard, say), the copy comes back
 /// as a new one, and "Send All Copies" must not send it on: two computers that send each
 /// other everything would then pass it back and forth for ever. The clipboard may hand a
-/// clip back re-encoded, so it is recognised by its text, or for a picture by its size.
+/// clip back re-encoded, so it is recognised by its text, or for a picture by its size. A clip
+/// with neither is recognised by its custom formats, which no clipboard changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Echo {
     text: Option<String>,
     image: Option<(u32, u32)>,
+    custom: Option<u64>,
 }
 
 impl Echo {
     fn of(content: &ClipContent) -> Echo {
         let text = content.plain_text().map(|t| t.replace("\r\n", "\n").trim().to_string()).filter(|t| !t.is_empty());
-        Echo { image: if text.is_none() { content.png().and_then(png_dimensions) } else { None }, text }
+        let image = if text.is_none() { content.png().and_then(png_dimensions) } else { None };
+        let custom = if text.is_none() && image.is_none() { ditto_core::custom_formats::fingerprint(content) } else { None };
+        Echo { text, image, custom }
     }
 
     fn is_recognisable(&self) -> bool {
-        self.text.is_some() || self.image.is_some()
+        self.text.is_some() || self.image.is_some() || self.custom.is_some()
     }
 }
 
@@ -362,8 +409,13 @@ pub struct NetworkStatus {
 
 /// A clip read from the history and made ready to send.
 struct Prepared {
+    id: i64,
     description: String,
     formats: Vec<WireFormat>,
+    /// The copied files it stands for, which the other computer comes and asks for.
+    files: Vec<String>,
+    /// Why its copied files are not among them.
+    left_out: Option<Message>,
 }
 
 /// Why no connection could be opened: something to say, or what the system said.
@@ -419,11 +471,18 @@ pub struct Node {
     manual_sends: AtomicUsize,
     clips_sent: AtomicU64,
     clips_received: AtomicU64,
+    /// Which clips of copied files were sent to whom.
+    sent: Mutex<SentClips>,
+    /// Connections that are being sent files.
+    serving: AtomicUsize,
+    /// The folders of the files that were fetched last.
+    last_fetched: Mutex<Vec<(PathBuf, Instant)>>,
 }
 
 impl Node {
     pub fn new(host: Arc<dyn Host>, tuning: Tuning) -> Arc<Node> {
         let (auto_queue, waiting) = mpsc::sync_channel(AUTO_SEND_QUEUE);
+        let sent = SentClips::load(host.data_dir().map(|dir| dir.join(sent::FILE)));
         let node = Arc::new_cyclic(|me| Node {
             host,
             budget: Budget::new(tuning.receive_budget),
@@ -439,6 +498,9 @@ impl Node {
             manual_sends: AtomicUsize::new(0),
             clips_sent: AtomicU64::new(0),
             clips_received: AtomicU64::new(0),
+            sent: Mutex::new(sent),
+            serving: AtomicUsize::new(0),
+            last_fetched: Mutex::new(Vec::new()),
         });
         let me = Arc::downgrade(&node);
         let spawned = std::thread::Builder::new().name("net-send-all".into()).spawn(move || send_all_loop(&me, &waiting));
@@ -579,7 +641,8 @@ impl Node {
         self.trace(net, || format!("connection from {peer}"));
         let passwords = net.receive_passwords();
         let mut link = Link::new(stream, &self.tuning);
-        match session::receive(&mut link, &passwords, &self.last_good_password, &self.tuning.limits, &self.budget) {
+        let mut keeper = self.keeper(peer.ip(), &link.deadline);
+        match session::receive_with(&mut link, &passwords, &self.last_good_password, &self.tuning.limits, &self.budget, &mut keeper, self.tuning.key_rounds) {
             Ok(received) => {
                 // The sender is told nothing more: let it go before the clips are worked on.
                 let _ = stream.shutdown(Shutdown::Both);
@@ -601,23 +664,22 @@ impl Node {
         let net = &settings.network;
         let tr = Translator::new(&settings.language);
         let ip = sender.to_string();
-        if received.files_requested {
-            self.trace(net, || format!("{ip} asked for copied files, which are not sent yet"));
-        }
 
         // Converting (a bitmap to PNG, say) happens before the history is locked.
         let mut ready = Vec::new();
-        let mut files_from = None;
         for clip in received.clips {
             let names: Vec<String> = clip.formats.iter().map(|(name, _)| name.clone()).collect();
-            let incoming = wire_formats::from_wire(clip.formats);
+            let mut incoming = wire_formats::from_wire(clip.formats);
             for problem in &incoming.problems {
                 self.trace(net, || format!("from {ip}: {problem}"));
             }
+            if let (false, IpAddr::V4(address)) = (incoming.files.is_empty(), sender) {
+                // Where the files are is noted from the connection (Ditto: `AddRemoteCF_HDROPFormat`).
+                let friend = self.named_at(net, address).unwrap_or_default();
+                let computer = remote::shown(&clip.computer_name);
+                incoming.content.set_remote_files(&RemoteFiles { computer, address, port: clip.respond_port, friend, files: incoming.files });
+            }
             if incoming.content.is_empty() {
-                if incoming.files_left_out {
-                    files_from = Some(clip.computer_name.clone());
-                }
                 self.trace(net, || format!("from {ip}: a clip without a format that can be used here ({})", names.join(", ")));
                 continue;
             }
@@ -662,7 +724,12 @@ impl Node {
 
         // As in Ditto, what the last clip of the connection says goes for the connection.
         if let Some((content, description, computer_name, manual_send)) = ready.last().filter(|_| last_saved) {
-            if net.puts_on_clipboard(&ip, computer_name) {
+            if net.puts_on_clipboard(&ip, computer_name) && content.remote_files().is_some() {
+                // Ditto puts a promise of the files on the clipboard and fetches them when somebody
+                // takes it up. There is no such promise here, and nothing is fetched unasked.
+                let name = remote::shown(computer_name);
+                self.host.notify(Notice { text: tr.t_with("{name} has sent copied files. They are fetched when you paste the clip.", &[("name", &name)]), error: false });
+            } else if net.puts_on_clipboard(&ip, computer_name) {
                 self.remember_echo(content);
                 match self.host.write_clipboard(content) {
                     Ok(()) => self.trace(net, || format!("put the clip from {ip} on the clipboard")),
@@ -674,9 +741,6 @@ impl Node {
                 let shown: String = description.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(225).collect();
                 self.host.notify(Notice { text: tr.t_with("Received remote clip - {clip}", &[("clip", &shown)]), error: false });
             }
-        }
-        if let Some(computer_name) = files_from {
-            self.host.notify(Notice { text: tr.t_with("{name} sent copied files. Receiving files is not supported yet.", &[("name", &computer_name)]), error: false });
         }
     }
 
@@ -818,10 +882,11 @@ impl Node {
         let net = self.host.settings().network;
         let tr = self.translator();
         let prepared: Vec<Prepared> = ids.iter().filter_map(|&id| self.prepare(id)).collect();
-        let (clips, only_files): (Vec<Prepared>, Vec<Prepared>) = prepared.into_iter().partition(|clip| !clip.formats.is_empty());
+        let left_out = prepared.iter().find_map(|clip| clip.left_out.as_ref()).map(|why| why.translated(&tr));
+        let clips: Vec<Prepared> = prepared.into_iter().filter(|clip| !clip.formats.is_empty()).collect();
         if clips.is_empty() {
-            let text = if only_files.is_empty() { tr.t("The clip is no longer in the history.") } else { tr.t("Copied files cannot be sent yet.") };
-            self.host.notify(Notice { text: text.into(), error: true });
+            let text = left_out.unwrap_or_else(|| tr.t("The clip is no longer in the history.").into());
+            self.host.notify(Notice { text, error: true });
             return;
         }
         self.trace(&net, || format!("sending {} clip(s) to {to}", clips.len()));
@@ -829,9 +894,9 @@ impl Node {
             Ok(count) => {
                 self.clips_sent.fetch_add(count as u64, Ordering::Relaxed);
                 let mut text = tr.tn("Sent to {to}", "Sent {count} clips to {to}", count as u64, &[("to", &to)]);
-                if !only_files.is_empty() {
+                if let Some(why) = left_out {
                     text.push_str(" - ");
-                    text.push_str(tr.t("copied files were left out, they cannot be sent yet"));
+                    text.push_str(&why);
                 }
                 self.host.notify(Notice { text, error: false });
             }
@@ -845,7 +910,15 @@ impl Node {
             let store = self.host.store();
             (store.summary(id).ok()?.description, store.content(id).ok()?)
         };
-        Some(Prepared { description, formats: wire_formats::to_wire(&content).formats })
+        let outgoing = wire_formats::to_wire(&content);
+        let left_out = self.files_stay_here(&content, outgoing.files_left_out);
+        let (mut formats, mut files) = (outgoing.formats, content.files());
+        if left_out.is_some() {
+            formats.retain(|(name, _)| name != wire_formats::CF_HDROP);
+            files.clear();
+        }
+        let description = files::outgoing_description(description, &files);
+        Some(Prepared { id, description, formats, files, left_out })
     }
 
     /// One connection to one computer: every clip, then goodbye (Ditto: `CClient`).
@@ -856,8 +929,9 @@ impl Node {
             computer_name: wire::computer_name(&self.host.host_name()),
             // The address this computer has on the way to that one.
             ip: stream.local_addr().map(|a| a.ip().to_string()).unwrap_or_default(),
-            respond_port: wire::respond_port(net.port, port),
+            respond_port: wire::respond_port(self.own_port(net), port),
         };
+        let peer = stream.peer_addr().map(|a| a.ip());
         let mut link = Link::new(&stream, &self.tuning);
         let mut sender = Sender::new(&mut link, &net.password, identity).map_err(SendFailure::Transfer)?.key_rounds(self.tuning.key_rounds);
         let mut count = 0;
@@ -865,9 +939,21 @@ impl Node {
             sender.send_clip(&OutgoingClip { description: &clip.description, manual_send, formats: &clip.formats }).map_err(SendFailure::Transfer)?;
             count += 1;
         }
+        // Before the goodbye: from then on the clips are theirs, and they may come and ask.
+        if let Ok(peer) = peer {
+            self.remember_sent(to, peer, clips, net);
+        }
         sender.finish().map_err(SendFailure::Transfer)?;
         self.wait_for_goodbye(&stream).map_err(SendFailure::Transfer)?;
         Ok(count)
+    }
+
+    /// The port other computers reach this one on.
+    fn own_port(&self, net: &NetworkSettings) -> u16 {
+        match *lock(&self.listen) {
+            Listen::On(local) => local.port(),
+            _ => net.port,
+        }
     }
 
     /// Ditto connects over IPv4 only: an address is used as it is, a name is looked up
@@ -900,7 +986,7 @@ impl Node {
             if left.is_zero() {
                 return Ok(());
             }
-            stream.set_read_timeout(Some(left))?;
+            time_out_set(stream.set_read_timeout(Some(left)))?;
             let mut reader = stream;
             match reader.read(&mut buf) {
                 Ok(0) => return Ok(()),
@@ -1013,6 +1099,14 @@ impl Host for AppHost {
     fn status_changed(&self) {
         let _ = self.app.emit(EVENT_NETWORK_STATUS, ());
     }
+
+    fn data_dir(&self) -> Option<PathBuf> {
+        Some(state(&self.app).paths.data_dir.clone())
+    }
+
+    fn free_space(&self, folder: &Path) -> Option<u64> {
+        ditto_platform::disk::free_space(folder)
+    }
 }
 
 /// The node, as app state.
@@ -1041,7 +1135,7 @@ pub fn init(app: &AppHandle) {
     });
 }
 
-fn node(app: &AppHandle) -> Result<Arc<Node>, String> {
+pub fn node(app: &AppHandle) -> Result<Arc<Node>, String> {
     app.try_state::<Network>().map(|n| Arc::clone(&n.0)).ok_or_else(|| crate::i18n::translator(app).t("The network side of Ditto-RS is not running.").to_string())
 }
 

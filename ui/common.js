@@ -113,48 +113,91 @@
     return isMac ? mods.join('') + key : [...mods, key].join('+');
   }
 
-  /** Turn an element into a "press a shortcut" field. `onChange(accelerator|'')`. */
-  function hotkeyInput(value, onChange, { placeholder } = {}) {
+  /** Tell something to screen readers only. */
+  function announce(message) {
+    let node = document.getElementById('announcer');
+    if (!node) {
+      node = el('div', 'sr-only');
+      node.id = 'announcer';
+      node.setAttribute('role', 'status');
+      document.body.append(node);
+    }
+    // Emptied first and filled a moment later: otherwise the same words again are not read out,
+    // and neither are the first ones of a line that has only just been made.
+    node.textContent = '';
+    setTimeout(() => { node.textContent = message; }, 60);
+  }
+
+  /**
+   * Turn an element into a "press a shortcut" field. `onChange(accelerator|'')`. `label` names it
+   * for screen readers where no label on the page does.
+   *
+   * A field can take something else than a global hot key: `read(event)` says what a key press
+   * is in it (null when it is nothing yet, a modifier say), `show` and `speak` turn that into
+   * words, and `refuse(value)` says why it cannot be had, or ''. `onRefuse` is told the reason
+   * and the field goes on waiting.
+   */
+  function hotkeyInput(value, onChange, { placeholder, label, read = acceleratorFromEvent, show = prettyAccelerator, speak = show, refuse = () => '', onRefuse = () => {} } = {}) {
     const box = el('div', 'hotkey-input');
     box.tabIndex = 0;
     box.setAttribute('role', 'button');
     let current = value || '';
     let recording = false;
+    const state = () => (recording ? t('Press a shortcut…') : current ? speak(current) : placeholder || t('Not set'));
     const render = () => {
       box.textContent = '';
       if (recording) {
         box.append(el('span', 'placeholder', t('Press a shortcut…')));
       } else if (current) {
-        box.append(el('kbd', null, prettyAccelerator(current)));
+        box.append(el('kbd', null, show(current)));
       } else {
         box.append(el('span', 'placeholder', placeholder || t('Not set')));
       }
       box.classList.toggle('recording', recording);
       box.title = recording ? t('Esc cancels, Backspace clears') : t('Click and press a key combination');
+      if (label) box.setAttribute('aria-label', `${label}: ${state()}`);
     };
-    box.addEventListener('click', () => { recording = true; render(); });
+    const start = () => {
+      recording = true;
+      render();
+      announce(`${t('Press a shortcut…')} ${t('Esc cancels, Backspace clears')}`);
+    };
+    const stop = () => {
+      recording = false;
+      render();
+      announce(state());
+    };
+    const plain = (e) => !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    box.addEventListener('click', start);
     box.addEventListener('blur', () => { recording = false; render(); });
     box.addEventListener('keydown', (e) => {
       if (!recording) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); recording = true; render(); }
+        // Not for anything around the field: Enter would press the button of a dialog.
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); start(); }
         return;
       }
+      // Tab leaves the field as it leaves any other. (Ctrl+Tab and the like are keys to record.)
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key === 'Escape') { recording = false; render(); return; }
-      if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      // With another key Esc is no global hot key either.
+      if (e.key === 'Escape' && (plain(e) || read === acceleratorFromEvent)) { stop(); return; }
+      if ((e.key === 'Backspace' || e.key === 'Delete') && plain(e)) {
         current = '';
-        recording = false;
-        render();
+        stop();
         onChange('');
         return;
       }
-      const acc = acceleratorFromEvent(e);
-      if (!acc) return;
-      current = acc;
-      recording = false;
-      render();
-      onChange(acc);
+      const taken = read(e);
+      if (!taken) return;
+      const reason = refuse(taken);
+      if (reason) {
+        onRefuse(reason);
+        return;
+      }
+      current = taken;
+      stop();
+      onChange(taken);
     });
     box.setValue = (v) => { current = v || ''; recording = false; render(); };
     render();
@@ -177,5 +220,5 @@
     toastTimer = setTimeout(() => { node.hidden = true; }, kind === 'error' ? 4500 : 2200);
   }
 
-  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, hotkeyInput, toast };
+  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, announce, hotkeyInput, toast };
 })();

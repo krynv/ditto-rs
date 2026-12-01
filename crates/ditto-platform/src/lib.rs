@@ -13,10 +13,14 @@
 //! | `SetForegroundWindow`               | [`focus::activate`]                               |
 //! | `SendInput` Ctrl+V                  | [`input::send_paste`] (enigo)                     |
 //! | "Clipboard Viewer Ignore" format    | [`clipboard::SELF_MARKER`] + privacy markers      |
+//! | other registered formats            | [`custom_formats`]                                |
 //!
 //! [`ocr`] has no counterpart in Ditto: it reads the text in image clips so they can be searched.
 
 pub mod clipboard;
+mod clipboard_context;
+pub mod custom_formats;
+pub mod disk;
 pub mod focus;
 pub mod input;
 pub mod netinfo;

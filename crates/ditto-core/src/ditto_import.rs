@@ -14,7 +14,9 @@
 //!
 //! `Data.ooData` holds the raw Windows clipboard payloads, which we convert to portable
 //! formats: `CF_UNICODETEXT` (UTF-16LE), `CF_TEXT` (ANSI), `HTML Format` (CF_HTML),
-//! `Rich Text Format`, `PNG`, `CF_DIB`/`CF_DIBV5` (converted to PNG) and `CF_HDROP` (file list).
+//! `Rich Text Format`, `PNG`, `CF_DIB`/`CF_DIBV5` (converted to PNG) and `CF_HDROP` (file list;
+//! with a "Ditto Remote CF_HDROP" beside it, the list is of files on another computer).
+//! Every other format is kept as it is, under its own name ([`crate::custom_formats`]).
 //! Older databases may lack some columns; missing ones are treated as NULL.
 
 use std::collections::{HashMap, HashSet};
@@ -50,7 +52,7 @@ pub struct ImportReport {
     pub clips_imported: usize,
     pub duplicates_skipped: usize,
     pub groups_imported: usize,
-    /// Clips with no format we can use (e.g. only private application formats).
+    /// Clips with no format that can be kept (e.g. only handles of the program they came from).
     pub unsupported_skipped: usize,
     pub errors: Vec<String>,
 }
@@ -81,6 +83,10 @@ pub fn import_ditto_db(path: &Path, store: &mut Store, opts: &ImportOptions) -> 
     let columns = table_columns(&src, "Main")?;
     if !columns.contains("lid") || table_columns(&src, "Data")?.is_empty() {
         return Err(Error::Message(Message::new(mark("{file} is not a Ditto database")).with("file", path.display())));
+    }
+    // A file of exported clips has the same two tables, with the data packed (see `clip_file`).
+    if columns.contains("lversion") {
+        return Err(Error::Message(Message::new(mark("{file} is a file of exported clips: use Import Clip(s) for it")).with("file", path.display())));
     }
     let col = |name: &str| -> String {
         if columns.contains(&name.to_ascii_lowercase()) { name.to_string() } else { format!("NULL AS {name}") }
@@ -248,6 +254,7 @@ pub fn convert_formats(data: &[(String, Vec<u8>)], report: &mut ImportReport) ->
     let mut content = ClipContent::new();
     let mut ansi_text: Option<String> = None;
     let mut dib: Option<&[u8]> = None;
+    let mut remote_marker: Option<&[u8]> = None;
     for (name, bytes) in data {
         match name.as_str() {
             "CF_UNICODETEXT" => content.set(formats::TEXT, utf16le_to_string(bytes).into_bytes()),
@@ -270,7 +277,10 @@ pub fn convert_formats(data: &[(String, Vec<u8>)], report: &mut ImportReport) ->
                     content.set_files(&files);
                 }
             }
-            _ => {}
+            crate::net::remote::REMOTE_CF_HDROP => remote_marker = Some(bytes.as_slice()),
+            _ => {
+                crate::custom_formats::keep(&mut content, name, bytes);
+            }
         }
     }
     if !content.has(formats::TEXT) {
@@ -284,6 +294,14 @@ pub fn convert_formats(data: &[(String, Vec<u8>)], report: &mut ImportReport) ->
                 Ok(png) => content.set(formats::PNG, png),
                 Err(e) => report.error(format!("image conversion: {e}")),
             }
+        }
+    }
+    if let Some(marker) = remote_marker {
+        // The clip came over the network: its paths are not paths of this computer.
+        let files = content.files();
+        content.remove(formats::FILES);
+        if let Some(remote) = crate::net::remote::from_ditto_marker(marker, files) {
+            content.set_remote_files(&remote);
         }
     }
     content
@@ -448,8 +466,17 @@ mod tests {
         data(12, "CF_DIB", dib_1x1_red());
         main(13, "C:\\a.txt", 13.0, false, -1, NONE);
         data(13, "CF_HDROP", hdrop(&["C:\\a.txt", "C:\\dir\\b.txt"]));
+        // A file clip Ditto received over the network, with what Ditto notes beside it.
+        main(16, "Copied File - b.txt - D:\\b.txt", 8.0, false, -1, NONE);
+        data(16, "Ditto Remote CF_HDROP", {
+            let mut marker = vec![0u8; 44];
+            marker[..12].copy_from_slice(b"192.168.1.23");
+            marker[25..34].copy_from_slice(b"OFFICE-PC");
+            marker
+        });
+        data(16, "CF_HDROP", hdrop(&["D:\\b.txt"]));
         main(14, "private", 14.0, false, -1, NONE);
-        data(14, "Some App Private Format", vec![1, 2, 3]);
+        data(14, "DataObject", vec![1, 2, 3]);
         main(15, "Ansi only é", 9.0, false, -1, NONE);
         data(15, "CF_TEXT", vec![b'A', b'n', b's', b'i', b' ', b'o', b'n', b'l', b'y', b' ', 0xe9, 0]);
     }
@@ -462,14 +489,14 @@ mod tests {
         let mut store = Store::open_in_memory().unwrap();
         let report = import_ditto_db(&path, &mut store, &ImportOptions::default()).unwrap();
         assert_eq!(report.groups_imported, 2, "{report:?}");
-        assert_eq!(report.clips_imported, 5, "{report:?}");
+        assert_eq!(report.clips_imported, 6, "{report:?}");
         assert_eq!(report.unsupported_skipped, 1);
         assert!(report.errors.is_empty(), "{:?}", report.errors);
 
         let page = store.list(&ListQuery { include_grouped: true, limit: 50, ..Default::default() }).unwrap();
         let descs: Vec<&str> = page.items.iter().map(|c| c.description.as_str()).collect();
         // Sticky image first, then by Ditto's clipOrder (newest first).
-        assert_eq!(descs, vec!["Image 1 × 1", "C:\\a.txt", "Bold", "Hello from Ditto", "Ansi only é"]);
+        assert_eq!(descs, vec!["Image 1 × 1", "C:\\a.txt", "Bold", "Hello from Ditto", "Ansi only é", "Copied File - b.txt - D:\\b.txt"]);
 
         let hello = &page.items[3];
         assert_eq!(hello.hotkey.as_deref(), Some("Ctrl+Digit1"));
@@ -492,11 +519,17 @@ mod tests {
         assert!(image.png().is_some());
         assert!(page.items[0].sticky);
         assert_eq!(store.content(page.items[1].id).unwrap().files(), vec!["C:\\a.txt", "C:\\dir\\b.txt"]);
+        // Files of another computer are not taken for files of this one.
+        let elsewhere = store.content(page.items[5].id).unwrap();
+        assert!(elsewhere.files().is_empty());
+        let remote = elsewhere.remote_files().unwrap();
+        assert_eq!((remote.computer.as_str(), remote.address.to_string().as_str(), remote.port), ("OFFICE-PC", "192.168.1.23", 0));
+        assert_eq!((remote.files, remote.friend), (vec!["D:\\b.txt".to_string()], String::new()));
 
         // Importing again only finds duplicates.
         let again = import_ditto_db(&path, &mut store, &ImportOptions { import_groups: false, ..Default::default() }).unwrap();
         assert_eq!(again.clips_imported, 0);
-        assert_eq!(again.duplicates_skipped, 5);
+        assert_eq!(again.duplicates_skipped, 6);
     }
 
     #[test]

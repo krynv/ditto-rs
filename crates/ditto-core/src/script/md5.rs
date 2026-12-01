@@ -1,5 +1,5 @@
-//! MD5 (RFC 1321) for `clip.GetClipMD5`. Small enough not to be worth a dependency; it
-//! identifies a clip, it protects nothing.
+//! MD5 (RFC 1321) for `clip.GetClipMD5` and for the files of `net::files`. Small enough not to
+//! be worth a dependency; it identifies a clip, it protects nothing.
 
 const SHIFTS: [u32; 64] = [
     7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16,

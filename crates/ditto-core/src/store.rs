@@ -539,12 +539,13 @@ impl Store {
     }
 
     /// Replace a clip's text (Ditto "Edit Clip"). Rich formats are dropped because they
-    /// would no longer match the edited text.
+    /// would no longer match the edited text, and custom formats for the same reason.
     pub fn update_text(&mut self, id: i64, text: &str, description_chars: usize) -> Result<()> {
         let mut content = self.content(id)?;
         content.set(formats::TEXT, text.as_bytes().to_vec());
         content.remove(formats::HTML);
         content.remove(formats::RTF);
+        crate::custom_formats::remove_all(&mut content);
         self.replace_content(id, &content, description_chars)
     }
 

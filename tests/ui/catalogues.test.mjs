@@ -29,6 +29,7 @@ const COUNTED = [
   'Copied {count} clips', 'Delete {count} Clips', 'Paste {count} Clips', 'Reading {count} more images in the background.',
   'Sent {count} clips to {to}', 'Show more ({count} lines to go)', 'Show {count} unchanged lines', '{count} clips. This cannot be undone.',
   '{count} differences', '{count} images read.', '{count} lines', '{count} lines added', '{count} lines changed', '{count} lines removed',
+  '{count} files of the clip were left out: they are folders or no longer there.',
 ];
 /** The languages with more than one form for the numbers above 1. */
 const SEVERAL_PLURALS = ['cs', 'hr', 'pl', 'ro', 'sk', 'sl', 'uk'];

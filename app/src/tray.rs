@@ -8,7 +8,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{EVENT_CAPTURE_CHANGED, state};
-use crate::{capture, commands, i18n, popup};
+use crate::{capture, commands, i18n, import_export, popup};
 
 const TRAY_ID: &str = "main";
 
@@ -17,6 +17,7 @@ const TRAY_ID: &str = "main";
 const SHOW: (&str, &str) = ("show", mark("Show Quick Paste"));
 const CAPTURE: (&str, &str) = ("capture", mark("Connect To Clipboard"));
 const SAVE_CURRENT: (&str, &str) = ("save_current", mark("Save Current Clipboard"));
+const IMPORT_CLIPS: (&str, &str) = ("import_clips", mark("Import Clip(s)"));
 const IMPORT: (&str, &str) = ("import", mark("Import Ditto Database…"));
 const OPTIONS: (&str, &str) = ("options", mark("Options…"));
 const QUIT: (&str, &str) = ("quit", mark("Exit"));
@@ -32,6 +33,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let paused = state(app).capture_paused.load(Ordering::Relaxed);
     let item = |(id, label): (&str, &'static str)| MenuItem::with_id(app, id, tr.t(label), true, None::<&str>).map(|item| (item, label));
     let (show, save_current, import, options, quit) = (item(SHOW)?, item(SAVE_CURRENT)?, item(IMPORT)?, item(OPTIONS)?, item(QUIT)?);
+    let import_clips = item(IMPORT_CLIPS)?;
     let capture = CheckMenuItem::with_id(app, CAPTURE.0, tr.t(CAPTURE.1), true, !paused, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -41,13 +43,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &capture,
             &save_current.0,
             &PredefinedMenuItem::separator(app)?,
+            &import_clips.0,
             &import.0,
             &options.0,
             &PredefinedMenuItem::separator(app)?,
             &quit.0,
         ],
     )?;
-    app.manage(TrayItems { capture, plain: vec![show, save_current, import, options, quit] });
+    app.manage(TrayItems { capture, plain: vec![show, save_current, import_clips, import, options, quit] });
 
     #[cfg(target_os = "macos")]
     let (icon, template) = (tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?, true);
@@ -107,6 +110,10 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
             std::thread::spawn(move || {
                 capture::capture_now(&app, true);
             });
+        }
+        "import_clips" => {
+            let app = app.clone();
+            std::thread::spawn(move || import_export::import_from_tray(&app));
         }
         "import" => {
             let app = app.clone();

@@ -12,6 +12,9 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 
+mod custom_formats;
+mod files;
+
 const PASSWORD: &str = "correct horse battery";
 /// What a Ditto client writes for three clips; made with Ditto's own code (see
 /// `crates/ditto-core/tests/net_reference.rs`).
@@ -26,6 +29,11 @@ struct TestHost {
     clipboard_broken: AtomicBool,
     notices: Mutex<Vec<Notice>>,
     status_changes: AtomicUsize,
+    /// Its data folder.
+    dir: tempfile::TempDir,
+    /// The computers it finds by their names.
+    names: Mutex<Vec<(String, Ipv4Addr)>>,
+    free_space: Mutex<Option<u64>>,
 }
 
 impl Host for TestHost {
@@ -51,6 +59,15 @@ impl Host for TestHost {
     }
     fn status_changed(&self) {
         self.status_changes.fetch_add(1, Ordering::SeqCst);
+    }
+    fn data_dir(&self) -> Option<PathBuf> {
+        Some(self.dir.path().to_path_buf())
+    }
+    fn free_space(&self, _folder: &Path) -> Option<u64> {
+        *lock(&self.free_space)
+    }
+    fn resolve(&self, name: &str) -> Vec<Ipv4Addr> {
+        lock(&self.names).iter().filter(|(known, _)| known == name).map(|(_, ip)| *ip).collect()
     }
 }
 
@@ -109,6 +126,9 @@ impl Computer {
             clipboard_broken: AtomicBool::new(false),
             notices: Mutex::new(Vec::new()),
             status_changes: AtomicUsize::new(0),
+            dir: tempfile::tempdir().unwrap(),
+            names: Mutex::new(Vec::new()),
+            free_space: Mutex::new(None),
         });
         let node = Node::new(host.clone(), tuning);
         node.apply_settings();
@@ -348,29 +368,6 @@ fn nothing_is_sent_or_received_without_a_password() {
     assert!(unset.node.status().listening);
     assert!(unset.copy(&ClipContent::from_text("copied with a password")));
     assert_eq!(other.wait_for_clips(1)[0].1, ClipContent::from_text("copied with a password"));
-}
-
-#[test]
-fn copied_files_are_not_sent() {
-    let sender = Computer::new("sender");
-    let receiver = Computer::new("receiver");
-    let files = sender.add(&ClipContent::from_files(&["/Users/alex/report.pdf".into()]));
-    sender.node.send_to(vec![files], &receiver.address()).unwrap();
-    assert_eq!(sender.wait_for_notice(|n| n.error), Notice { text: "Copied files cannot be sent yet.".into(), error: true });
-
-    // Among other clips, a file clip is left out and the user is told.
-    let text = sender.add(&ClipContent::from_text("and some text"));
-    sender.node.send_to(vec![files, text], &receiver.address()).unwrap();
-    let told = sender.wait_for_notice(|n| !n.error);
-    assert_eq!(told.text, format!("Sent to {} - copied files were left out, they cannot be sent yet", receiver.address()));
-    assert_eq!(receiver.wait_for_clips(1)[0].1, ClipContent::from_text("and some text"));
-
-    // "Send all copies" skips them without a word.
-    sender.configure(|net| net.friends = vec![receiver.friend(true)]);
-    assert!(sender.copy(&ClipContent::from_files(&["/tmp/b.txt".into()])));
-    assert!(sender.copy(&ClipContent::from_text("after the files")));
-    receiver.wait_for_clips(2);
-    assert_eq!(sender.notices().len(), 2);
 }
 
 #[test]
@@ -901,28 +898,6 @@ fn a_request_for_files_is_answered_and_nothing_is_kept() {
     assert!(here.notices().is_empty());
 }
 
-#[test]
-fn a_file_clip_from_ditto_is_reported_and_not_kept() {
-    let here = Computer::new("here");
-    let mut ditto = raw_connection(&here);
-    let hdrop = crypto::encrypt(&[1u8; 40], PASSWORD, 2).unwrap();
-    let mut announce = SendInfo { description: "CF_HDROP".into(), parameter1: hdrop.len() as i32, ..SendInfo::new(SendType::DataStart) };
-    let start = SendInfo { description: "Copied File - report.pdf".into(), computer_name: "OFFICE-PC".into(), manual_send: true, ..SendInfo::new(SendType::Start) };
-    let mut bytes = record(&start);
-    bytes.extend(record(&announce));
-    bytes.extend(hdrop);
-    announce.kind = SendType::DataEnd;
-    bytes.extend(record(&announce));
-    bytes.extend(record(&SendInfo { kind: SendType::End, ..start }));
-    bytes.extend(record(&SendInfo::new(SendType::Exit)));
-    ditto.write_all(&bytes).unwrap();
-    assert!(read_until_closed(&ditto).is_empty());
-    let told = here.wait_for_notice(|_| true);
-    assert_eq!(told, Notice { text: "OFFICE-PC sent copied files. Receiving files is not supported yet.".into(), error: false });
-    assert!(here.clips().is_empty());
-    assert_eq!(here.received(), 0);
-}
-
 // ---- the parts on their own -----------------------------------------------------------------------
 
 #[test]
@@ -1022,6 +997,22 @@ fn a_link_gives_up_at_its_time_out_and_at_its_deadline() {
     feeder.join().unwrap();
 }
 
+#[test]
+fn a_socket_that_is_closed_at_both_ends_says_how_it_ended() {
+    // macOS refuses to set a time-out on one; that is not what went wrong.
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    for _ in 0..20 {
+        let far_end = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        stream.shutdown(Shutdown::Write).unwrap();
+        drop(far_end);
+        std::thread::sleep(Duration::from_millis(2));
+        let mut link = Link::new(&stream, &tuning());
+        assert!(matches!(link.read(&mut [0u8; 16]), Ok(0)));
+        assert!(matches!(NetError::from(link.write(b"x").unwrap_err()), NetError::Closed));
+    }
+}
+
 // ---- with Ditto's own code ----------------------------------------------------------------------
 
 /// A receiver made of Ditto's own code (`harness net-recv`): the program while it runs, the
@@ -1086,7 +1077,9 @@ fn clips_cross_between_this_app_and_dittos_own_socket_code() {
     let mut expected = String::new();
     for (&id, clip) in ids.iter().zip(&clips) {
         let description = lock(&here.host.store).summary(id).unwrap().description;
-        expected += &format!("clip desc={} computer={} ip=127.0.0.1 manual=1 respondPort={}\n", hex(description.as_bytes()), wire::computer_name(name), wire::respond_port(0, port));
+        // A short in Ditto: a port above 32767 is a negative number there.
+        let respond_port = wire::respond_port(here.port(), port) as i16;
+        expected += &format!("clip desc={} computer={} ip=127.0.0.1 manual=1 respondPort={respond_port}\n", hex(description.as_bytes()), wire::computer_name(name));
         for (format, data) in wire_formats::to_wire(clip).formats {
             expected += &format!("format name={format} size={} sha256={}\n", data.len(), hex(&Sha256::digest(&data)));
         }

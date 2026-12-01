@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::NetError;
 use super::crypto::{self, Seeds};
+use super::files;
+use super::remote::{self, CF_HDROP};
 use super::wire::{ENCRYPTED_SEND_INFO_LEN, SendInfo, SendType};
 
 /// One clipboard format under Ditto's name for it, with the bytes Ditto keeps for it.
@@ -234,9 +236,35 @@ impl ReceivedClip {
 #[derive(Debug)]
 pub struct Received {
     pub clips: Vec<ReceivedClip>,
-    /// The sender asked for the files of a file clip (`REQUEST_FILES`), which is refused.
+    /// The sender asked for the files of a file clip (`REQUEST_FILES`).
     pub files_requested: bool,
     _hold: Hold,
+}
+
+/// How often one connection may ask for files (Ditto's client asks once).
+const MAX_FILE_REQUESTS: usize = 8;
+
+/// Who decides which files of this computer another one may have.
+pub trait FileKeeper {
+    /// The other computer asks for the files of a clip with this list (`REQUEST_FILES`). Returns
+    /// the files it gets: all of them, some of them, or none. They are read and sent next.
+    fn grant(&mut self, requested: &[String]) -> Vec<String>;
+    /// Asked again and again while they are sent: whether that may go on. If not, the connection
+    /// ends there.
+    fn goes_on(&mut self) -> bool {
+        true
+    }
+    /// What was sent.
+    fn sent(&mut self, _sent: files::Sent) {}
+}
+
+/// Nobody gets any file.
+pub struct NoFiles;
+
+impl FileKeeper for NoFiles {
+    fn grant(&mut self, _requested: &[String]) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 struct Reception<'a, S: Read + Write> {
@@ -250,7 +278,10 @@ struct Reception<'a, S: Read + Write> {
     current: Option<ReceivedClip>,
     /// `CServer::m_cf`: received, not yet added to the clip.
     pending: Option<WireFormat>,
-    files_requested: bool,
+    file_requests: usize,
+    keeper: &'a mut dyn FileKeeper,
+    /// Key rounds of what is answered.
+    rounds: u32,
 }
 
 impl<S: Read + Write> Reception<'_, S> {
@@ -354,19 +385,23 @@ impl<S: Read + Write> Reception<'_, S> {
                 SendType::Exit => {
                     let kept = self.clips.iter().map(ReceivedClip::bytes).sum();
                     self.hold.set(kept);
-                    return Ok(Received { clips: self.clips, files_requested: self.files_requested, _hold: self.hold });
+                    return Ok(Received { clips: self.clips, files_requested: self.file_requests > 0, _hold: self.hold });
                 }
-                // `OnRequestFiles`: Ditto now sends the files of the clip it was just given
-                // and forgets the clip. Sending files is not built yet, so the answer is the
-                // one Ditto gives when none of the files exist: a lone `END`.
+                // `OnRequestFiles`: Ditto now sends the files that the clip it was just given
+                // lists, whichever they are, and forgets the clip. Here somebody is asked first;
+                // what the peer lists is only ever compared, never opened.
                 SendType::RequestFiles => {
-                    self.files_requested = true;
+                    self.file_requests += 1;
+                    if self.file_requests > MAX_FILE_REQUESTS {
+                        return Err(NetError::Protocol(format!("more than {MAX_FILE_REQUESTS} requests for files over one connection")));
+                    }
+                    let requested = self.requested_files();
                     self.clips.clear();
                     self.current = None;
                     self.pending = None;
                     let kept = self.kept_bytes();
                     self.hold.set(kept);
-                    self.refuse_files()?;
+                    self.send_files(&requested, files::asks_for_encryption(&info))?;
                 }
                 // Ditto's server has no case for DATA: "unknown action type exiting".
                 SendType::Data => return Err(NetError::Protocol("unknown action type 1".into())),
@@ -375,14 +410,19 @@ impl<S: Read + Write> Reception<'_, S> {
         Err(NetError::Protocol(format!("more than {} records over one connection", self.limits.max_records)))
     }
 
-    fn refuse_files(&mut self) -> Result<(), NetError> {
+    /// The list of the first clip that has one (`CFileSend::GetCF_HDROP_Data`).
+    fn requested_files(&self) -> Vec<String> {
+        let hdrop = self.clips.iter().flat_map(|clip| &clip.formats).find(|(name, _)| name == CF_HDROP);
+        hdrop.and_then(|(_, data)| remote::from_hdrop(data)).unwrap_or_default()
+    }
+
+    /// `CFileSend::SendClientFiles`. Without any file to send, the answer is a lone `END`.
+    fn send_files(&mut self, requested: &[String], encrypted: bool) -> Result<(), NetError> {
         // Ditto encrypts what it sends with its own password, whichever one the request used.
         let Some(password) = self.passwords.iter().find(|p| !p.is_empty()) else { return Ok(()) };
-        let mut end = SendInfo::new(SendType::End);
-        end.parameter1 = 0;
-        let message = crypto::encrypt(&end.encode(), password, crypto::STD_KEY_ROUNDS)?;
-        self.stream.write_all(&message)?;
-        self.stream.flush()?;
+        let granted = if requested.is_empty() { Vec::new() } else { self.keeper.grant(requested) };
+        let sent = files::send(self.stream, password, self.rounds, &granted, encrypted, &mut || self.keeper.goes_on())?;
+        self.keeper.sent(sent);
         Ok(())
     }
 }
@@ -399,6 +439,20 @@ pub fn receive<S: Read + Write>(
     limits: &Limits,
     budget: &Arc<Budget>,
 ) -> Result<Received, NetError> {
+    receive_with(stream, passwords, last_good, limits, budget, &mut NoFiles, crypto::STD_KEY_ROUNDS)
+}
+
+/// The same, with somebody to ask when the other computer wants the files of a clip. What is
+/// sent to it is encrypted with the network password and this many key rounds.
+pub fn receive_with<S: Read + Write>(
+    stream: &mut S,
+    passwords: &[String],
+    last_good: &AtomicUsize,
+    limits: &Limits,
+    budget: &Arc<Budget>,
+    keeper: &mut dyn FileKeeper,
+    rounds: u32,
+) -> Result<Received, NetError> {
     if passwords.iter().all(String::is_empty) {
         return Err(NetError::NoPassword);
     }
@@ -411,7 +465,9 @@ pub fn receive<S: Read + Write>(
         clips: Vec::new(),
         current: None,
         pending: None,
-        files_requested: false,
+        file_requests: 0,
+        keeper,
+        rounds,
     };
     reception.run()
 }

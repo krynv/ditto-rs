@@ -15,18 +15,25 @@
 //!   n-th encrypted message (from 0) uses the random bytes `(n * 131 + i * 29 + 7) % 251`.
 //!   `session_*.txt` is what the receiving side of the harness, which follows
 //!   `CServer::RunThread`, kept of it.
+//! * `files_answer.stream`: what `CFileSend` (`FileSend.cpp`, with Ditto's own `Md5.cpp`) writes
+//!   when it is asked for files; `files_question.stream`: what a client writes to ask for the
+//!   files listed in `files_list.data` (`CClient::RequestCopiedFiles`).
 //!
 //! Both directions are covered: what Ditto encrypted is decrypted here, and what is encrypted
 //! here with the same random bytes is the same, byte for byte, as what Ditto made, so Ditto
 //! reads it. With a Ditto source folder at hand, `tools/net-reference/check.sh` goes further:
 //! it makes these files again and compares them, lets Ditto's code read what is encrypted
-//! here with fresh random bytes, and lets the app exchange clips with Ditto's own socket code
-//! (`SendSocket.cpp`, `RecieveSocket.cpp`) over 127.0.0.1.
+//! here with fresh random bytes, and lets the app exchange clips and files with Ditto's own code
+//! (`SendSocket.cpp`, `RecieveSocket.cpp`, `FileSend.cpp`, `FileRecieve.cpp`) over 127.0.0.1.
 
-use std::io::Cursor;
+use std::io::{self, Cursor, Read, Write};
 use std::sync::atomic::AtomicUsize;
+use std::time::{Duration, UNIX_EPOCH};
 
 use ditto_core::net::crypto::{self, STD_KEY_ROUNDS, Seeds};
+use ditto_core::net::files::{self, FileLimits, Request};
+use ditto_core::net::received::{self, Folder};
+use ditto_core::net::remote;
 use ditto_core::net::session::{self, Budget, Identity, Limits, OutgoingClip, ReceivedClip, Sender, WireFormat};
 use ditto_core::net::wire::{self, SendInfo, SendType};
 
@@ -240,6 +247,143 @@ fn what_is_sent_is_byte_for_byte_what_a_ditto_client_sends() {
     assert_eq!(sender.send_clip(&OutgoingClip { description: "Hello from Ditto", manual_send: false, formats: &with_empty }).unwrap(), 1);
     let ours = sender.finish().unwrap();
     assert!(ours == fixture!("session_three_clips.stream"), "the connection differs from the one made with Ditto's code");
+}
+
+// ---- copied files --------------------------------------------------------------------------------
+
+/// A connection in memory: what the peer wrote is read, what is written is collected.
+struct Pipe {
+    input: Cursor<Vec<u8>>,
+    output: Vec<u8>,
+}
+
+impl Read for Pipe {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.input.read(buf)
+    }
+}
+
+impl Write for Pipe {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.output.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A stream as its records, and after each `DATA_START` the bytes it announces.
+fn taken_apart(mut stream: &[u8]) -> Vec<(SendInfo, Vec<u8>)> {
+    let mut parts = Vec::new();
+    while !stream.is_empty() {
+        let (record, rest) = stream.split_at(wire::ENCRYPTED_SEND_INFO_LEN);
+        let info = SendInfo::decode(&crypto::decrypt(record, "LetMeIn").unwrap()).unwrap();
+        let (data, rest) = rest.split_at(if info.kind == SendType::DataStart { info.parameter1 as usize } else { 0 });
+        parts.push((info, data.to_vec()));
+        stream = rest;
+    }
+    parts
+}
+
+/// Ask a computer that answers with `answer` for these files: what came, and what it was sent.
+fn fetch(list: &[&str], answer: &[u8], folder: &mut Folder) -> (Result<usize, ditto_core::net::NetError>, Vec<u8>) {
+    let list: Vec<String> = list.iter().map(|file| file.to_string()).collect();
+    let mut pipe = Pipe { input: Cursor::new(answer.to_vec()), output: Vec::new() };
+    let request = Request { files: &list, password: "LetMeIn", passwords: &["LetMeIn".to_string()], rounds: STD_KEY_ROUNDS, limits: &FileLimits::default() };
+    (files::fetch(&mut pipe, &request, folder, &|| None, &mut |_| true), pipe.output)
+}
+
+/// The bytes of the files in `files_answer.stream`, as `make_fixtures.py` made them.
+fn reference_files() -> [(&'static str, Vec<u8>); 3] {
+    [("report.pdf", b"%PDF-1.7 a report".to_vec()), ("empty.txt", Vec::new()), ("chunks.bin", (0..70_000u32).map(|i| (i * 7 % 251) as u8).collect())]
+}
+
+#[test]
+fn files_sent_by_dittos_own_code_are_received() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut folder = Folder::create(&dir.path().join(received::FOLDER)).unwrap();
+    let (came, _) = fetch(&["report.pdf", "folder", "empty.txt", "gone.txt", "chunks.bin"], fixture!("files_answer.stream"), &mut folder);
+    assert_eq!(came.unwrap(), 3, "a folder and a file that is not there are left out");
+    for (path, (name, bytes)) in folder.files().iter().zip(reference_files()) {
+        assert_eq!(path.file_name().unwrap(), name);
+        assert!(std::fs::read(path).unwrap() == bytes, "{name}");
+        // Its MD5 was checked; this is its time stamp.
+        assert_eq!(std::fs::metadata(path).unwrap().modified().unwrap(), UNIX_EPOCH + Duration::from_secs(1_700_000_000), "{name}");
+    }
+}
+
+#[test]
+fn files_are_sent_record_for_record_like_dittos() {
+    let dittos = taken_apart(fixture!("files_answer.stream"));
+    let dir = tempfile::tempdir().unwrap();
+    let mut list: Vec<String> = Vec::new();
+    for (name, bytes) in reference_files() {
+        let path = dir.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000)).unwrap();
+        list.push(path.to_str().unwrap().to_string());
+    }
+    let mut stream = Vec::new();
+    files::send(&mut stream, "LetMeIn", STD_KEY_ROUNDS, &list, false, &mut || true).unwrap();
+    let mut ours = taken_apart(&stream);
+    // Ditto was given names without a folder.
+    for (info, _) in &mut ours {
+        info.description = info.description.rsplit(['/', '\\']).next().unwrap().to_string();
+    }
+    // It counts everything that is not a folder, the file that is not there with them.
+    assert_eq!((dittos[0].0.parameter1, ours[0].0.parameter1), (4, 3));
+    for (info, _) in &mut ours {
+        if matches!(info.kind, SendType::Start | SendType::End) {
+            info.parameter1 = 4;
+        }
+    }
+    assert!(ours == dittos, "the records or the bytes differ from those of Ditto's code");
+}
+
+/// Grants what it is asked for, and notes it.
+struct Asked(Vec<Vec<String>>);
+
+impl session::FileKeeper for Asked {
+    fn grant(&mut self, requested: &[String]) -> Vec<String> {
+        self.0.push(requested.to_vec());
+        requested.to_vec()
+    }
+}
+
+#[test]
+fn a_request_made_by_a_ditto_client_is_understood() {
+    let mut bytes = fixture!("files_question.stream").to_vec();
+    bytes.extend(crypto::encrypt(&SendInfo::new(SendType::Exit).encode(), "LetMeIn", STD_KEY_ROUNDS).unwrap());
+    let mut pipe = Pipe { input: Cursor::new(bytes), output: Vec::new() };
+    let mut asked = Asked(Vec::new());
+    let got = session::receive_with(&mut pipe, &["LetMeIn".to_string()], &AtomicUsize::new(0), &Limits::default(), &Budget::new(usize::MAX), &mut asked, STD_KEY_ROUNDS).unwrap();
+    assert!(got.files_requested && got.clips.is_empty());
+    assert_eq!(asked.0, vec![vec!["/Users/alex/report.pdf".to_string(), "/Users/alex/Grüße ✓.txt".to_string()]]);
+    // Neither file is there: the answer is a lone END.
+    assert_eq!(taken_apart(&pipe.output), vec![(SendInfo { parameter1: 0, ..SendInfo::new(SendType::End) }, Vec::new())]);
+}
+
+#[test]
+fn files_are_asked_for_record_for_record_like_a_ditto_client_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut folder = Folder::create(&dir.path().join(received::FOLDER)).unwrap();
+    let list = ["/Users/alex/report.pdf", "/Users/alex/Grüße ✓.txt"];
+    assert_eq!(remote::to_hdrop(&list.map(String::from)), fixture!("files_list.data"));
+    let (_, written) = fetch(&list, &[], &mut folder);
+    // The list is a message of its own, with random bytes of its own.
+    let readable = |stream: &[u8]| -> Vec<(SendInfo, Vec<u8>)> {
+        let parts = taken_apart(stream).into_iter();
+        parts.map(|(info, data)| (info, if data.is_empty() { data } else { crypto::decrypt(&data, "LetMeIn").unwrap() })).collect()
+    };
+    let (mut ours, dittos) = (readable(&written), readable(fixture!("files_question.stream")));
+    assert_eq!(dittos.len(), 5);
+    // The one difference: a mark in bytes that are zero in everything Ditto sends, and that it
+    // does not look at. It says that this is a Ditto-RS, which takes files encrypted.
+    let (request, _) = ours.last_mut().unwrap();
+    assert!(files::asks_for_encryption(request));
+    request.extra = [0; 15];
+    assert!(dittos.iter().all(|(info, _)| info.extra == [0; 15]));
+    assert_eq!(ours, dittos);
 }
 
 #[test]

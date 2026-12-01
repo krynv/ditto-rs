@@ -13,12 +13,13 @@ default = ["store"]
 # The SQLite-backed history store and the Ditto.db importer. Disable to use only the
 # model/search/transform types (ditto-platform does this so it can be type-checked for
 # other targets without a C toolchain for the bundled SQLite).
-store = ["dep:rusqlite"]
+store = ["dep:flate2", "dep:rusqlite"]
 
 [dependencies]
 aes.workspace = true
 cbc.workspace = true
 chrono.workspace = true
+flate2 = { workspace = true, optional = true }
 getrandom.workspace = true
 image.workspace = true
 log.workspace = true

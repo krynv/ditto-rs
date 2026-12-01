@@ -70,6 +70,8 @@ pub struct Settings {
     /// Skip clips larger than this many bytes; 0 = no limit (Ditto `MaxClipSizeInBytes` = 0).
     pub max_clip_bytes: u64,
     pub capture: CaptureFormats,
+    /// The formats added to those of `capture` (Ditto: what its user adds to Supported Types).
+    pub custom_formats: crate::custom_formats::CustomFormats,
     /// Only save copies made in these apps; `;`-separated, `*` wildcards (Ditto `CopyAppInclude`).
     pub copy_app_include: String,
     /// Never save copies made in these apps (Ditto `CopyAppExclude`).
@@ -137,12 +139,19 @@ pub struct Settings {
     pub language: String,
     /// Clip compare: the diff program, if not Ditto-RS's own compare window.
     pub compare: crate::compare::CompareSettings,
+    /// The folders clips were last imported from and exported to (Ditto `LastImportDir`,
+    /// `LastExportDir`). Not shown in the options.
+    pub last_import_dir: String,
+    pub last_export_dir: String,
 
     // ---- Friends -------------------------------------------------------------------
     /// Sending clips to other computers and receiving them (Ditto: the Friends page).
     pub network: crate::net::NetworkSettings,
     /// "On Copy Scripts" and "On Paste Scripts" (Ditto: `CopyScriptsXml`, `PasteScriptsXml`).
     pub scripts: crate::script::Scripts,
+    /// The shortcuts of the quick-paste window that were changed (Ditto: Options → Quick Paste
+    /// Keyboard).
+    pub quick_paste_keyboard: crate::quick_paste_keyboard::QuickPasteKeyboard,
 }
 
 impl Default for Settings {
@@ -157,6 +166,7 @@ impl Default for Settings {
             description_chars: 500,
             max_clip_bytes: 0,
             capture: CaptureFormats::default(),
+            custom_formats: Default::default(),
             copy_app_include: "*".into(),
             copy_app_exclude: String::new(),
             respect_privacy_markers: true,
@@ -191,8 +201,11 @@ impl Default for Settings {
             copy_buffers: Default::default(),
             language: crate::i18n::SOURCE_LANGUAGE.into(),
             compare: crate::compare::CompareSettings::default(),
+            last_import_dir: String::new(),
+            last_export_dir: String::new(),
             network: crate::net::NetworkSettings::default(),
             scripts: Default::default(),
+            quick_paste_keyboard: Default::default(),
         }
     }
 }
@@ -241,11 +254,13 @@ impl Settings {
         self.window_height = self.window_height.clamp(200, 6000);
         self.paste_delay_ms = self.paste_delay_ms.min(2000);
         self.expire_days = self.expire_days.max(1);
+        self.custom_formats.normalize();
         self.copy_buffers.normalize();
         self.language = crate::i18n::resolve(&self.language).into();
         self.compare.normalize();
         self.network.normalize();
         self.scripts.normalize();
+        self.quick_paste_keyboard.normalize();
     }
 
     /// Whether a copy made in `app` should be saved (Ditto `CopyAppInclude`/`CopyAppExclude`).

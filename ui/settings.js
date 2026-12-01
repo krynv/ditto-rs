@@ -29,6 +29,8 @@
   function changed(path, value) {
     set(draft, path, value);
     if (path === 'theme' || path === 'font_size') D.applyAppearance(draft);
+    // A hot key may be in the way of a shortcut now.
+    if (path !== 'quick_paste_keyboard') D.shortcutOptions.optionChanged();
     refreshDependents();
     updateSaveBar();
   }
@@ -279,7 +281,8 @@
         number('max_clip_bytes', t('Skip copies larger than'), { min: 0, max: 10000, step: 1, scale: 1048576, suffix: t('MB (0 = no limit)') }),
         number('description_chars', t('Characters shown in the list'), { min: 16, max: 100000 }),
       ),
-      section(t('Supported types'), types),
+      // Ditto's own list of other formats is in custom_formats.js.
+      section(t('Supported types'), types, D.customFormats && D.customFormats.list({ saved, draft, info, changed })),
       section(t('Text in images'), imageText),
       section(
         t('Applications'),
@@ -296,32 +299,6 @@
   function pageKeyboard() {
     const grid = el('div', 'grid2');
     for (let i = 0; i < 10; i++) grid.append(hotkey(`position_hotkeys.${i}`, t(POSITIONS[i])));
-    const keys = el('table', 'keys');
-    const mod = D.isMac ? '⌘' : 'Ctrl+';
-    const rows = [
-      [t('Enter / double-click'), t('Paste the selected clip(s)')],
-      ['Shift+Enter', t('Paste as plain text')],
-      [`${mod}1 … ${mod}0`, t('Paste clip 1 to 10')],
-      [t('Shift+↑ / Shift+↓, Shift/Ctrl+click'), t('Select several clips (pasted together)')],
-      ['Delete', t('Delete the selected clip(s)')],
-      [t('F2 or {shortcut}', { shortcut: `${mod}E` }), t('Edit clip')],
-      [`${mod}F2`, t('Compare selected clips')],
-      ['F3', t('View the full clip')],
-      [`${mod}N`, t('New clip')],
-      [`F7 / ${mod}F7`, t('New group from the selection / new group')],
-      [`${mod}G`, t('Switch group')],
-      [`${mod}C`, t('Copy to the clipboard without pasting')],
-      [D.isMac ? '⌥Enter' : 'Alt+Enter', t('Clip properties')],
-      ['Ctrl+Space', t('Keep the window open')],
-      ['Esc', t('Clear the search, then close')],
-    ];
-    for (const [k, v] of rows) {
-      const tr = el('tr');
-      const kd = el('td');
-      kd.append(el('kbd', null, k));
-      tr.append(kd, el('td', null, v));
-      keys.append(tr);
-    }
     return [
       header(t('Keyboard'), t('Global hot keys work in every app. Click a field and press the combination; Backspace clears it.')),
       section(
@@ -336,7 +313,8 @@
         grid,
         check('position_hotkeys_send_paste', t('Paste right away (otherwise only put the clip on the clipboard)')),
       ),
-      section(t('In the quick-paste window'), keys),
+      // Ditto's "Quick Paste Keyboard" page, and what the keys do (shortcuts-options.js).
+      ...D.shortcutOptions.sections({ saved, draft, changed, section, number }),
       info && info.os === 'linux'
         ? section(null, el('p', 'hint', t('Wayland does not let apps register global hot keys. Bind “ditto-rs --show” to a shortcut in your desktop keyboard settings instead.')))
         : null,

@@ -36,10 +36,10 @@
   /**
    * The entry of the clip menu, with Ditto's label. `clip` is the first selected clip: like
    * Ditto, the code is of that one alone however many are selected. `openDialog` is the
-   * quick-paste window's own.
+   * quick-paste window's own and `shortcut` the keys of the entry.
    */
-  function menuItem(clip, openDialog) {
-    return { label: t('View as QRCode'), disabled: !clip, action: () => view(clip, openDialog) };
+  function menuItem(clip, openDialog, shortcut = '') {
+    return { label: t('View as QRCode'), shortcut, disabled: !clip, action: () => view(clip, openDialog) };
   }
 
   /** Show the QR code of `clip`. Resolves once the dialog is open, or with nothing to show. */

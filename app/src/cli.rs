@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use ditto_core::clip_file;
 use ditto_core::ditto_import::{self, ImportOptions};
 use ditto_core::store::{ListQuery, Store};
 use tauri::AppHandle;
@@ -15,6 +16,7 @@ Ditto-RS - a cross-platform clipboard manager re-creating Ditto
 
 USAGE:
     ditto-rs [OPTIONS]
+    ditto-rs <FILE.dto>  Put the clips of an exported file on the clipboard
 
 GUI OPTIONS:
     --show              Open the quick-paste window (also forwarded to a running instance)
@@ -25,7 +27,7 @@ GUI OPTIONS:
 
 COMMANDS (no GUI):
     --list [N] [TEXT]   Print the N most recent clips (default 20), optionally filtered
-    --import <FILE>     Import a Ditto database (Ditto.db) into the history
+    --import <FILE>     Import a Ditto database (Ditto.db) or exported clips (.dto) into the history
     --ocr <IMAGE>       Print the text found in a PNG or BMP image (what search sees for an image clip)
     --paths             Print where the history and settings are stored
     -V, --version       Print the version
@@ -45,6 +47,8 @@ pub enum Command {
     Version,
     List { limit: usize, query: Option<String> },
     Import(PathBuf),
+    /// A file of exported clips, for the clipboard (Ditto: `m_strFileName`).
+    Open(PathBuf),
     Ocr(PathBuf),
     Paths,
 }
@@ -90,6 +94,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             }
             // macOS adds a process serial number when launched from Finder.
             other if other.starts_with("-psn_") => {}
+            // Ditto takes whatever does not start with a dash for the name of a file. Here it has
+            // to end in `.dto`, so that a mistyped option is still found out.
+            file if !file.starts_with('-') && clip_file::has_name_of_export(file.as_ref()) => return Ok(Command::Open(PathBuf::from(file))),
             other => return Err(format!("unknown argument: {other}\n\n{USAGE}")),
         }
     }
@@ -122,6 +129,10 @@ pub fn run(cmd: Command, paths: &Paths) -> i32 {
                 1
             }
         },
+        // By its name or by what is in it.
+        Command::Import(file) if clip_file::has_name_of_export(&file) || clip_file::is_export(&file) => {
+            crate::import_export::import_from_command_line(&file, paths)
+        }
         Command::Import(file) => {
             let result = Store::open(&paths.db).map_err(|e| e.to_string()).and_then(|mut store| {
                 ditto_import::import_ditto_db(&file, &mut store, &ImportOptions::default()).map_err(|e| e.to_string())
@@ -160,7 +171,8 @@ pub fn run(cmd: Command, paths: &Paths) -> i32 {
                 }
             }
         }
-        Command::Gui { .. } => 0,
+        // Started through Tauri (main.rs).
+        Command::Gui { .. } | Command::Open(_) => 0,
     }
 }
 
@@ -250,6 +262,13 @@ mod tests {
         assert_eq!(p(&["--list", "5", "foo", "bar"]).unwrap(), Command::List { limit: 5, query: Some("foo bar".into()) });
         assert_eq!(p(&["--import", "/x/Ditto.db"]).unwrap(), Command::Import("/x/Ditto.db".into()));
         assert!(p(&["--import"]).is_err());
+        assert_eq!(p(&["clips.dto"]).unwrap(), Command::Open("clips.dto".into()));
+        assert_eq!(p(&["C:\\My Clips\\A.DTO", "--bogus"]).unwrap(), Command::Open("C:\\My Clips\\A.DTO".into()));
+        assert_eq!(p(&["--show", "/tmp/a.dto"]).unwrap(), Command::Open("/tmp/a.dto".into()));
+        assert_eq!(p(&["--import", "/tmp/a.dto"]).unwrap(), Command::Import("/tmp/a.dto".into()));
+        for not_a_file in ["list", "clips.db", "dto", ".dto", "--clips.dto", "clips.dto "] {
+            assert!(p(&[not_a_file]).unwrap_err().starts_with("unknown argument"), "{not_a_file}");
+        }
         assert_eq!(p(&["--ocr", "shot.png"]).unwrap(), Command::Ocr("shot.png".into()));
         assert!(p(&["--ocr"]).is_err());
         assert!(p(&["--bogus"]).is_err());

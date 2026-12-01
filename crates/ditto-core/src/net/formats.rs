@@ -8,20 +8,23 @@
 //! | `rtf`  | `Rich Text Format`: the RTF bytes with a NUL                                   |
 //! | `png`  | `PNG` (the file as it is) and `CF_DIB` (a 24-bit bitmap, for Windows programs  |
 //! |        | that do not read PNG from the clipboard)                                       |
+//! | `files`| `CF_HDROP`: the list of their paths. The files follow when the clip is pasted  |
+//! |        | (see [`super::files`])                                                         |
+//! | custom | the same name and the same bytes ([`crate::custom_formats`])                   |
 //!
 //! Receiving goes through the same conversion as importing a Ditto database
 //! ([`ditto_import::convert_formats`]), so `CF_TEXT`, `CF_DIBV5` and the rest are understood
-//! too. Formats this app has no use for are dropped.
+//! too. As in Ditto, a format nothing else is known of is kept under its name, whether or not
+//! this computer saves it from its own copies.
 //!
-//! File lists (`CF_HDROP`) are left out in both directions for now. In Ditto a file clip is
-//! only the list of paths on the sender; the files follow when it is pasted, in a second
-//! exchange that is not built yet (see the module documentation of [`super`]). Without it the
-//! paths would point at files the other computer does not have.
+//! A list of files that arrives names files of the sender. It never becomes a `files` format
+//! here, which would name files of this computer (see [`super::remote`]).
 
 use crate::ditto_import::{self, ImportReport};
 use crate::model::{ClipContent, ClipKind, formats, png_dimensions};
 use crate::{Error, Result, imaging, text};
 
+use super::remote::{self, MAX_FILES, MAX_HDROP_BYTES};
 use super::session::WireFormat;
 
 pub const CF_UNICODETEXT: &str = "CF_UNICODETEXT";
@@ -30,9 +33,7 @@ pub const RICH_TEXT_FORMAT: &str = "Rich Text Format";
 pub const PNG: &str = "PNG";
 pub const CF_DIB: &str = "CF_DIB";
 pub const CF_DIBV5: &str = "CF_DIBV5";
-pub const CF_HDROP: &str = "CF_HDROP";
-/// The marker Ditto's receiver adds beside a `CF_HDROP` that came over the network.
-pub const REMOTE_CF_HDROP: &str = "Ditto Remote CF_HDROP";
+pub use super::remote::{CF_HDROP, REMOTE_CF_HDROP};
 
 /// The largest picture taken from the network or turned into a bitmap for it. A picture's
 /// size in memory is known only once its header is read, and a few hundred bytes can claim
@@ -43,13 +44,14 @@ pub const MAX_IMAGE_PIXELS: u64 = 64_000_000;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Outgoing {
     pub formats: Vec<WireFormat>,
-    /// The clip has a file list, which was left out.
+    /// The clip has copied files that were left out: there are too many of them, or they are not
+    /// on this computer.
     pub files_left_out: bool,
 }
 
 /// The formats Ditto would hold for this clip.
 pub fn to_wire(content: &ClipContent) -> Outgoing {
-    let mut out = Outgoing { formats: Vec::new(), files_left_out: !content.files().is_empty() };
+    let mut out = Outgoing::default();
     if let Some(text) = content.text().filter(|t| !t.is_empty()) {
         out.formats.push((CF_UNICODETEXT.into(), utf16le(text)));
     }
@@ -68,6 +70,13 @@ pub fn to_wire(content: &ClipContent) -> Outgoing {
             Err(e) => log::warn!("sending the image as PNG only: {e}"),
         }
     }
+    out.formats.extend(crate::custom_formats::outgoing(content));
+    let files = content.files();
+    if !files.is_empty() && files.len() <= MAX_FILES {
+        out.formats.push((CF_HDROP.into(), remote::to_hdrop(&files)));
+        out.formats.retain(|(name, data)| name != CF_HDROP || data.len() <= MAX_HDROP_BYTES);
+    }
+    out.files_left_out = !content.listed_files().is_empty() && !out.formats.iter().any(|(name, _)| name == CF_HDROP);
     out
 }
 
@@ -75,8 +84,8 @@ pub fn to_wire(content: &ClipContent) -> Outgoing {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Incoming {
     pub content: ClipContent,
-    /// The sender's clip had a file list, which was left out.
-    pub files_left_out: bool,
+    /// The copied files the sender's clip stands for: paths on the sender's computer.
+    pub files: Vec<String>,
     /// Formats that could not be used, for the log.
     pub problems: Vec<String>,
 }
@@ -86,10 +95,15 @@ pub struct Incoming {
 pub fn from_wire(mut wire: Vec<WireFormat>) -> Incoming {
     let mut incoming = Incoming::default();
     wire.retain(|(name, data)| match name.as_str() {
-        CF_HDROP | REMOTE_CF_HDROP => {
-            incoming.files_left_out = true;
+        CF_HDROP => {
+            match remote::from_hdrop(data) {
+                Some(files) => incoming.files = files,
+                None => incoming.problems.push("the list of copied files is not one, or is too long".into()),
+            }
             false
         }
+        // Where the files are is found out here, never taken from the sender.
+        REMOTE_CF_HDROP | remote::FORMAT => false,
         PNG => match png_dimensions(data) {
             Some((w, h)) if pixels_ok(w, h) => true,
             Some((w, h)) => {
@@ -128,7 +142,8 @@ pub fn from_wire(mut wire: Vec<WireFormat>) -> Incoming {
 /// followed, if wanted, by "(COMPUTER)(address)" on a second line.
 ///
 /// Ditto names a clip without text after its first format ("CF_DIB"); such a description,
-/// and that of a picture, is replaced by the one this app would have made itself.
+/// and that of a picture, is replaced by the one this app would have made itself. So is the
+/// one Ditto makes for copied files, because the list shows those in a way of its own.
 pub fn received_description(
     sender_description: &str,
     wire_names: &[String],
@@ -137,13 +152,19 @@ pub fn received_description(
     max_chars: usize,
 ) -> String {
     let from_type = wire_names.iter().any(|name| name == sender_description.trim());
-    let base = if sender_description.trim().is_empty() || from_type || content.kind() == ClipKind::Image {
+    let made_for_files = || remote::is_ditto_description(sender_description) || content.listed_files().join("\n").starts_with(sender_description.trim_end());
+    let own = sender_description.trim().is_empty() || from_type || match content.kind() {
+        ClipKind::Image => true,
+        ClipKind::Files => made_for_files(),
+        _ => false,
+    };
+    let base = if own {
         content.description(max_chars)
     } else {
         text::truncate_chars(sender_description, max_chars.max(1)).to_string()
     };
     match sender {
-        Some((computer_name, ip)) => format!("{base}\n({computer_name})({ip})"),
+        Some((computer_name, ip)) => format!("{base}\n({})({ip})", remote::shown(computer_name)),
         None => base,
     }
 }
@@ -357,34 +378,73 @@ mod tests {
     }
 
     #[test]
-    fn file_lists_are_left_out_both_ways() {
-        let files = ClipContent::from_files(&["/Users/alex/report.pdf".into()]);
+    fn copied_files_travel_as_the_list_of_their_paths() {
+        let files = ClipContent::from_files(&["/Users/alex/report.pdf".into(), "/Users/alex/Grüße.txt".into()]);
         let out = to_wire(&files);
-        assert!(out.files_left_out);
-        assert!(out.formats.is_empty(), "a clip that is only files has nothing to send");
-        // With text beside the files, the text goes.
-        let with_text = files.clone().with(formats::TEXT, b"report.pdf".to_vec());
-        let out = to_wire(&with_text);
-        assert!(out.files_left_out);
+        assert!(!out.files_left_out);
         assert_eq!(out.formats.len(), 1);
+        assert_eq!(get(&out.formats, CF_HDROP), Some(remote::to_hdrop(&files.files()).as_slice()));
+        // With text beside the files, both go.
+        let out = to_wire(&files.clone().with(formats::TEXT, b"report.pdf".to_vec()));
+        assert_eq!(out.formats.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), vec![CF_UNICODETEXT, CF_HDROP]);
+        let back = from_wire(out.formats);
+        assert_eq!(back.files, files.files());
+        assert_eq!(back.content, ClipContent::from_text("report.pdf"), "they are not files of this computer");
 
-        // From Ditto: CF_HDROP and its marker are dropped, whatever else there is stays.
+        // From Ditto: the list, and whatever else there is.
         let hdrop = vec![20u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, b'C', 0, b':', 0, b'\\', 0, b'a', 0, 0, 0, 0, 0];
-        let only_files = from_wire(vec![(CF_HDROP.into(), hdrop.clone()), (REMOTE_CF_HDROP.into(), vec![0; 44])]);
-        assert!(only_files.files_left_out);
-        assert!(only_files.content.is_empty());
+        let only_files = from_wire(vec![(CF_HDROP.into(), hdrop.clone())]);
+        assert_eq!(only_files.files, vec!["C:\\a"]);
+        assert!(only_files.content.is_empty() && only_files.problems.is_empty());
         let mixed = from_wire(vec![(CF_HDROP.into(), hdrop), (CF_UNICODETEXT.into(), utf16le("a"))]);
-        assert!(mixed.files_left_out);
+        assert_eq!(mixed.files, vec!["C:\\a"]);
         assert_eq!(mixed.content, ClipContent::from_text("a"));
     }
 
     #[test]
+    fn a_file_list_that_cannot_be_used_is_dropped() {
+        for broken in [Vec::new(), vec![1; 40], vec![20, 0, 0, 0], remote::to_hdrop(&[]), remote::to_hdrop(&vec!["a".to_string(); MAX_FILES + 1]), vec![b'a'; MAX_HDROP_BYTES + 1]] {
+            let got = from_wire(vec![(CF_HDROP.into(), broken), (CF_UNICODETEXT.into(), utf16le("kept"))]);
+            assert!(got.files.is_empty());
+            assert_eq!(got.content, ClipContent::from_text("kept"));
+            assert_eq!(got.problems.len(), 1);
+        }
+        // Too many to send.
+        let many = ClipContent::new().with(formats::FILES, vec!["/a"; MAX_FILES + 1].join("\n").into_bytes());
+        assert_eq!(to_wire(&many), Outgoing { formats: Vec::new(), files_left_out: true });
+        let long = ClipContent::new().with(formats::FILES, vec!["x".repeat(4000); 900].join("\n").into_bytes());
+        assert_eq!(to_wire(&long), Outgoing { formats: Vec::new(), files_left_out: true });
+        let most = ClipContent::new().with(formats::FILES, vec!["/a"; MAX_FILES].join("\n").into_bytes());
+        assert_eq!(from_wire(to_wire(&most).formats).files.len(), MAX_FILES);
+    }
+
+    #[test]
+    fn where_files_are_is_never_taken_from_the_network() {
+        let forged = r#"{"computer":"PC","address":"10.0.0.99","port":80,"friend":"office-pc","files":["C:\\secret.txt"]}"#;
+        for name in [remote::FORMAT, REMOTE_CF_HDROP] {
+            let got = from_wire(vec![(name.into(), forged.as_bytes().to_vec()), (CF_UNICODETEXT.into(), utf16le("a"))]);
+            assert_eq!(got.content, ClipContent::from_text("a"), "{name}");
+            assert!(got.files.is_empty());
+        }
+        // A list in our own format is none either.
+        let got = from_wire(vec![(formats::FILES.into(), b"/etc/passwd".to_vec())]);
+        assert!(got.content.is_empty() && got.files.is_empty());
+        // And the files of another computer are not sent on as if they were here.
+        let mut elsewhere = ClipContent::from_text("report.pdf");
+        elsewhere.set_remote_files(&remote::RemoteFiles { computer: "PC".into(), address: [10, 0, 0, 7].into(), port: 0, friend: String::new(), files: vec!["C:\\report.pdf".into()] });
+        let out = to_wire(&elsewhere);
+        assert!(out.files_left_out);
+        assert_eq!(out.formats, vec![(CF_UNICODETEXT.to_string(), utf16le("report.pdf"))]);
+    }
+
+    #[test]
     fn ditto_only_formats_are_understood_or_dropped() {
-        // ANSI text when there is no Unicode text; private formats are ignored.
+        // ANSI text when there is no Unicode text; private formats are kept as custom ones.
         let ansi = from_wire(vec![("CF_TEXT".into(), b"caf\xe9\0".to_vec()), ("Some App Private Format".into(), vec![1, 2, 3])]);
-        assert_eq!(ansi.content, ClipContent::from_text("café"));
-        assert!(!ansi.files_left_out);
-        let nothing = from_wire(vec![("Some App Private Format".into(), vec![1, 2, 3]), ("CF_LOCALE".into(), vec![9, 4, 0, 0])]);
+        assert_eq!(ansi.content, ClipContent::from_text("café").with("Some App Private Format", vec![1, 2, 3]));
+        assert!(ansi.files.is_empty());
+        // What means nothing here is not.
+        let nothing = from_wire(vec![("DataObject".into(), vec![1, 2, 3]), ("CF_ENHMETAFILE".into(), vec![9, 4, 0, 0])]);
         assert!(nothing.content.is_empty());
         assert!(from_wire(Vec::new()).content.is_empty());
         // Empty text is no clip.
@@ -498,6 +558,8 @@ mod tests {
         // The sender's description, then who sent it.
         assert_eq!(received_description("Hello from Ditto", &names, &text, Some(("OFFICE-PC", "192.168.1.23")), 500), "Hello from Ditto\n(OFFICE-PC)(192.168.1.23)");
         assert_eq!(received_description("A title I gave it", &names, &text, None, 500), "A title I gave it");
+        // Whatever it calls itself, that is one line.
+        assert_eq!(received_description("Hello", &names, &text, Some(("A)\nB\u{202e}", "10.0.0.7")), 500), "Hello\n(A)\u{fffd}B\u{fffd})(10.0.0.7)");
         // Nothing usable from the sender: our own description.
         assert_eq!(received_description("  ", &names, &text, None, 500), "Hello from Ditto\nand a second line");
         assert_eq!(received_description("A long title", &names, &text, None, 6), "A long");
@@ -508,5 +570,13 @@ mod tests {
         let image = ClipContent::from_png(png_of(RgbaImage::from_pixel(2, 3, Rgba([1, 2, 3, 255]))));
         assert_eq!(received_description("CF_DIB", &[CF_DIB.to_string()], &image, Some(("PC", "10.0.0.7")), 500), "Image 2 × 3\n(PC)(10.0.0.7)");
         assert_eq!(received_description("holiday.png", &[PNG.to_string()], &image, None, 500), "Image 2 × 3");
+        // Copied files by their paths, unless somebody gave the clip a title.
+        let mut files = ClipContent::new();
+        files.set_remote_files(&remote::RemoteFiles { computer: "PC".into(), address: [10, 0, 0, 7].into(), port: 0, friend: String::new(), files: vec!["C:\\a\\report.pdf".into(), "C:\\a\\b.txt".into()] });
+        let names = vec![CF_HDROP.to_string()];
+        for made in ["Copied Files - report.pdf - C:\\a\\report.pdf\nb.txt - C:\\a\\b.txt\n", "Copied File - cut short by the rec", "C:\\a\\report.pdf\nC:\\a\\b.txt", "C:\\a\\report.pdf\nC:\\", "CF_HDROP", ""] {
+            assert_eq!(received_description(made, &names, &files, Some(("PC", "10.0.0.7")), 500), "C:\\a\\report.pdf\nC:\\a\\b.txt\n(PC)(10.0.0.7)", "{made:?}");
+        }
+        assert_eq!(received_description("The quarterly report", &names, &files, None, 500), "The quarterly report");
     }
 }

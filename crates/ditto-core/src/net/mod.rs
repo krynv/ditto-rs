@@ -8,6 +8,10 @@
 //! * [`wire`]: `CSendInfo`, the fixed-size record that frames the conversation.
 //! * [`session`]: one connection, from either end (`CClient` and `CServer`).
 //! * [`formats`]: Ditto's clipboard formats to and from a [`ClipContent`](crate::ClipContent).
+//! * [`remote`]: a clip of files that are still on the computer it came from.
+//! * [`files`]: fetching those files, and sending ours to somebody who pastes a clip from here.
+//! * [`received`]: the folder fetched files are put in.
+//! * [`sent`]: which clips of copied files were sent to whom.
 //! * [`settings`]: the options of the Friends page.
 //!
 //! The protocol, as Ditto speaks it (Client.cpp, Server.cpp, SendSocket.cpp, RecieveSocket.cpp):
@@ -18,14 +22,14 @@
 //! as one message whose size the `DATA_START` announces. The receiver answers nothing. It
 //! keeps the clips only once `EXIT` has arrived.
 //!
-//! Not built yet: Ditto's transfer of copied files. There a file clip travels as its list of
-//! paths; when it is pasted, the receiver connects back to the sender, sends the clip again
-//! followed by `REQUEST_FILES`, and gets the files in the same framing (`START` with the
-//! number of files, then per file `DATA_START` with its path and size, the bytes unencrypted
-//! in 64 KiB pieces, `DATA_END` with its time stamp and MD5, then `END`). The record types,
-//! `m_respondPort` and `m_md5` that this needs are all in [`wire`] already.
+//! A clip of copied files travels as its list of paths. When it is pasted, the receiver connects
+//! back to the sender and fetches the files in an exchange of its own (see [`files`]).
 
 pub mod crypto;
+pub mod files;
+pub mod received;
+pub mod remote;
+pub mod sent;
 pub mod session;
 pub mod settings;
 pub mod wire;
@@ -59,6 +63,20 @@ pub enum NetError {
     TimedOut,
     #[error("{0}")]
     Protocol(String),
+    #[error("the fetch was cancelled")]
+    Cancelled,
+    #[error("the other computer sent no files: they are folders or no longer there")]
+    NoFiles,
+    /// Ditto: "MD5 Match Error."
+    #[error("a file was damaged on the way")]
+    Damaged,
+    #[error("the files are too large to be copied over the network")]
+    FilesTooLarge,
+    #[error("there is not enough free space for the files")]
+    NoSpace,
+    /// Something went wrong with a file of this computer.
+    #[error("{0}")]
+    Storage(String),
     #[error("could not get random numbers from the system: {0}")]
     Random(String),
     #[error("{0}")]
@@ -76,6 +94,10 @@ impl NetError {
             NetError::Closed => t.t("the connection was closed before the transfer was complete").into(),
             NetError::TimedOut => t.t("the other computer did not answer in time").into(),
             NetError::TooLarge { .. } => t.t("the clip is too large to send").into(),
+            NetError::NoFiles => t.t("the other computer sent no files: they are folders or no longer there").into(),
+            NetError::Damaged => t.t("a file was damaged on the way").into(),
+            NetError::FilesTooLarge => t.t("the files are too large to be copied over the network").into(),
+            NetError::NoSpace => t.t("there is not enough free space for the files").into(),
             other => other.to_string(),
         }
     }

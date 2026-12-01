@@ -35,7 +35,7 @@ mod builtins;
 mod clip;
 mod interp;
 mod lexer;
-mod md5;
+pub(crate) mod md5;
 mod parser;
 mod reference;
 mod regex;

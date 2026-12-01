@@ -23,9 +23,9 @@
 
   /** What the ticked paste scripts add to the end of Special Paste: a separator and one
    *  entry each, or nothing. `run(guid)` pastes through the script. */
-  function pasteItems(settings, run) {
+  function pasteItems(settings, run, keys = () => '') {
     const list = ((settings && settings.scripts && settings.scripts.on_paste) || []).filter((script) => script && script.active);
-    return list.length ? ['-', ...list.map((script) => ({ label: menuLabel(script), action: () => run(script.guid) }))] : [];
+    return list.length ? ['-', ...list.map((script) => ({ label: menuLabel(script), shortcut: keys(`paste_script:${script.guid}`), action: () => run(script.guid) }))] : [];
   }
 
   // ---- the Options page ------------------------------------------------------------------
@@ -610,6 +610,7 @@
       }
       box.append(el('p', 'hint', t('Scripts are written in ChaiScript (chaiscript.com), the language of Ditto\'s own scripts. Scripts made for Ditto run here too, apart from a few seldom used parts of the language. Ditto\'s examples are at github.com/sabrogden/Ditto/wiki/Scripting.')));
       box.append(entries(t('The clip'), reference.clip), entries(t('Format names'), reference.formats));
+      box.append(el('p', 'hint', t('Formats added under "Supported types" go by their own names.')));
 
       box.append(el('h3', null, t('Groups')));
       if (view.groups.length) {

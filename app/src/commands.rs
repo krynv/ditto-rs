@@ -102,6 +102,8 @@ pub struct ClipDetails {
     /// Text recognised in an image clip: `None` = not read (yet), empty = none found.
     image_text: Option<String>,
     files: Vec<String>,
+    /// Where the files are, when they are on another computer.
+    remote_files: Option<crate::remote_files::Origin>,
     formats: Vec<FormatInfo>,
 }
 
@@ -130,7 +132,8 @@ pub fn clip_details(app: AppHandle, id: i64) -> CmdResult<ClipDetails> {
         image: content.png().map(|p| data_url("image/png", p)),
         image_size: content.png().and_then(png_dimensions),
         image_text: store.image_text(id).map_err(err)?,
-        files: content.files(),
+        files: content.listed_files(),
+        remote_files: crate::remote_files::origin(&content),
         formats: content.formats().iter().map(|f| FormatInfo { name: f.name.clone(), size: f.data.len() }).collect(),
         summary,
     })

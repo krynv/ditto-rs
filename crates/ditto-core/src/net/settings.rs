@@ -74,6 +74,10 @@ pub struct NetworkSettings {
     /// Say so when a clip arrives that was sent by hand
     /// (Ditto `ShowMsgWhenReceivingManualSentClip` = TRUE).
     pub show_received_message: bool,
+    /// "Remote Files": copied files are fetched from the address their clip came from ("Request
+    /// using IP Address") and not from the computer by its name ("Request using Host Name",
+    /// Ditto `RequestFilesUsingIP` = FALSE).
+    pub request_files_using_ip: bool,
 }
 
 impl Default for NetworkSettings {
@@ -90,6 +94,7 @@ impl Default for NetworkSettings {
             log_send_receive: false,
             append_sender_to_description: true,
             show_received_message: true,
+            request_files_using_ip: false,
         }
     }
 }
@@ -142,6 +147,19 @@ impl NetworkSettings {
     /// The friends that get every copy ("Send All Copies").
     pub fn send_all_friends(&self) -> impl Iterator<Item = &Friend> {
         self.friends.iter().take(MAX_FRIENDS).filter(|f| f.send_all && !f.address.trim().is_empty())
+    }
+
+    /// The addresses of the computers the user has named: the friends, and the names kept from
+    /// "Prompt For Name". Copied files are only exchanged with them.
+    pub fn named(&self) -> impl Iterator<Item = &str> {
+        let friends = self.friends.iter().take(MAX_FRIENDS).map(|f| f.address.trim());
+        let custom = self.custom_friends.iter().take(MAX_CUSTOM_FRIENDS).map(|c| c.name.trim());
+        friends.chain(custom).filter(|address| !address.is_empty())
+    }
+
+    /// Whether the user has named a computer by this address.
+    pub fn names(&self, address: &str) -> bool {
+        self.named().any(|named| named.eq_ignore_ascii_case(address.trim()))
     }
 
     /// Whether a clip from this sender also goes on the clipboard (`CServer::OnStart`): its
@@ -235,6 +253,22 @@ mod tests {
         assert!(!s.log_send_receive);
         assert!(s.append_sender_to_description);
         assert!(s.show_received_message);
+        assert!(!s.request_files_using_ip, "\"Request using Host Name\"");
+    }
+
+    #[test]
+    fn the_computers_the_user_has_named() {
+        let mut s = NetworkSettings::default();
+        assert_eq!(s.named().count(), 0);
+        assert!(!s.names("") && !s.names("office-pc"));
+        s.friends = vec![friend(" office-pc ", true), friend("", true), friend("10.0.0.7:5000", false)];
+        s.custom_friends = vec![CustomFriend { name: "laptop.local".into(), description: String::new() }, CustomFriend::default()];
+        assert_eq!(s.named().collect::<Vec<_>>(), vec!["office-pc", "10.0.0.7:5000", "laptop.local"]);
+        assert!(s.names("OFFICE-PC") && s.names(" 10.0.0.7:5000 ") && s.names("laptop.local"));
+        assert!(!s.names("10.0.0.7") && !s.names("office") && !s.names(""));
+        // A sixteenth row of the friends list names nobody.
+        s.friends = (0..40).map(|i| friend(&format!("pc-{i}"), true)).collect();
+        assert!(s.names("pc-14") && !s.names("pc-15"));
     }
 
     #[test]

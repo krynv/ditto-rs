@@ -16,6 +16,7 @@
 //! | `CF_DIB`                            | `png`           | size: the picture as a 32-bit bitmap; MD5: the PNG file        |
 //! | `CF_HDROP`                          | `files`         | a `DROPFILES` block with the paths in UTF-16                   |
 //! | `text`, `html`, `rtf`, `png`, `files` | themselves    | exactly what Ditto-RS stores                                   |
+//! | any other                           | the custom format of that name | its bytes, as they were on the clipboard        |
 //!
 //! Windows keeps text twice, as `CF_TEXT` and `CF_UNICODETEXT`, and Ditto's scripts can tell
 //! the two apart: `RemoveFormat("CF_TEXT")` leaves the Unicode text, `SetAsciiString` leaves
@@ -36,6 +37,7 @@ use super::interp::{Eval, Interp, eval_fault, limit_fault};
 use super::md5::Md5;
 use super::value::{self, Num, Text, Val, Value};
 use super::{regex, strftime};
+use crate::custom_formats;
 use crate::model::{ClipContent, formats, png_dimensions};
 use crate::text::cp1252_char;
 
@@ -100,6 +102,8 @@ enum Target {
     Other(usize),
     Dib,
     Hdrop,
+    /// A custom format, by its place among the clip's formats.
+    Custom(usize),
     Unknown,
 }
 
@@ -179,7 +183,7 @@ impl ScriptClip {
     }
 
     /// The Windows names the clip answers to, for showing what a script left of it.
-    pub fn format_names(&self) -> Vec<&'static str> {
+    pub fn format_names(&self) -> Vec<&str> {
         let mut names = Vec::new();
         if self.content.has(formats::TEXT) {
             if self.unicode_text {
@@ -194,6 +198,7 @@ impl ScriptClip {
                 names.push(windows);
             }
         }
+        names.extend(custom_formats::of(&self.content).map(|format| format.name.as_str()));
         names
     }
 
@@ -202,6 +207,9 @@ impl ScriptClip {
             if changes.removed[index] {
                 self.content.remove(name);
             }
+        }
+        for name in &changes.removed_custom {
+            self.content.remove(name);
         }
         match changes.text {
             Some(Some(text)) => self.content.set(formats::TEXT, text.into_bytes()),
@@ -228,6 +236,8 @@ pub(crate) struct Changes {
     ansi: bool,
     unicode: bool,
     removed: [bool; 4],
+    /// The names of the custom formats that were removed.
+    removed_custom: Vec<String>,
     description: Option<String>,
     group_id: Option<i64>,
     sticky: Option<StickyRequest>,
@@ -241,6 +251,8 @@ pub(crate) struct Work<'a> {
     ansi: bool,
     unicode: bool,
     removed: [bool; 4],
+    /// The custom formats that were removed, by their place among the clip's formats.
+    removed_custom: Vec<usize>,
     description: Cow<'a, str>,
     group_id: Option<i64>,
     sticky: Option<StickyRequest>,
@@ -254,6 +266,7 @@ impl<'a> Work<'a> {
             ansi: base.ansi_text,
             unicode: base.unicode_text,
             removed: [false; 4],
+            removed_custom: Vec::new(),
             description: Cow::Borrowed(&base.description),
             group_id: base.group_id,
             sticky: base.sticky,
@@ -271,7 +284,20 @@ impl<'a> Work<'a> {
             Cow::Owned(description) => Some(description),
             Cow::Borrowed(_) => None,
         };
-        Changes { text, ansi: self.ansi, unicode: self.unicode, removed: self.removed, description, group_id: self.group_id, sticky: self.sticky }
+        let formats = self.base.content.formats();
+        let removed_custom = self.removed_custom.iter().map(|&place| formats[place].name.clone()).collect();
+        Changes { text, ansi: self.ansi, unicode: self.unicode, removed: self.removed, removed_custom, description, group_id: self.group_id, sticky: self.sticky }
+    }
+
+    /// What a script means by a format name, for this clip.
+    fn target(&self, name: &str) -> Target {
+        match target(name) {
+            Target::Unknown => {
+                let found = custom_formats::find(&self.base.content, name);
+                found.and_then(|found| self.base.content.formats().iter().position(|format| format.name == found.name)).map_or(Target::Unknown, Target::Custom)
+            }
+            known => known,
+        }
     }
 
     fn other(&self, index: usize) -> Option<&'a [u8]> {
@@ -292,6 +318,8 @@ impl<'a> Work<'a> {
     /// Ditto's `SetAsciiString`: every format goes, and the clip is this text as `CF_TEXT`.
     fn set_ascii(&mut self, text: String) {
         self.removed = [true; 4];
+        let formats = self.base.content.formats();
+        self.removed_custom = (0..formats.len()).filter(|&place| !formats::ALL.contains(&formats[place].name.as_str())).collect();
         self.text = Some(Cow::Owned(text));
         self.ansi = true;
         self.unicode = false;
@@ -305,6 +333,7 @@ impl<'a> Work<'a> {
             Target::Other(index) => self.other(index).is_some(),
             Target::Dib => self.other(2).is_some(),
             Target::Hdrop => self.other(3).is_some(),
+            Target::Custom(place) => !self.removed_custom.contains(&place),
             Target::Unknown => false,
         }
     }
@@ -320,6 +349,7 @@ impl<'a> Work<'a> {
             Target::Other(index) => self.removed[index] = true,
             Target::Dib => self.removed[2] = true,
             Target::Hdrop => self.removed[3] = true,
+            Target::Custom(place) => self.removed_custom.push(place),
             Target::Unknown => {}
         }
         if !self.ansi && !self.unicode {
@@ -372,6 +402,7 @@ impl<'a> Work<'a> {
                 }
                 buffer.extend_from_slice(&[0, 0]);
             }
+            Target::Custom(place) => sink(&self.base.content.formats()[place].data),
             Target::Unknown => {}
         }
         if !buffer.is_empty() {
@@ -490,9 +521,9 @@ pub(crate) fn call(it: &mut Interp<'_>, name: &str, args: &[Val], pos: Pos) -> E
             it.clip.set_ascii(texts.into_iter().next().unwrap_or_default());
             Val::void()
         }
-        ("GetClipSize", 1) => Val::Temp(Value::Num(Num::ULong(it.clip.size(target(&texts[0]))))),
+        ("GetClipSize", 1) => Val::Temp(Value::Num(Num::ULong(it.clip.size(it.clip.target(&texts[0]))))),
         ("GetClipMD5", 1) => {
-            let which = target(&texts[0]);
+            let which = it.clip.target(&texts[0]);
             it.work(pos, usize::try_from(it.clip.size(which)).unwrap_or(usize::MAX))?;
             let hash = it.clip.md5(which);
             text_value(it, pos, &hash)?
@@ -517,8 +548,11 @@ pub(crate) fn call(it: &mut Interp<'_>, name: &str, args: &[Val], pos: Pos) -> E
             it.clip.sticky = Some(StickyRequest::ReplaceTop);
             Val::void()
         }
-        ("FormatExists", 1) => flag(it.clip.exists(target(&texts[0])))?,
-        ("RemoveFormat", 1) => flag(it.clip.remove(target(&texts[0])))?,
+        ("FormatExists", 1) => flag(it.clip.exists(it.clip.target(&texts[0])))?,
+        ("RemoveFormat", 1) => {
+            let which = it.clip.target(&texts[0]);
+            flag(it.clip.remove(which))?
+        }
         ("SetParentId", 1) => {
             let Value::Num(number) = &*rest[0].get() else { return Err(wrong()) };
             let id = number.to_i64();

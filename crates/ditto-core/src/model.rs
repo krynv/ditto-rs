@@ -157,12 +157,20 @@ impl ClipContent {
     }
 
     pub fn set_files(&mut self, files: &[String]) {
-        let joined = files.iter().map(|f| f.trim()).filter(|f| !f.is_empty()).collect::<Vec<_>>().join("\n");
+        // A line for each path: one with a line break in it would be read back as two others.
+        let joined = files.iter().map(|f| f.trim()).filter(|f| !f.is_empty() && !f.contains(['\n', '\r'])).collect::<Vec<_>>().join("\n");
         if joined.is_empty() {
             self.remove(formats::FILES);
         } else {
             self.set(formats::FILES, joined.into_bytes());
         }
+    }
+
+    /// The files this clip stands for, for showing: those of this computer, or those that are
+    /// still on the computer the clip came from (`crate::net::remote`).
+    pub fn listed_files(&self) -> Vec<String> {
+        let files = self.files();
+        if files.is_empty() { self.remote_files().map(|remote| remote.lines()).unwrap_or_default() } else { files }
     }
 
     /// True when there is nothing worth saving.
@@ -175,7 +183,7 @@ impl ClipContent {
     }
 
     pub fn kind(&self) -> ClipKind {
-        if !self.files().is_empty() {
+        if !self.files().is_empty() || self.remote_files().is_some() {
             ClipKind::Files
         } else if self.text().is_some_and(|t| !t.trim().is_empty()) {
             ClipKind::Text
@@ -205,7 +213,7 @@ impl ClipContent {
         if let Some(t) = self.text() {
             return Some(t.to_string());
         }
-        let files = self.files();
+        let files = self.listed_files();
         if !files.is_empty() {
             return Some(files.join("\n"));
         }
@@ -227,7 +235,7 @@ impl ClipContent {
     pub fn description(&self, max_chars: usize) -> String {
         let max_chars = max_chars.max(1);
         match self.kind() {
-            ClipKind::Files => text::truncate_chars(&self.files().join("\n"), max_chars).to_string(),
+            ClipKind::Files => text::truncate_chars(&self.listed_files().join("\n"), max_chars).to_string(),
             ClipKind::Image => match self.png().and_then(png_dimensions) {
                 Some((w, h)) => format!("Image {w} × {h}"),
                 None => "Image".to_string(),
@@ -236,7 +244,7 @@ impl ClipContent {
                 let t = self.plain_text().unwrap_or_default();
                 text::truncate_chars(&t, max_chars).to_string()
             }
-            ClipKind::Other => self.format_names().join(", "),
+            ClipKind::Other => text::truncate_chars(&crate::custom_formats::description(self), max_chars).to_string(),
         }
     }
 }
@@ -309,6 +317,13 @@ pub(crate) mod tests {
         // Moving bytes between formats must change the hash.
         let d = ClipContent::new().with(formats::TEXT, b"xy".to_vec()).with(formats::HTML, b"".to_vec());
         assert_ne!(a.content_hash(), d.content_hash());
+    }
+
+    #[test]
+    fn a_path_with_a_line_break_is_not_taken_for_two() {
+        let files = ClipContent::from_files(&["/tmp/a\n/etc/passwd".into(), "/tmp/b.txt\r\n".into(), "/tmp/c\r\n/etc/hosts".into()]);
+        assert_eq!(files.files(), vec!["/tmp/b.txt"]);
+        assert!(ClipContent::from_files(&["/tmp/a\n/etc/passwd".into()]).is_empty());
     }
 
     #[test]
