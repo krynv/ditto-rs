@@ -84,11 +84,23 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
   "never auto delete" and *quick-paste text* to find a clip by a short name.
 - **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
   its own global hotkey or paste the clipboard as plain text.
+- **Your own shortcuts**: give more than a hundred commands of the window the keys you like, also
+  two keys pressed one after the other. *Options → Keyboard* says when two of them clash.
 - **Send To your other computers**: add them as friends in *Options → Friends*, then use
   *Send To* in a clip's menu or tick *Send All Copies* to pass every copy on as it is made. It is
   made for Windows, macOS and Linux in any mix. Ditto-RS speaks Ditto's own network protocol
   and encryption, so the original Ditto on Windows can be a friend too. Receiving is off until you
   switch it on and there is no built-in password.
+- **Copied files on your other computers**: send a clip of copied files and only their list
+  travels. The files themselves are fetched when the clip is pasted and only by computers you
+  have sent it to. Between two Ditto-RS they travel encrypted. To and from Ditto they do not,
+  because that is how Ditto sends them. Fetched files are deleted after an hour (those of the last
+  paste after a day) and when Ditto-RS closes.
+- **Import and export**: *Export Clip(s)* writes the selected clips to a file and *Import Clip(s)*
+  reads them back. The files are Ditto's own `.dto` files, so clips go from one program to the other.
+- **Custom formats**: programs put more on the clipboard than text and pictures, such as the cells
+  of a spreadsheet with their formulas. Add a format in *Options → General* and it is saved and
+  pasted with the clip.
 - **Copy buffers**: five extra clipboards, each with its own Copy, Cut and Paste hotkey. Copy into
   buffer 2 in one app and paste it in another: the normal clipboard is left as it was.
 - **Compare two clips**: select two text clips and choose *Compare* to see them side by side with
@@ -141,7 +153,8 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 | <kbd>Del</kbd> | Delete the selected clip(s) |
 | <kbd>Esc</kbd> | Clear the search, then close |
 
-On macOS, <kbd>⌘</kbd> works wherever <kbd>Ctrl</kbd> is listed. Right-click a clip for everything
+These are the keys it comes with. Most of them can be changed in *Options → Keyboard*. On macOS,
+<kbd>⌘</kbd> works wherever <kbd>Ctrl</kbd> is listed. Right-click a clip for everything
 else: Special Paste, Compare, View as QRCode, Send To, clip order, sticky clips, groups and quick
 properties.
 
@@ -176,7 +189,8 @@ ditto-rs --options           open the options window
 ditto-rs --quit              stop the running instance
 ditto-rs --zoom 150          set the interface size (50 to 300; 100 is normal)
 ditto-rs --list [N] [TEXT]   print recent clips, optionally filtered
-ditto-rs --import Ditto.db   import a Ditto database
+ditto-rs --import FILE       import a Ditto database (Ditto.db) or exported clips (.dto)
+ditto-rs clips.dto           put the clips of an exported file on the clipboard
 ditto-rs --ocr image.png     print the text found in an image (what search sees)
 ditto-rs --paths             print where data is stored
 ```
@@ -219,8 +233,7 @@ site/                  the website; its live demo runs the files in ui/ (tools/b
 
 ## Roadmap
 
-Copied files over the network (Ditto's remote files), import and export of single clips, custom
-clipboard formats, shortcuts you can reassign inside the window and notarised macOS builds. Contributions are welcome!
+Notarised macOS builds. Contributions are welcome!
 
 ## Credits & licence
 
