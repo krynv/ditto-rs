@@ -372,7 +372,7 @@ kbd {
 .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
 .tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 10.5 * var(--row) + 2 * var(--rule)); }
 .tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + var(--order-y) + var(--pad) + 4.5 * var(--row) + var(--rule)); }
-.tour-stage[data-menu="8"] .tour-pointer { --x: 64cqw; --y: 94cqw; }
+.tour-stage[data-menu="8"] .tour-pointer { --x: 82cqw; --y: 23cqw; }
 /* The pointer away from the menus, each place measured in the interface: 9 on the Text in
    Image tab, 10 and 11 at the start and the end of the line it selects, 12 on the first clip
    of a group, 13 on the box that takes a hotkey. (8 is the clip that gets the hotkey.) */

@@ -180,7 +180,7 @@
     show_thumbnails: true, find_as_you_type: true, prompt_on_delete: true, show_grouped_in_main: true,
     paste_after_selection: true, multi_paste_separator: '[LF]', multi_paste_reverse: true, keep_open_on_blur: false,
     theme: params.get('theme') || 'system', font_size: 13, ui_zoom: 100, window_width: 420, window_height: 520,
-    last_position: null, search_mode: 'wildcard', search_scopes: { description: true, full_text: false, quick_paste: false },
+    last_position: null, search_mode: 'contains', search_scopes: { description: true, full_text: false, quick_paste: false },
     paste_delay_ms: 120, language: params.get('lang') || 'en',
     network: {
       friends: [], custom_friends: [], receive: false, port: 23443, bind_address: '*', password: '', extra_passwords: '',

@@ -70,8 +70,9 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 
 - **Everything you copy, kept**: plain text, HTML, RTF, images (with thumbnails) and file lists,
   stored locally in SQLite. Copy something again and it simply jumps back to the top.
-- **Find as you type**: words are ANDed, with `OR`, `NOT`, `"exact phrases"`, `*` wildcards,
-  regular expressions and the `/f` (full text) or `/q` (quick-paste text) prefixes.
+- **Find as you type**: the list narrows to the clips that contain your text. Press **Contains** at
+  the bottom right for wildcards (words are ANDed, with `OR`, `NOT`, `"exact phrases"` and `*`) or
+  regular expressions. `/f` adds the full text and `/q` the quick-paste text.
 - **Find images by the text in them**: screenshots and other image clips are read on your
   computer (OCR), so typing a word that appears in a picture finds it. Ditto can't do this.
 - **Paste where you were**: focus goes back to the previous app and the paste keystroke is sent
@@ -79,7 +80,8 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - **Special Paste**: UPPER / lower / Capitalise / Sentence / Invert case, trim, CamelCase,
   ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycaemia, Posixify
   paths and combine several images side by side or stacked.
-- **Multi-paste**: select several clips and paste them together (your separator, oldest first).
+- **Multi-paste**: select several clips and paste them together (your separator, oldest first,
+  with their formatting).
 - **Organise**: sticky clips pinned to the top, groups and sub-groups, manual ordering, titles,
   "never auto delete" and *quick-paste text* to find a clip by a short name.
 - **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
