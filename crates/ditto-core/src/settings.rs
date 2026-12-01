@@ -28,8 +28,8 @@ impl Default for CaptureFormats {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PopupPosition {
-    /// Ditto's default is "At Caret" (`window.at_caret`). The text caret cannot be found
-    /// everywhere, so the mouse cursor is our default.
+    /// Ditto's default is "At Caret" (`window.at_caret`, see [`Settings::fresh`]). The text caret
+    /// cannot be found everywhere, so this is what there is beside it.
     #[default]
     AtCursor,
     AtPreviousPosition,
@@ -262,12 +262,21 @@ impl Settings {
                     Settings::default()
                 }
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::fresh(),
             Err(e) => {
                 log::warn!("cannot read settings file {}: {e}", path.display());
                 Settings::default()
             }
         }
+    }
+
+    /// What a new user begins with, and what "Reset to Defaults" leads back to. Ditto's window opens
+    /// at the text caret, where a system can tell where that is. For those who have had Ditto-RS
+    /// longer than that it goes on opening where it did.
+    pub fn fresh() -> Settings {
+        let mut settings = Settings::default();
+        settings.window.at_caret = cfg!(any(target_os = "windows", target_os = "macos"));
+        settings
     }
 
     /// Save atomically (write a temp file, then rename over the old one).
@@ -392,7 +401,11 @@ mod tests {
     fn roundtrip_and_partial_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
-        assert_eq!(Settings::load(&path), Settings::default());
+        // A new user's window opens at the caret. An older file says nothing of that, and then it does not.
+        assert!(Settings::load(&path) == Settings::fresh());
+        std::fs::write(&path, r#"{"popup_position": "at_cursor"}"#).unwrap();
+        assert!(Settings::load(&path) == Settings::default() && !Settings::load(&path).window.at_caret);
+        assert_eq!(Settings::fresh().window.at_caret, !cfg!(target_os = "linux"));
         let mut s = Settings { max_entries: 42, ..Settings::default() };
         s.position_hotkeys[3] = "Ctrl+Alt+4".into();
         s.save(&path).unwrap();

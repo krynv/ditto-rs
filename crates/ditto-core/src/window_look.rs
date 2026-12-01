@@ -7,9 +7,8 @@
 //! it when it is rolled up.
 //!
 //! Most defaults are Ditto's. Where Ditto's would change how Ditto-RS has always looked, the
-//! default is what it looked like: the caption is at the top, the window opens at the mouse, the
-//! numbers of the first ten clips are 11 pixels high, the scroll bar is there all the time and no
-//! colours are drawn beside the clips that name one.
+//! default is what it looked like: the caption is at the top, the numbers of the first ten clips are
+//! 11 pixels high and the scroll bar is there all the time.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -122,7 +121,7 @@ impl Default for WindowSettings {
             at_caret: false,
             centre_below: false,
             ensure_visible: true,
-            draw_swatches: false,
+            draw_swatches: true,
             always_show_scroll_bar: true,
             modern_scroll_bar: true,
             first_ten_start: 1,
@@ -324,7 +323,8 @@ mod tests {
         assert_eq!((w.show_in_taskbar, w.hide_taskbar_icon_on_close, w.theme.as_str()), (false, true, ""));
         assert_eq!(w.caption_double_click, CaptionDoubleClick::AlwaysOnTop);
         // Not Ditto's: these would change the look of the window.
-        assert_eq!((w.caption, w.at_caret, w.draw_swatches, w.always_show_scroll_bar, w.first_ten_font_size), (CaptionSide::Top, false, false, true, 11));
+        assert_eq!((w.caption, w.at_caret, w.always_show_scroll_bar, w.first_ten_font_size), (CaptionSide::Top, false, true, 11));
+        assert!(w.draw_swatches);
         assert_eq!(Settings::default().window, w);
         assert_eq!(w.opacity(), 255);
     }

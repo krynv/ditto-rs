@@ -1,6 +1,6 @@
 {
   "about": "The languages of Ditto-RS, with how many of its strings each one translates. Written by tools/i18n_convert.py: do not edit by hand.",
-  "strings": 1161,
+  "strings": 1163,
   "languages": [
     {"code": "bg", "name": "Български", "english_name": "Bulgarian", "direction": "ltr", "translators": "Стоян Димитров", "translated": 111, "machine": 876},
     {"code": "zh-Hans", "name": "简体中文", "english_name": "Chinese (Simplified)", "direction": "ltr", "translators": "iYoung, wevsty, n78, xbeta, EX-XD", "translated": 322, "machine": 722},
@@ -9,7 +9,7 @@
     {"code": "cs", "name": "Čeština", "english_name": "Czech", "direction": "ltr", "translators": "Yarca", "translated": 165, "machine": 837},
     {"code": "da", "name": "Dansk", "english_name": "Danish", "direction": "ltr", "translators": "Carsten Bo Svitzer", "translated": 103, "machine": 881},
     {"code": "nl", "name": "Nederlands", "english_name": "Dutch", "direction": "ltr", "translators": "RainrooM", "translated": 253, "machine": 752},
-    {"code": "en", "name": "English", "english_name": "English", "direction": "ltr", "translated": 1161},
+    {"code": "en", "name": "English", "english_name": "English", "direction": "ltr", "translated": 1163},
     {"code": "fi", "name": "Suomi", "english_name": "Finnish", "direction": "ltr", "translators": "Sami Kuusisto", "translated": 200, "machine": 805},
     {"code": "fr", "name": "Français", "english_name": "French", "direction": "ltr", "translators": "Traduction originale de Alain AUPEIX (version 1), mise a jour, corrigee et completee par Simon PORTE et Largo", "translated": 293, "machine": 740},
     {"code": "de", "name": "Deutsch", "english_name": "German", "direction": "ltr", "translators": "Dick Schiferli", "translated": 311, "machine": 731},

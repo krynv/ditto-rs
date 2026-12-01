@@ -500,7 +500,7 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
 pub fn reset_settings(app: AppHandle) -> CmdResult<SaveSettingsResult> {
     // The scripts are the user's own work, not an option: a reset leaves them alone.
     let scripts = state(&app).settings().scripts;
-    save_settings(app, Settings { scripts, ..Settings::default() })
+    save_settings(app, Settings { scripts, ..Settings::fresh() })
 }
 
 // ---- app / database -----------------------------------------------------------------
