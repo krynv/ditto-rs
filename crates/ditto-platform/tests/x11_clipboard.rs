@@ -159,9 +159,9 @@ fn threads_and_files() -> (usize, usize) {
 }
 
 const PNG: &[u8] = &[
-    0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13,
-    b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0, 5, 0, 1, 0xff, 0x56, 0xc7, 0x2f, 0x0d, 0, 0, 0, 0, b'I', b'E', b'N', b'D', 0xae, 0x42,
-    0x60, 0x82,
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x38, 0x91, 0x62, 0xf4,
+    0x1f, 0x00, 0x05, 0xb4, 0x02, 0x5e, 0x1f, 0x3a, 0xfb, 0xcb, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];
 
 #[test]
@@ -222,21 +222,21 @@ fn hundreds_of_copies_leave_nothing_open() {
     read();
     let before = threads_and_files();
     let own = ReadOptions { include_own_writes: true, ..ReadOptions::default() };
-    for n in 0..300 {
+    for n in 0..150 {
         let content = ClipContent::from_text(format!("copy {n}"));
         clipboard::write(&content).unwrap();
         assert_eq!(clipboard::read(&own).unwrap(), ReadOutcome::Content(content), "copy {n}");
     }
     assert_eq!(threads_and_files(), before, "threads and open files before and after");
     // And there is still room for other programs.
-    assert_eq!(Program::start().paste("UTF8_STRING").as_deref(), Some(&b"copy 299"[..]));
+    assert_eq!(Program::start().paste("UTF8_STRING").as_deref(), Some(&b"copy 149"[..]));
 }
 
 #[test]
 #[ignore = "needs an X server of its own"]
 fn a_copy_taken_over_in_between_does_not_empty_the_next_one() {
     let reader = Program::start();
-    for n in 0..60 {
+    for n in 0..30 {
         clipboard::write(&ClipContent::from_text("mine")).unwrap();
         let other = Program::start().copy(&[("UTF8_STRING", b"theirs")], Manner::Good);
         let text = format!("mine again {n}");

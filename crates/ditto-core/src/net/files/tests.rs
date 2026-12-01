@@ -855,8 +855,10 @@ fn file_times_are_windows_file_times() {
     }
     assert_eq!(to_filetime(Some(UNIX_EPOCH)), ((FILETIME_1970 as u32) as i32, (FILETIME_1970 >> 32) as i32));
     assert_eq!(to_filetime(None), (0, 0));
-    // Before Windows counts: there is no such time.
-    assert_eq!(to_filetime(Some(UNIX_EPOCH - Duration::from_secs(86_400 * 366 * 400))), (0, 0));
+    // Before Windows counts: there is no such time. (On Windows it cannot even be said.)
+    if let Some(early) = UNIX_EPOCH.checked_sub(Duration::from_secs(86_400 * 366 * 400)) {
+        assert_eq!(to_filetime(Some(early)), (0, 0));
+    }
     // "Info.m_lParameter1 != 0 && Info.m_lParameter2 != 0"
     for (low, high) in [(0, 0), (0, 5), (5, 0), (-1, -1)] {
         assert_eq!(from_filetime(low, high), None);
