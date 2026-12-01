@@ -143,6 +143,7 @@
     box.setAttribute('role', 'button');
     let current = value || '';
     let recording = false;
+    let used = false; // a recording is over and the field still has the keyboard
     const state = () => (recording ? t('Press a shortcut…') : current ? speak(current) : placeholder || t('Not set'));
     const render = () => {
       box.textContent = '';
@@ -164,15 +165,19 @@
     };
     const stop = () => {
       recording = false;
+      used = true;
       render();
       announce(state());
     };
     const plain = (e) => !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
     box.addEventListener('click', start);
-    box.addEventListener('blur', () => { recording = false; render(); });
+    box.addEventListener('blur', () => { recording = false; used = false; render(); });
     box.addEventListener('keydown', (e) => {
       if (!recording) {
-        // Not for anything around the field: Enter would press the button of a dialog.
+        // After a recording Enter is for the dialog around the field, as it is in Ditto: it saves.
+        // So is Enter with another key at any time.
+        if (e.key === 'Enter' && (used || !plain(e)) && box.closest('.dialog')) return;
+        // Otherwise it is not for anything around the field: it would press the dialog's button.
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); start(); }
         return;
       }

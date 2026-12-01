@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { makePage } from './fake-page.mjs';
 
 /** A field on a page, and what it has been told to keep. */
-function field(value = '', options = {}, { isMac = false } = {}) {
+function field(value = '', options = {}, { isMac = false, inDialog = false } = {}) {
   const page = makePage([], { isMac });
   const kept = [];
   const box = page.Ditto.hotkeyInput(value, (v) => kept.push(v), options);
   const around = [];
   const dialog = page.document.createElement('div');
+  if (inDialog) dialog.className = 'dialog';
   dialog.addEventListener('keydown', (e) => around.push(e.key));
   dialog.append(box);
   page.document.body.append(dialog);
@@ -110,6 +111,68 @@ test('a key for the field is none for the dialog around it', () => {
   f.key('Escape');
   f.key('s', 'ctrl');
   assert.deepEqual(f.around, ['Escape', 's']);
+});
+
+test('in a dialog, Enter after a recording is for the dialog, which saves', () => {
+  const recorded = [
+    ['Ctrl+Alt+KeyA', (f) => f.key('a', 'ctrl', 'alt')], // a shortcut is pressed
+    ['', (f) => f.key('Backspace')], // it is cleared
+    [null, (f) => f.key('Escape')], // it stays as it was
+  ];
+  for (const start of [(f) => f.box.click(), (f) => f.key('Enter'), (f) => f.key(' ')]) {
+    for (const [kept, end] of recorded) {
+      const f = field('F9', {}, { inDialog: true });
+      start(f);
+      end(f);
+      assert.deepEqual(f.around, [], 'none of it is for the dialog');
+      const enter = f.key('Enter');
+      assert.deepEqual(f.around, ['Enter']);
+      assert.deepEqual([f.recording(), enter.prevented], [false, false]);
+      assert.deepEqual(f.kept, kept === null ? [] : [kept], 'and Enter is not recorded');
+    }
+  }
+});
+
+test('in a dialog, Enter starts a recording where there has been none', () => {
+  const f = field('F9', {}, { inDialog: true });
+  f.key('Enter');
+  assert.equal(f.recording(), true);
+  // Nor has there been one when the keyboard comes back to the field.
+  f.key('e', 'ctrl');
+  f.document.body.focus();
+  f.box.focus();
+  f.key('Enter');
+  assert.equal(f.recording(), true);
+  assert.deepEqual(f.around, []);
+  // The space bar and a click start another one at any time.
+  f.key('e', 'ctrl');
+  f.key(' ');
+  assert.equal(f.recording(), true);
+  f.key('e', 'ctrl');
+  f.box.click();
+  assert.equal(f.recording(), true);
+});
+
+test('in a dialog, Enter with another key is for the dialog, unless it is being recorded', () => {
+  for (const mod of ['ctrl', 'meta', 'shift', 'alt']) {
+    const f = field('F9', {}, { inDialog: true });
+    assert.equal(f.key('Enter', mod).prevented, false);
+    assert.equal(f.recording(), false);
+    assert.deepEqual(f.around, ['Enter']);
+    f.box.click();
+    f.key('Enter', mod);
+    assert.equal(f.kept.length, 1);
+    assert.deepEqual(f.around, ['Enter']);
+  }
+});
+
+test('without a dialog around it Enter starts another recording', () => {
+  const f = field('F9');
+  f.key('Enter');
+  f.key('e', 'ctrl');
+  f.key('Enter');
+  assert.equal(f.recording(), true);
+  assert.deepEqual(f.around, []);
 });
 
 test('a field can be given a name, which says what is in it', () => {
