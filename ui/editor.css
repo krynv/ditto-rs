@@ -47,7 +47,8 @@
 
 .editor textarea.nowrap { white-space: pre; overflow-x: auto; }
 
-/* A formatted clip being edited: on paper, whatever the theme, so that its colours can be read. */
+/* A formatted clip being edited: on paper, so that its colours can be read. In the dark theme the
+   paper and all that is on it is turned round (see the end), which changes nothing that is saved. */
 .rich-edit {
   flex: 1;
   min-height: 120px;
@@ -71,3 +72,14 @@
 .rich-edit:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .rich-edit ul, .rich-edit ol { margin: 0; padding-inline-start: 24px; }
 .rich-edit a { color: #3a37b0; }
+/* A small window has room for the buttons too. */
+.editor textarea { min-height: 80px; }
+
+/* The dark theme: black on white becomes light on dark and every other colour keeps its hue. The
+   colours here are the theme's own, turned round as well. */
+:root[data-theme="dark"] .rich-edit { filter: invert(1) hue-rotate(180deg); border-color: #c5c7cf; background: #e0e1e6; color: #16171b; }
+:root[data-theme="dark"] .rich-edit:focus-visible { border-color: #6664d1; box-shadow: 0 0 0 3px rgba(102, 100, 209, 0.16); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .rich-edit { filter: invert(1) hue-rotate(180deg); border-color: #c5c7cf; background: #e0e1e6; color: #16171b; }
+  :root[data-theme="system"] .rich-edit:focus-visible { border-color: #6664d1; box-shadow: 0 0 0 3px rgba(102, 100, 209, 0.16); }
+}
