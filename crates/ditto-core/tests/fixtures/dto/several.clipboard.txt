@@ -1,0 +1,4 @@
+clipboard
+format	CF_TEXT	49	98168643
+format	CF_UNICODETEXT	121	9bf1ec90
+text	the bottom\r\nof the list\r\nno description\r\nthe top of the list

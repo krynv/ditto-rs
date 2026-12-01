@@ -1,0 +1,6 @@
+clipboard
+format	CF_TEXT	14	8068447b
+format	CF_UNICODETEXT	38	883656b0
+format	Rich Text Format	35	0f5f0e26
+format	HTML Format	206	c1e47a5b
+text	It's bold - é ✓ 😀

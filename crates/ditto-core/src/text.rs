@@ -142,7 +142,8 @@ pub fn html_to_text(html: &str) -> String {
             continue;
         }
         if c == '&' {
-            if let Some(semi) = rest[1..].find(';').filter(|&p| p <= 10) {
+            // Looked for no further than an entity is long, or a text full of "&" takes for ever.
+            if let Some(semi) = rest.as_bytes()[1..].iter().take(11).position(|&b| b == b';') {
                 if let Some(ch) = decode_entity(&rest[1..1 + semi]) {
                     out.push(ch);
                     last_space = ch == ' ';
@@ -218,6 +219,9 @@ pub fn rtf_to_text(rtf: &str) -> String {
         skip: bool,
         uc: usize,
     }
+    // Groups are never nested that deep. Below it they are counted, and share one state.
+    const MAX_DEPTH: usize = 10_000;
+    let mut deeper = 0usize;
     let chars: Vec<char> = rtf.chars().collect();
     let mut out = String::new();
     let mut stack = vec![State { skip: false, uc: 1 }];
@@ -240,13 +244,21 @@ pub fn rtf_to_text(rtf: &str) -> String {
         let c = chars[i];
         match c {
             '{' => {
-                let top = *stack.last().unwrap_or(&State { skip: false, uc: 1 });
-                stack.push(top);
+                if stack.len() < MAX_DEPTH {
+                    let top = *stack.last().unwrap_or(&State { skip: false, uc: 1 });
+                    stack.push(top);
+                } else {
+                    deeper += 1;
+                }
                 pending_skip = 0;
                 i += 1;
             }
             '}' => {
-                stack.pop();
+                if deeper > 0 {
+                    deeper -= 1;
+                } else {
+                    stack.pop();
+                }
                 if stack.is_empty() {
                     stack.push(State { skip: false, uc: 1 });
                 }
@@ -407,6 +419,32 @@ mod tests {
         // Built with concat! so the RTF unicode escape stays a literal backslash-u sequence.
         let rtf = concat!(r"{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}{\colortbl;\red0\green0\blue0;}\f0 Hello \b world\b0\par Caf\'e9 \", "u8364?", r"\par}");
         assert_eq!(rtf_to_text(rtf), "Hello world\nCafé €");
+    }
+
+    /// Text from a file or from the network can be anything. Converting it takes time and memory
+    /// in proportion to its length, not to the square of it.
+    #[test]
+    fn text_made_to_keep_the_conversions_busy() {
+        const LEN: usize = 1 << 20;
+        let started = std::time::Instant::now();
+        assert_eq!(html_to_text(&"&".repeat(LEN)).len(), LEN);
+        assert_eq!(html_to_text(&format!("{};", "&".repeat(LEN))).len(), LEN + 1);
+        // An entity is one of up to ten characters, as before.
+        assert_eq!(html_to_text("a &lt; b &amp;&#233; &unknown; &#x00001f600; &euro"), "a < b &é &unknown; &#x00001f600; &euro");
+        assert_eq!(html_to_text("&#x001f600;&é;"), "😀&é;");
+        for unit in ["<", "<a", "<!--", "</", "<script>", "<pre>", "</p>", " ", "&amp", "&#", "<td"] {
+            html_to_text(&unit.repeat(LEN / unit.len()));
+        }
+        for unit in ["{", "}", r"\", r"\'", r"\u", r"\uc9", r"\par", r"{\*", r"\u-1 ", "a"] {
+            rtf_to_text(&unit.repeat(LEN / unit.len()));
+        }
+        assert_eq!(rtf_to_text(&format!("{}x", "{".repeat(LEN))), "x");
+        assert_eq!(rtf_to_text(&format!(r"{}{{\*\hidden a}}b{}c{{\*\hidden d}}", "{".repeat(50_000), "}".repeat(50_000))), "c");
+        // How many characters follow a Unicode character for programs that cannot show it is for
+        // the text to say, whatever it says.
+        assert_eq!(rtf_to_text(concat!(r"{\rtf1\", "uc99999999999 ", r"\", "u233 abc")), "é");
+        assert_eq!(rtf_to_text(concat!(r"{\rtf1\uc-5 \", "u233 abc}")), "éabc");
+        assert!(started.elapsed() < std::time::Duration::from_secs(30), "{:?}", started.elapsed());
     }
 
     #[test]

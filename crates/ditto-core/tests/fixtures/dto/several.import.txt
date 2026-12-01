@@ -1,0 +1,16 @@
+clip	the bottom
+format	CF_UNICODETEXT	48	7be1f222
+clip	
+format	CF_UNICODETEXT	30	0cb2b09d
+clip	ANSI and nothing else
+format	CF_TEXT	28	9b49d284
+clip	only for one program
+format	Some App Private Format	3	55bc801d
+clip	Copied Files - a.txt - C:\\a.txt\nb c.txt - C:\\dir\\b c.txt\n
+format	CF_HDROP	70	f67004cc
+clip	CF_DIB
+format	CF_DIB	460	c23fd634
+clip	the top of the list
+format	CF_UNICODETEXT	40	96b73c5b
+format	CF_TEXT	20	5f241d07
+format	CF_LOCALE	4	5b45384a
