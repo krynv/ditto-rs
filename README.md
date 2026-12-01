@@ -138,25 +138,45 @@ More than a hundred commands take the keys you like.
   stored locally in SQLite. Copy something again and it simply jumps back to the top.
 - **Find as you type**: the list narrows to the clips that contain your text. Press **Contains** at
   the bottom right for wildcards (words are ANDed, with `OR`, `NOT`, `"exact phrases"` and `*`) or
-  regular expressions. `/f` adds the full text and `/q` the quick-paste text.
+  regular expressions. `/f` adds the full text and `/q` the quick-paste text. What you look for is
+  marked in the list. **Ctrl/⌘ + Down** lists your past searches and *Go to Entry* leads from a
+  search to the clip's place among all others.
 - **Find images by the text in them**: screenshots and other image clips are read on your
   computer (OCR), so typing a word that appears in a picture finds it. Ditto can't do this.
 - **Paste where you were**: focus goes back to the previous app and the paste keystroke is sent
   for you. **Shift + Enter** pastes plain text. A small bar marks the clips you have pasted.
+  Programs that paste with other keys can have their own in *Options → Keyboard*.
 - **Special Paste**: UPPER / lower / Capitalise / Sentence / Invert case, trim, CamelCase,
   ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycaemia, Posixify
-  paths and combine several images side by side or stacked.
+  paths and combine several images side by side or stacked. *Paste as Image* pastes the picture
+  that a path leads to and *Paste new Guid* a fresh GUID.
 - **Multi-paste**: select several clips and paste them together (your separator, oldest first,
   with their formatting).
 - **Edit your clips**: **F2** opens a clip in an editor with a toolbar for fonts, sizes, colours,
   bold, italic, alignment, indents and bullets. A formatted clip keeps its formatting and a plain
-  one stays plain until you format it.
+  one stays plain until you format it. Several clips open in tabs. If you would rather use your own
+  programs for text, RTF or pictures, name them in the options.
+- **See all of a clip**: **F3** opens it in a window beside the list: its text, the picture, RTF and
+  HTML as they look and everything there is to know about it. It follows you through the list.
+- **Drag clips out**: pull a clip from the list into another program. Where only files are taken,
+  a text becomes a text file and an image a picture file.
 - **Organise**: sticky clips pinned to the top, groups and sub-groups, manual ordering, titles,
-  "never auto delete" and *quick-paste text* to find a clip by a short name.
-- **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip
-  its own global hotkey or paste the clipboard as plain text.
-- **Your own shortcuts**: give more than a hundred commands of the window the keys you like, also
-  two keys pressed one after the other. *Options → Keyboard* says when two of them clash.
+  "never auto delete" and *quick-paste text* to find a clip by a short name. *Show Starred Clips*
+  lists those that are never deleted and *Filter On Selected Clip* those that are called like one.
+- **Hotkeys everywhere**: up to three open the window and others paste clips 1 to 10 without opening
+  it, save the clipboard or paste it as plain text. A clip can have its own, everywhere or only in
+  the window. A group's opens it or saves your selection straight into it when pressed twice.
+  *Global Hot Keys* lists them all.
+- **Your own shortcuts**: give more than a hundred commands of the window the keys or mouse clicks
+  you like, also two keys pressed one after the other. *Options → Keyboard* says when two of them
+  clash.
+- **Only what you want**: keep copies out by regular expression (also per program) and hear a sound
+  when one is kept. *Delete Clip Data* finds what is large or old and *Import File Contents* keeps
+  copied files themselves, so that you can paste them when the originals are gone.
+- **The window as you like it**: transparency, its title bar on any side, rolling up, Ditto's own
+  theme files, the font, the scroll bar and colour swatches beside texts such as `#ff6820`. It opens
+  at the text caret, at the mouse, where it was last or in the middle of the screen. *Draw RTF Text*
+  shows formatted clips as they look.
 - **Send To your other computers**: add them as friends in *Options → Friends*, then use
   *Send To* in a clip's menu or tick *Send All Copies* to pass every copy on as it is made. It is
   made for Windows, macOS and Linux in any mix. Ditto-RS speaks Ditto's own network protocol
@@ -193,8 +213,8 @@ More than a hundred commands take the keys you like.
   from the keyboard.
 - **Languages**: choose one of 28 languages besides English in *Options → General*. Text the two
   programs share comes from Ditto's translators. Corrections are welcome.
-- Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
-  backup and compact.
+- Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics
+  with a trip odometer, a database wherever you want it, backup, restore and compact.
 
 </details>
 
