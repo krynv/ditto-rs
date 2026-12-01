@@ -305,9 +305,10 @@ pub(crate) fn write(rich: &Rich) -> String {
             List::None if p.format.indent > 0 => out.push_str(&format!("\\li{}", p.format.indent)),
             List::None => {}
             // Twice: for the programs that know lists, and for those that only know paragraphs
-            // with a bullet or a number.
-            List::Bullet => out.push_str(&format!("{{\\listtext\\f{symbol}\\'b7\\tab}}{{\\*\\pn\\pnlvlblt\\ilvl{level}\\ls{list}\\pnrnot0\\pnf{symbol}\\pnindent0{{\\pntxtb\\'b7}}}}")),
-            List::Number => out.push_str(&format!("{{\\listtext\\f0 {number}.\\tab}}{{\\*\\pn\\pnlvlbody\\ilvl{level}\\ls{list}\\pnrnot0\\pnf0\\pnindent0\\pnstart1\\pndec{{\\pntxta.}}}}")),
+            // with a bullet or a number. (The text of either is `\pntext`, which both pass over:
+            // Windows' own control shows `\listtext`.)
+            List::Bullet => out.push_str(&format!("{{\\pntext\\f{symbol}\\'b7\\tab}}{{\\*\\pn\\pnlvlblt\\ilvl{level}\\ls{list}\\pnrnot0\\pnf{symbol}\\pnindent0{{\\pntxtb\\'b7}}}}")),
+            List::Number => out.push_str(&format!("{{\\pntext\\f0 {number}.\\tab}}{{\\*\\pn\\pnlvlbody\\ilvl{level}\\ls{list}\\pnrnot0\\pnf0\\pnindent0\\pnstart1\\pndec{{\\pntxta.}}}}")),
         }
         if list > 0 {
             out.push_str(&format!("\\ls{list}\\ilvl{level}\\fi-360\\li{}", LIST_INDENT + p.format.indent));

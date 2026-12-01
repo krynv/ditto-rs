@@ -231,8 +231,9 @@ impl HeldKeys {
 
 /// How often the keyboard is asked whether the modifiers are still down, how often before letting
 /// go of them pastes even if the hotkey was not pressed again, and how long after it (Ditto:
-/// `KEY_STATE_MODIFIERS`, `KeyStateWaitTimerCount`, `KeyStatePasteDelay`).
-const KEY_STATE_INTERVAL: Duration = Duration::from_millis(50);
+/// `KEY_STATE_MODIFIERS`, `KeyStateWaitTimerCount`, `KeyStatePasteDelay`). A timer of 50 ms, which
+/// is what Ditto sets, goes off every 62 ms: Windows counts in steps of 15.6.
+const KEY_STATE_INTERVAL: Duration = Duration::from_millis(62);
 const KEY_STATE_WAIT_COUNT: u32 = 20;
 const KEY_STATE_PASTE_DELAY: Duration = Duration::from_millis(200);
 

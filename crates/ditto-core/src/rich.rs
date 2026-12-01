@@ -739,7 +739,7 @@ mod tests {
         let rtf = rich.to_rtf();
         assert_eq!(formats_of(&Rich::from_rtf(&rtf)), wanted, "{rtf}");
         // The two numbered lists count for themselves.
-        assert!(rtf.contains("{\\listtext\\f0 2.\\tab}") && rtf.matches("{\\listtext\\f0 1.\\tab}").count() == 2 && rtf.contains("\\ls2\\ilvl0") && rtf.contains("\\ls3\\ilvl0"), "{rtf}");
+        assert!(rtf.contains("{\\pntext\\f0 2.\\tab}") && rtf.matches("{\\pntext\\f0 1.\\tab}").count() == 2 && rtf.contains("\\ls2\\ilvl0") && rtf.contains("\\ls3\\ilvl0"), "{rtf}");
         assert!(rich.to_html().contains("<ul><li>a</li><ul><li style=\"text-align:center;\">b</li></ul><li>c</li></ul>"), "{}", rich.to_html());
         // In the editor an indent is what its own commands make of it.
         assert!(rich.to_editor().contains("<blockquote style=\"margin:0 0 0 40px;border:none;padding:0px;\"><blockquote style=\"margin:0 0 0 40px;border:none;padding:0px;\"><div>twice</div></blockquote></blockquote>"), "{}", rich.to_editor());
