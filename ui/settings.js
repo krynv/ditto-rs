@@ -262,6 +262,9 @@
   // Options of copying and pasting (copy_paste.js), beside those they belong to.
   const copyPaste = () => D.copyPaste.options({ saved, draft, info, section, text, check, changed });
 
+  // Options that a backend which knows nothing of them does not have.
+  const advanced = (rows) => (draft.advanced ? rows() : []);
+
   function pageGeneral() {
     const more = copyPaste();
     const types = el('div', 'chips');
@@ -276,7 +279,7 @@
     imageText.append(imageTextStatus());
     return [
       header(t('General'), t('What Ditto-RS saves and for how long.')),
-      section(null, languagePicker(), check('start_on_login', t('Start Ditto-RS when you log in'))),
+      section(null, languagePicker(), check('start_on_login', t('Start Ditto-RS when you log in')), ...advanced(() => [check('advanced.show_tray_icon', t('Display Icon in System Tray'))])),
       section(
         t('History'),
         checkNumber('limit_entries', t('Maximum number of saved copies'), 'max_entries', { min: 1, max: 1000000 }),
@@ -286,6 +289,10 @@
         more.backToBack(),
         number('max_clip_bytes', t('Skip copies larger than'), { min: 0, max: 10000, step: 1, scale: 1048576, suffix: t('MB (0 = no limit)') }),
         number('description_chars', t('Characters shown in the list'), { min: 16, max: 100000 }),
+        ...advanced(() => [
+          number('advanced.save_clipboard_delay_ms', t('Save clipboard delay'), { min: 0, max: 10000, step: 10, suffix: 'ms' }),
+          number('ignore_copies_faster_ms', t('Ignore copies faster than'), { min: 0, max: 10000, step: 50, suffix: 'ms' }),
+        ]),
       ),
       // Ditto's own list of other formats is in custom_formats.js.
       section(t('Supported types'), types, D.customFormats && D.customFormats.list({ saved, draft, info, changed }), more.allTypes()),
@@ -318,6 +325,7 @@
         ...hot.activate,
         hotkey('hotkey_text_only_paste', t('Paste clipboard as plain text')),
         ...hot.save,
+        ...advanced(() => [check('advanced.hide_on_hotkey_if_visible', t('Hide the window on the hot key if it is visible'))]),
         check('hotkey_again_moves_selection', t('Pressing "Open Ditto-RS" again with its modifiers still held moves the selection down. Letting go of them pastes.')),
         check('move_to_top_on_paste', t('Move clips to the top of the list on paste')),
         more.order(),
@@ -367,7 +375,12 @@
         t('Behaviour'),
         check('paste_after_selection', t('Paste into the previous app after choosing a clip'), t('Off: the clip is only put on the clipboard.')),
         number('paste_delay_ms', t('Wait before pasting'), { min: 0, max: 2000, step: 10, suffix: 'ms' }),
+        ...advanced(() => [number('advanced.send_keys_delay_ms', t('Send keys delay'), { min: 0, max: 1000, step: 5, suffix: 'ms' })]),
         check('find_as_you_type', t('Find as you type')),
+        ...advanced(() => [
+          check('advanced.regex_case_insensitive', t('Regex case insensitive search')),
+          number('advanced.selected_index', t('Selected index (the first row is 0)'), { min: 0, max: 99 }),
+        ]),
         check('prompt_on_delete', t('Prompt when deleting clips')),
         check('show_grouped_in_main', t('Show clips that are in groups in main list')),
         check('keep_open_on_blur', t('Keep the window open when it loses focus')),

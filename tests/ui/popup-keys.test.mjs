@@ -621,3 +621,28 @@ test('RTF is drawn in the list when that is turned on, and only RTF', async () =
   await tick();
   assert.deepEqual(p.calls().filter(([c]) => c === 'save_settings').map(([, a]) => a.settings.draw_rtf), [true]);
 });
+
+test('what is searched for is marked in the rows, and a long text is shown from there', async () => {
+  const long = 'one\ntwo\nthree\nfour with Needle in it\nfive';
+  const p = await open({ clips: [clip(1, { description: 'a needle, a NEEDLE' }), clip(2, { description: long }), clip(3, { description: 'needle\nsecond' })] });
+  const texts = () => p.document.body.querySelectorAll('.text');
+  const marks = () => texts().map((node) => node.querySelectorAll('mark').map((m) => m.textContent));
+  assert.deepEqual(marks(), [[], [], []], 'nothing is searched for');
+  const search = p.document.getElementById('search');
+  search.value = 'needle';
+  search.fire('input');
+  p.pass(80);
+  await tick();
+  await tick();
+  assert.deepEqual(marks(), [['needle', 'NEEDLE'], ['Needle'], ['needle']]);
+  // Two lines for each clip: the line before it and the one it is in.
+  assert.deepEqual(texts().map((node) => node.textContent), ['a needle, a NEEDLE', '... three\nfour with Needle in it\nfive', 'needle\nsecond']);
+});
+
+test('the list opens with the row that the options name', async () => {
+  const clips = [clip(1), clip(2), clip(3)];
+  const selected = (p) => p.document.body.querySelectorAll('.clip').map((row) => row.classList.contains('selected'));
+  assert.deepEqual(selected(await open({ clips, advanced: { selected_index: 1 } })), [false, true, false]);
+  assert.deepEqual(selected(await open({ clips, advanced: { selected_index: 9 } })), [false, false, true], 'there are no more');
+  assert.deepEqual(selected(await open({ clips })), [true, false, false]);
+});

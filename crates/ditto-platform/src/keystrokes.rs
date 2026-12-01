@@ -10,13 +10,11 @@ use ditto_core::send_keys::{Key, Modifier, Step};
 
 use crate::Result;
 
-/// How long a key is down before anything else happens (Ditto `RealSendKeysDelay` = 10).
-const KEY_DOWN: Duration = Duration::from_millis(10);
-
-/// Press these keys. It takes as long as its pauses do. On macOS this must be called on the main
+/// Press these keys, each of which is down for `key_down` before anything else happens (Ditto:
+/// `RealSendKeysDelay`). It takes as long as its pauses do. On macOS this must be called on the main
 /// thread (see [`crate::input`]); elsewhere on any.
-pub fn send(steps: &[Step]) -> Result<()> {
-    imp::send(steps)
+pub fn send(steps: &[Step], key_down: Duration) -> Result<()> {
+    imp::send(steps, key_down)
 }
 
 #[cfg(target_os = "windows")]
@@ -40,13 +38,13 @@ mod imp {
         }
     }
 
-    fn down(key: VIRTUAL_KEY) {
+    fn down(key: VIRTUAL_KEY, key_down: Duration) {
         event(key, false);
-        std::thread::sleep(KEY_DOWN);
+        std::thread::sleep(key_down);
     }
 
-    fn press(key: VIRTUAL_KEY) {
-        down(key);
+    fn press(key: VIRTUAL_KEY, key_down: Duration) {
+        down(key, key_down);
         event(key, true);
     }
 
@@ -64,7 +62,7 @@ mod imp {
     }
 
     /// The key that types a character, with the modifiers it takes for that.
-    fn press_character(c: char) {
+    fn press_character(c: char, key_down: Duration) {
         let mut units = [0u16; 2];
         for unit in c.encode_utf16(&mut units) {
             // SAFETY: it only looks the character up in the keyboard's layout.
@@ -75,19 +73,19 @@ mod imp {
             }
             let [with, key] = found.to_be_bytes();
             let with: Vec<VIRTUAL_KEY> = [(1, VK_SHIFT), (2, VK_CONTROL), (4, VK_MENU)].into_iter().filter(|(bit, _)| with & bit != 0).map(|(_, key)| key).collect();
-            with.iter().for_each(|key| down(*key));
-            press(VIRTUAL_KEY::from(key));
+            with.iter().for_each(|key| down(*key, key_down));
+            press(VIRTUAL_KEY::from(key), key_down);
             with.iter().for_each(|key| event(*key, true));
         }
     }
 
-    pub fn send(steps: &[Step]) -> Result<()> {
+    pub fn send(steps: &[Step], key_down: Duration) -> Result<()> {
         for step in steps {
             match *step {
-                Step::Down(modifier) => down(key_of(modifier)),
+                Step::Down(modifier) => down(key_of(modifier), key_down),
                 Step::Up(modifier) => event(key_of(modifier), true),
-                Step::Press(Key::Virtual(code)) => press(VIRTUAL_KEY::from(code)),
-                Step::Press(Key::Char(c)) => press_character(c),
+                Step::Press(Key::Virtual(code)) => press(VIRTUAL_KEY::from(code), key_down),
+                Step::Press(Key::Char(c)) => press_character(c, key_down),
                 Step::Wait(ms) => std::thread::sleep(Duration::from_millis(u64::from(ms))),
                 Step::Beep => crate::sound::beep(),
             }
@@ -231,9 +229,9 @@ mod imp {
         })
     }
 
-    fn press(enigo: &mut Enigo, key: Native) -> Result<()> {
+    fn press(enigo: &mut Enigo, key: Native, key_down: Duration) -> Result<()> {
         enigo.key(key, Direction::Press).map_err(err)?;
-        std::thread::sleep(KEY_DOWN);
+        std::thread::sleep(key_down);
         enigo.key(key, Direction::Release).map_err(err)
     }
 
@@ -245,7 +243,7 @@ mod imp {
         (cfg!(target_os = "macos") && shift).then(|| if held.is_empty() { c } else { c.to_uppercase().next().unwrap_or(c) })
     }
 
-    fn press_character(enigo: &mut Enigo, c: char, held: &[Modifier]) -> Result<()> {
+    fn press_character(enigo: &mut Enigo, c: char, held: &[Modifier], key_down: Duration) -> Result<()> {
         if let Some(c) = typed(c, held) {
             return enigo.text(&c.to_string()).map_err(err);
         }
@@ -254,14 +252,14 @@ mod imp {
             enigo.key(Native::Shift, Direction::Press).map_err(err)?;
         }
         let key = if cfg!(target_os = "macos") { character_key(c.to_ascii_lowercase()) } else { Native::Unicode(c) };
-        let pressed = press(enigo, key);
+        let pressed = press(enigo, key, key_down);
         if capital {
             enigo.key(Native::Shift, Direction::Release).map_err(err)?;
         }
         pressed
     }
 
-    pub fn send(steps: &[Step]) -> Result<()> {
+    pub fn send(steps: &[Step], key_down: Duration) -> Result<()> {
         ready_to_send()?;
         // Keys that are still down when something goes wrong come up when this goes.
         let mut enigo = Enigo::new(&Settings::default()).map_err(err)?;
@@ -270,7 +268,7 @@ mod imp {
             match *step {
                 Step::Down(modifier) => {
                     enigo.key(key_of(modifier), Direction::Press).map_err(err)?;
-                    std::thread::sleep(KEY_DOWN);
+                    std::thread::sleep(key_down);
                     held.push(modifier);
                 }
                 Step::Up(modifier) => {
@@ -278,10 +276,10 @@ mod imp {
                     held.retain(|m| *m != modifier);
                 }
                 Step::Press(Key::Virtual(code)) => match key_by_number(code) {
-                    Some(key) => press(&mut enigo, key)?,
+                    Some(key) => press(&mut enigo, key, key_down)?,
                     None => log::info!("there is no key for {{VKEY{code}}} here"),
                 },
-                Step::Press(Key::Char(c)) => press_character(&mut enigo, c, &held)?,
+                Step::Press(Key::Char(c)) => press_character(&mut enigo, c, &held, key_down)?,
                 Step::Wait(ms) => std::thread::sleep(Duration::from_millis(u64::from(ms))),
                 Step::Beep => crate::sound::beep(),
             }

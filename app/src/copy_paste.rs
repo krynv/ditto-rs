@@ -185,7 +185,9 @@ pub fn pressed_by_ourselves(hotkey: u32) -> bool {
 /// and its like) and wait until that is done. Not to be called on the main thread, which on macOS is
 /// where keystrokes are sent from (paste.rs says why).
 pub fn send(app: &AppHandle, action: BufferAction, program: Option<&str>) -> Result<(), String> {
-    let string = state(app).settings().copy_paste.string_for(action, program).to_string();
+    let settings = state(app).settings();
+    let key_down = Duration::from_millis(settings.advanced.send_keys_delay_ms);
+    let string = settings.copy_paste.string_for(action, program).to_string();
     log::debug!("sending {action:?} to {program:?}: {string}");
     if string.is_empty() {
         return Ok(());
@@ -199,7 +201,7 @@ pub fn send(app: &AppHandle, action: BufferAction, program: Option<&str>) -> Res
             BufferAction::Paste if usual => input::send_paste(),
             BufferAction::Copy if usual => input::send_copy(),
             BufferAction::Cut if usual => input::send_cut(),
-            _ => keystrokes::send(&steps),
+            _ => keystrokes::send(&steps, key_down),
         };
         *lock(&SENT) = Some((Instant::now(), presses));
         result

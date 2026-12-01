@@ -308,7 +308,8 @@ pub fn on_hotkey(app: &AppHandle) {
         return;
     }
     let in_front = visible && (window.is_some_and(|w| w.is_focused().unwrap_or(false)) || crate::viewer::has_the_focus(app));
-    if in_front && !st.settings().keep_open_on_blur {
+    let settings = st.settings();
+    if in_front && !settings.keep_open_on_blur && settings.advanced.hide_on_hotkey_if_visible {
         hide(app);
         return;
     }

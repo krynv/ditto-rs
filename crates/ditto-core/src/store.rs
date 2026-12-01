@@ -1102,6 +1102,7 @@ mod tests {
             query: "needle".into(),
             mode: SearchMode::Wildcard,
             scopes: SearchScopes { description: true, full_text: true, quick_paste: false },
+            ..Default::default()
         })
         .unwrap()
         .unwrap();

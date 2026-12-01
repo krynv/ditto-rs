@@ -54,6 +54,10 @@ pub struct SearchSpec {
     pub mode: SearchMode,
     #[serde(default)]
     pub scopes: SearchScopes,
+    /// A regular expression tells capitals from small letters (Ditto: "Regex case insensitive
+    /// search" turned off).
+    #[serde(default)]
+    pub regex_case_sensitive: bool,
 }
 
 /// The fields of one clip a search is evaluated against.
@@ -110,8 +114,8 @@ impl CompiledSearch {
         // Nothing ticked: the description.
         let description = scopes.description || (!scopes.full_text && !scopes.quick_paste);
         let wanted = q.or(f).unwrap_or(typed);
-        let Some(wanted) = matcher(wanted, spec.mode)? else { return Ok(None) };
-        let as_typed = || matcher(typed, spec.mode);
+        let Some(wanted) = matcher(wanted, spec.mode, spec.regex_case_sensitive)? else { return Ok(None) };
+        let as_typed = || matcher(typed, spec.mode, spec.regex_case_sensitive);
         Ok(Some(match (q, f) {
             (Some(_), _) => Self {
                 description: if description { as_typed()? } else { None },
@@ -159,7 +163,7 @@ impl CompiledSearch {
 }
 
 /// What a query looks for, or `None` when it is empty.
-fn matcher(query: &str, mode: SearchMode) -> Result<Option<Matcher>> {
+fn matcher(query: &str, mode: SearchMode, regex_case_sensitive: bool) -> Result<Option<Matcher>> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
         return Ok(None);
@@ -168,7 +172,7 @@ fn matcher(query: &str, mode: SearchMode) -> Result<Option<Matcher>> {
         SearchMode::Contains => Some(Matcher::Contains(trimmed.to_lowercase())),
         SearchMode::Regex => Some(Matcher::Regex(
             RegexBuilder::new(trimmed)
-                .case_insensitive(true)
+                .case_insensitive(!regex_case_sensitive)
                 .size_limit(1 << 22)
                 .build()
                 .map_err(|e| Error::Pattern(e.to_string()))?,
@@ -277,7 +281,7 @@ mod tests {
     use super::*;
 
     fn search(query: &str, mode: SearchMode) -> CompiledSearch {
-        CompiledSearch::compile(&SearchSpec { query: query.into(), mode, scopes: SearchScopes::default() })
+        CompiledSearch::compile(&SearchSpec { query: query.into(), mode, ..Default::default() })
             .unwrap()
             .expect("non-empty query")
     }
@@ -292,6 +296,16 @@ mod tests {
             let s = CompiledSearch::compile(&SearchSpec { query: q.into(), ..Default::default() }).unwrap();
             assert!(s.is_none(), "{q:?}");
         }
+    }
+
+    #[test]
+    fn a_regular_expression_can_tell_capitals_from_small_letters() {
+        let found = |regex_case_sensitive: bool, mode: SearchMode| {
+            let spec = SearchSpec { query: "Invoice".into(), mode, regex_case_sensitive, ..Default::default() };
+            CompiledSearch::compile(&spec).unwrap().unwrap().matches(&SearchFields { description: "an invoice", ..Default::default() })
+        };
+        assert!(found(false, SearchMode::Regex) && !found(true, SearchMode::Regex));
+        assert!(found(true, SearchMode::Contains) && found(true, SearchMode::Wildcard), "the others never do");
     }
 
     #[test]
@@ -341,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_prefix_adds_its_field_to_the_ticked_ones() {
-        let with = |query: &str, scopes: SearchScopes| CompiledSearch::compile(&SearchSpec { query: query.into(), mode: SearchMode::Contains, scopes }).unwrap().unwrap();
+        let with = |query: &str, scopes: SearchScopes| CompiledSearch::compile(&SearchSpec { query: query.into(), mode: SearchMode::Contains, scopes, ..Default::default() }).unwrap().unwrap();
         let all = SearchScopes { description: true, full_text: true, quick_paste: true };
         let full = SearchFields { description: "top", quick_paste: Some("sig"), full_text: Some("top and tail"), image_text: None };
         // /q also searches the full text when that is ticked, and the description for what was typed.
@@ -380,6 +394,7 @@ mod tests {
             query: "sig".into(),
             mode: SearchMode::Wildcard,
             scopes: SearchScopes { description: true, full_text: true, quick_paste: true },
+            ..Default::default()
         })
         .unwrap()
         .unwrap();
@@ -402,7 +417,7 @@ mod tests {
         let quick = search("/q invoice", SearchMode::Wildcard);
         assert!(!quick.matches(&image));
         let only = SearchScopes { description: false, full_text: false, quick_paste: true };
-        let quick = CompiledSearch::compile(&SearchSpec { query: "invoice".into(), mode: SearchMode::Wildcard, scopes: only }).unwrap().unwrap();
+        let quick = CompiledSearch::compile(&SearchSpec { query: "invoice".into(), mode: SearchMode::Wildcard, scopes: only, ..Default::default() }).unwrap().unwrap();
         assert!(!quick.needs_image_text() && !quick.matches(&image));
         // An image that has not been read yet only matches on its description.
         let unread = SearchFields { image_text: None, ..image };

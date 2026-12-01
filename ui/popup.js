@@ -244,7 +244,25 @@
     return row;
   }
 
-  const drawnRow = (clip, index) => (D.windowLook ? D.windowLook.row(renderRow(clip, index), clip, index) : renderRow(clip, index));
+  /** A long text is shown from where something was found in it (Ditto: FindNoCaseAndInsert). */
+  function fromFound(text, search) {
+    const at = text.toLowerCase().indexOf(search.toLowerCase());
+    const rows = Math.max(1, S.settings.lines_per_clip);
+    const line = at < 0 ? 0 : text.slice(0, at).split('\n').length - 1;
+    return line < rows ? text : `... ${text.split('\n').slice(rows > 1 ? line - 1 : line).join('\n')}`;
+  }
+
+  /** A row, with what is searched for in its colour where it is in the text. */
+  function drawnRow(clip, index) {
+    const row = D.windowLook ? D.windowLook.row(renderRow(clip, index), clip, index) : renderRow(clip, index);
+    const words = row.querySelector('.text');
+    const search = S.query ? D.viewer.searchedText(S.query) : '';
+    if (search && words && !words.childElementCount && !words.classList.contains('blank')) {
+      words.textContent = fromFound(words.textContent, search);
+      D.viewer.markHits(words, search);
+    }
+    return row;
+  }
 
   function renderList() {
     listEl.textContent = '';
@@ -358,7 +376,8 @@
     searchEl.title = res.search_error ? t('Invalid pattern: {error}', { error: res.search_error }) : '';
     let cursor = keepId != null ? S.items.findIndex((c) => c.id === keepId) : -1;
     if (cursor < 0) cursor = S.items.length ? Math.min(Math.max(S.cursor, 0), S.items.length - 1) : -1;
-    if (resetCursor) cursor = S.items.length ? 0 : -1;
+    // Ditto: "Selected index".
+    if (resetCursor) cursor = Math.min((S.settings.advanced && S.settings.advanced.selected_index) || 0, S.items.length - 1);
     S.selected = new Set(S.items.filter((c) => keepSelected.has(c.id)).map((c) => c.id));
     if (cursor >= 0 && !S.selected.has(S.items[cursor].id)) {
       if (!S.selected.size) S.selected.add(S.items[cursor].id);

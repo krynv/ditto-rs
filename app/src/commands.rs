@@ -70,6 +70,7 @@ pub fn list_clips(app: AppHandle, request: ListRequest) -> CmdResult<ListRespons
         query: request.query.clone(),
         mode: request.mode.unwrap_or(settings.search_mode),
         scopes: request.scopes.unwrap_or(settings.search_scopes),
+        regex_case_sensitive: !settings.advanced.regex_case_insensitive,
     };
     let (search, search_error) = match CompiledSearch::compile(&spec) {
         Ok(s) => (s, None),

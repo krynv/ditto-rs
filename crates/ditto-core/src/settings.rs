@@ -177,6 +177,8 @@ pub struct Settings {
     pub viewer: crate::viewer::ViewerSettings,
     /// How the quick-paste window looks, where it opens and what becomes of it when it is left.
     pub window: crate::window_look::WindowSettings,
+    /// What Ditto has in its "Advanced" dialog and nowhere else.
+    pub advanced: crate::advanced::AdvancedSettings,
 }
 
 impl Default for Settings {
@@ -241,6 +243,7 @@ impl Default for Settings {
             clip_tools: Default::default(),
             viewer: Default::default(),
             window: Default::default(),
+            advanced: Default::default(),
         }
     }
 }
@@ -300,6 +303,7 @@ impl Settings {
         self.hotkeys_more.normalize();
         self.viewer.normalize();
         self.window.normalize();
+        self.advanced.normalize();
     }
 
     /// Whether a copy made in `app` should be saved (Ditto `CopyAppInclude`/`CopyAppExclude`).

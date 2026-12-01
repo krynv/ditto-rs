@@ -1,16 +1,19 @@
 //! System tray / menu bar icon (Ditto: the tray icon and its `IDR_MENU` menu).
 
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use ditto_core::i18n::{Translator, mark};
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Listener, Manager};
 
-use crate::state::{EVENT_CAPTURE_CHANGED, state};
+use crate::state::{EVENT_CAPTURE_CHANGED, EVENT_SETTINGS_CHANGED, state};
 use crate::{capture, clip_data, clip_tools, commands, database, i18n, import_export, popup};
 
 const TRAY_ID: &str = "main";
+/// How long an icon that is not wanted is shown when the program starts (Ditto: `HIDE_ICON_TIMER`).
+const SHOWN_AT_START: Duration = Duration::from_secs(40);
 
 /// The entries of the menu: their id and their label in English, which is translated when the
 /// menu is made and again whenever the language changes.
@@ -83,7 +86,24 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(on_menu_event)
         .on_tray_icon_event(on_tray_event)
         .build(app)?;
+    if !state(app).settings().advanced.show_tray_icon {
+        // As in Ditto it is there for a while, for someone who has forgotten the hot key.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(SHOWN_AT_START);
+            follow_settings(&app);
+        });
+    }
+    let handle = app.clone();
+    app.listen(EVENT_SETTINGS_CHANGED, move |_| follow_settings(&handle));
     Ok(())
+}
+
+/// "Display icon in system tray".
+fn follow_settings(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_visible(state(app).settings().advanced.show_tray_icon);
+    }
 }
 
 fn tooltip(tr: &Translator, paused: bool) -> String {

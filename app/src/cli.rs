@@ -195,6 +195,7 @@ fn list(paths: &Paths, limit: usize, query: Option<&str>) -> Result<(), String> 
         query: query.unwrap_or_default().to_string(),
         mode: settings.search_mode,
         scopes: settings.search_scopes,
+        regex_case_sensitive: !settings.advanced.regex_case_insensitive,
     };
     let search = ditto_core::CompiledSearch::compile(&spec).map_err(|e| e.to_string())?;
     let page = store

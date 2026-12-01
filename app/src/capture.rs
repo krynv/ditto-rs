@@ -13,10 +13,6 @@ use tauri::AppHandle;
 
 use crate::state::{emit_clip_captured, emit_clips_changed, state};
 
-/// Delay before reading a change: some apps publish their formats in several steps
-/// (Ditto: `ProcessDrawClipboardDelay`, 100 ms).
-const SETTLE_DELAY: Duration = Duration::from_millis(120);
-
 /// Whether a copy comes too soon after the last one that was looked at (Ditto: `SaveClipDelay`).
 fn too_soon(since_the_last: Option<Duration>, wait: Duration) -> bool {
     !wait.is_zero() && since_the_last.is_some_and(|passed| passed <= wait)
@@ -33,7 +29,8 @@ pub fn start(app: &AppHandle) -> anyhow::Result<()> {
     std::thread::Builder::new().name("clip-capture".into()).spawn(move || {
         let mut last: Option<Instant> = None;
         while rx.recv().is_ok() {
-            std::thread::sleep(SETTLE_DELAY);
+            // Some apps publish their formats in several steps.
+            std::thread::sleep(Duration::from_millis(state(&handle).settings().advanced.save_clipboard_delay_ms));
             while rx.try_recv().is_ok() {}
             // Several clips that were pasted together, to be saved: that is a copy made here.
             let made_here = crate::copy_paste::multi_paste_seen();

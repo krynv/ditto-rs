@@ -17,6 +17,7 @@
 //! * [`clip_tools`]: dragging clips out of the window, files kept in the history, "Delete Clip Data".
 //! * [`window_look`] and [`theme_file`]: how the quick-paste window looks and where it opens.
 
+pub mod advanced;
 pub mod clip_tools;
 pub mod copy_buffer;
 pub mod copy_paste;

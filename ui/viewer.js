@@ -263,5 +263,5 @@
   /** What is searched for in the list, as it stands in a clip. */
   const searchedText = (query) => String(query || '').replace(/^[/\\][qf] /i, '').trim();
 
-  D.viewer = { tabs, firstTab, isText, draw, find, size, footer, menu, change, options, searchedText };
+  D.viewer = { tabs, firstTab, isText, draw, markHits, find, size, footer, menu, change, options, searchedText };
 })();
