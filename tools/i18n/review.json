@@ -1352,6 +1352,448 @@
         "zh-Hant"
       ],
       "reason": "The Japanese item asks in brackets whether it is void, and the Traditional Chinese file holds this text in simplified characters."
+    },
+    {
+      "source": "Create Date Range",
+      "languages": [
+        "bg",
+        "cs",
+        "de",
+        "fi",
+        "fr",
+        "hu",
+        "it",
+        "nl",
+        "pt-PT",
+        "sk",
+        "sl",
+        "ta"
+      ],
+      "reason": "bg: „Използване на период“ means \"use of a period\". The tick box filters by the date a clip was created,. cs: „Vytvořit datový rozsah“ means \"create a range of data\" (datový is of data, not of dates). The tick box filters by the date a clip was created,. de: „Datumsbereich erstellen“ means \"make a date range\". The tick box filters by the date a clip was created,. fi: \"Luo aikaväli\" is a command (\"Create a time range\"); meant is the range of the dates on which clips were created. fr: \"Créer plage données\" means \"Create data range\" (date read as data, and a command); meant is the range of the dates on which clips were created. hu: \"Dátumtartomány létrehozása\" means \"Creating a date range\"; meant is the range of the dates on which clips were created. it: \"Crea intervallo date\" is a command (\"Create a date range\"); meant is the range of the dates on which clips were created. nl: wrong meaning: \"define a date period\", Create was read as a verb. It is the range of the dates on which clips were created. pt-PT: wrong meaning: \"create a range of dates\", Create was read as a verb. It is the range of the dates on which clips were created. sk: wrong meaning: \"create a range of dates\", Create was read as a verb. It is the range of the dates on which clips were created. sl: says \"create a range of dates\", as a command; meant is the range of the date of creation. ta: says \"create a range of dates\", as a command; meant is the range of the date of creation."
+    },
+    {
+      "source": "Delete Clip Data",
+      "languages": [
+        "bg",
+        "de",
+        "pt-BR",
+        "zh-Hant"
+      ],
+      "reason": "bg: „Премахване на елементи“ means \"Delete clips\" (елементи are the clips). Only data of clips is deleted,. de: „Clip-Data“ is half English, the German word is „Clip-Daten“. pt-BR: wrong way round: \"delete the item from the data\". It is about deleting the data of clips. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Last Used Range",
+      "languages": [
+        "bg",
+        "cs",
+        "de",
+        "fr",
+        "hu",
+        "it",
+        "pt-PT",
+        "sk",
+        "sl",
+        "ta"
+      ],
+      "reason": "bg: „Последно използван период“ means \"the period that was used last\". Meant is the range of the dates of last use,. cs: „Naposledy použitý rozsah“ means \"the range that was used last\". Meant is the range of the dates of last use,. de: „Zuletzt verwendeter Bereich“ means \"the range that was used last\". Meant is the range of the dates of last use,. fr: \"Dern. plage utilisée\" means \"Last range that was used\"; meant is the range of the dates on which clips were last used. hu: \"Utoljára használt tartomány\" means \"Range that was used last\"; meant is the range of the dates on which clips were last used. it: \"Ultimo intervallo usato\" means \"Range that was used last\"; meant is the range of the dates on which clips were last used. pt-PT: wrong meaning: \"the last range that was used\". It is the range of the dates on which clips were last used. sk: wrong meaning: \"the last range\". It is the range of the dates on which clips were last used. sl: says \"the range that was used last\"; meant is the range of the date of last use. ta: says \"the range that was used last\"; meant is the range of the date of last use."
+    },
+    {
+      "source": "Properties",
+      "languages": [
+        "bg"
+      ],
+      "reason": "bg: „Настройки“ is the word for Options („Настройки…“). Properties is „Свойства“, as in „Свойства…“."
+    },
+    {
+      "source": "Auto Roll-up",
+      "languages": [
+        "cs",
+        "he",
+        "nl",
+        "pl",
+        "sk",
+        "sl",
+        "ta"
+      ],
+      "reason": "cs: „Automaticky zobrazovat okno“ means \"show the window automatically\". Meant is that it rolls itself up to its title bar,. he: \"גלילה אוטומטית\" reads as \"automatic scrolling\"; meant is that the window rolls itself up to its title bar. nl: wrong meaning: \"always scroll to the top\". The window rolls itself up to its title bar. pl: wrong meaning: \"automatic scrolling\". The window rolls itself up to its title bar. sk: wrong meaning: \"show the window automatically\". The window rolls itself up to its title bar. sl: says \"hide automatically\"; the window rolls itself up to its title bar. ta: \"தானி\" is an auto rickshaw; \"by itself\" is \"தானாக\"."
+    },
+    {
+      "source": "Double Clicking on Caption",
+      "languages": [
+        "cs",
+        "da",
+        "es",
+        "fr",
+        "he",
+        "hr",
+        "it",
+        "sl",
+        "sv"
+      ],
+      "reason": "cs: „hlavní panel“ is the taskbar (its name in Czech Windows). Meant is the title bar,. da: \"Dobbeltklik på tekst\" means \"double click on text\". Meant is the title bar,. es: «Click» is the English word, Spanish writes «clic»: «Doble Clic en el Título». fr: misspelling: \"Double-click\" is English, in French it is \"Double-clic\". he: \"מקש כותרת\" means a key (of a keyboard) named title; meant is the title bar. hr: \"poglavlje\" is a chapter; meant is the title bar. it: \"ID didascalia\" is the number of a picture caption; meant is the title bar. sl: \"vnos\" is an entry; meant is the title bar. sv: \"beskrivningen\" is the description; meant is the title bar."
+    },
+    {
+      "source": "Rolls-up Window",
+      "languages": [
+        "cs",
+        "fr",
+        "he",
+        "it",
+        "nl",
+        "pl",
+        "sk",
+        "sl"
+      ],
+      "reason": "cs: „Zobrazení/skrytí okna“ means \"show/hide the window\". Meant is rolling it up to its title bar,. fr: \"Déplier la fenêtre\" means the opposite (unfold the window). he: \"חלון גלילה\" is a noun, \"scrolling window\"; meant is the command that rolls the window up. it: \"Finestre roll-up\" is a noun, \"roll-up windows\"; meant is the command that rolls the window up. nl: wrong meaning: \"scroll the window up\". The window is rolled up to its title bar. pl: wrong meaning: \"scrolls the window\". The window is rolled up to its title bar. sk: wrong meaning, the opposite: \"expand the window\". The window is rolled up to its title bar. sl: says \"hides the window\"; it rolls the window up to its title bar."
+    },
+    {
+      "source": "Selected Count",
+      "languages": [
+        "cs",
+        "de",
+        "fa",
+        "hu"
+      ],
+      "reason": "cs: „Zvolený počet“ means \"the number that was chosen\". Meant is how many are selected,. de: „Zahl auswählen“ means \"choose a number\". Meant is how many are selected,. fa: «تعداد» means only \"count\", the word for selected is missing,. hu: \"Válasszon számot\" means \"Choose a number\"; meant is how many are selected."
+    },
+    {
+      "source": "Selected Size",
+      "languages": [
+        "cs",
+        "de",
+        "fa",
+        "hu"
+      ],
+      "reason": "cs: „Zvolená velikost“ means \"the size that was chosen\". Meant is the size of what is selected,. de: „Größe auswählen“ means \"choose a size\". Meant is the size of what is selected,. fa: «انتخاب شده» means only \"selected\", the word for size is missing,. hu: \"Válasszon méretet\" means \"Choose a size\"; meant is how large the selected ones are."
+    },
+    {
+      "source": "View Caption Bar On",
+      "languages": [
+        "cs",
+        "da",
+        "hr",
+        "it",
+        "sv",
+        "tr"
+      ],
+      "reason": "cs: „hlavní panel“ is the taskbar (its name in Czech Windows). Meant is the title bar,. da: \"Vis beskrivelsesliste\" means \"show the list of descriptions\". Meant is the title bar,. hr: \"alatnu traku poglavlja\" is the toolbar of a chapter; meant is the title bar. it: \"barra didascalia\" is the bar of a picture caption; meant is the title bar. sv: says \"show list of descriptions\"; meant is the caption bar and the side it is on. tr: \"Açık\" is \"switched on\"; meant is the side the caption bar is on."
+    },
+    {
+      "source": "Default Font",
+      "languages": [
+        "da",
+        "hr",
+        "nl",
+        "zh-Hant"
+      ],
+      "reason": "da: \"Standard font\" is misspelt: Danish writes it as one word, \"Standardfont\". hr: \"Odabrana slova\" means \"Selected font\"; meant is the default font. nl: wrong meaning: \"fixed set of letters\", reads like a fixed-width font. It is the default font. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Display Icon in System Tray",
+      "languages": [
+        "da",
+        "uk"
+      ],
+      "reason": "da: \"Vis ikon på proceslinien\" means \"Show icon on the taskbar\" (and \"proceslinien\" is the old spelling of \"proceslinjen\"). Meant is the system tray,. uk: says \"taskbar\", and \"панель задач\" is the Russian name of it; meant is the system tray."
+    },
+    {
+      "source": "Option - Show In TaskBar",
+      "languages": [
+        "de",
+        "pt-PT",
+        "zh-Hant"
+      ],
+      "reason": "de: „Task-leiste“ is misspelt: „Taskleiste“ (as in 151). pt-PT: misspelling: \"Opção. mostrar\" with a full stop, everywhere else it is \"Opção - mostrar\". zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Trip Odometer",
+      "languages": [
+        "de",
+        "he",
+        "it",
+        "ko",
+        "pl",
+        "sl",
+        "tr"
+      ],
+      "reason": "de: „Diese Sitzung“ means \"this session\", which 153 „Seit letztem Start“ says already. These numbers count until they are reset,. he: \"נתיב המרחק\" means \"path of the distance\", which says nothing here; meant is a counter that can be reset. it: \"Escursione odometrico\" says nothing (and the genders do not agree); meant is a counter that can be reset. ko: wrong meaning: \"number of copies in the current session\". It is the heading of the statistics that run until they are reset, copies and pastes both. pl: wrong meaning: \"disposable rangefinder\". It is the heading of the statistics that can be reset. sl: says \"travel traffic meter\"; it heads the statistics that run until they are reset. tr: says \"this session\"; it heads the statistics that run until they are reset."
+    },
+    {
+      "source": "Warning this can take quite a long time and require up to double the hard drive space as your current database size, Continue?",
+      "languages": [
+        "de",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "de: The sentence is broken and says nothing that can be understood („bis zur Verdoppelung des Festplattenspeichers als aktuelle Datenbankgröße erforderlich ist“),. ta: says \"to warn of this can take long\" and that the space must be doubled. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Ensure Entire Window Is Visible",
+      "languages": [
+        "el",
+        "pt-BR"
+      ],
+      "reason": "el: «Επιβαβαίωση» is misspelt: «Επιβεβαίωση». pt-BR: wrong meaning: \"make sure the whole window stays on top\". The whole window is to be visible."
+    },
+    {
+      "source": "Last Started",
+      "languages": [
+        "el",
+        "es"
+      ],
+      "reason": "el: «Προσφάτως εκκινηθέντα» means \"things that were started recently\" (plural). Meant is when the program was started last,. es: «Ultimo» lacks its accent: «Último Inicio» (as in 92)."
+    },
+    {
+      "source": "Send custom strokes Per Application",
+      "languages": [
+        "el",
+        "ta"
+      ],
+      "reason": "el: «ανα» lacks its accent: «ανά». ta: \"பக்கவாதம்\" is the illness (a stroke); meant are keystrokes."
+    },
+    {
+      "source": "Copies",
+      "languages": [
+        "fi",
+        "it"
+      ],
+      "reason": "fi: \"Leikkeet\" means \"Clips\"; the row counts the copies that were made. it: \"Copia\" is the command Copy; the row counts the copies that were made."
+    },
+    {
+      "source": "Each clip in Ditto is made of multiple clipboard items, all clipboard items in Ditto are listed below.",
+      "languages": [
+        "fr",
+        "pl",
+        "ta"
+      ],
+      "reason": "fr: misspelling: \"sont listé\" has to be \"sont listés\". pl: wrong meaning: says \"shows the list of clips created in Ditto, some entries can appear several times\". Nothing about a clip being made of several clipboard items, and it is those items that are listed. ta: \"பலகைபும்\" and \"பலகைபோர்டு\" are not words, and the name Ditto is translated (\"அமோதி\")."
+    },
+    {
+      "source": "Toggle Enabled",
+      "languages": [
+        "fr",
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "fr: \"Bascule activée\" means \"Toggle (is) enabled\"; meant is turning the transparency on or off. zh-Hans: says \"switch to enabled\"; it switches on and off. zh-Hant: Simplified Chinese, and says \"switch to enabled\"."
+    },
+    {
+      "source": "Enable Quick Paste Transparency",
+      "languages": [
+        "hr",
+        "pl"
+      ],
+      "reason": "hr: misspelling: \"ljepljenja\" has to be \"lijepljenja\". pl: wrong word: \"szybkiego kopiowania\" is quick copying. The window is Szybkie wklejanie."
+    },
+    {
+      "source": "Save Multi-Pastes",
+      "languages": [
+        "hr",
+        "ko",
+        "pt-BR"
+      ],
+      "reason": "hr: misspelling: \"Spemi\" has to be \"Spremi\" and \"ljepljenja\" \"lijepljenja\". ko: wrong meaning: \"save pasting several times\" (여러 번 붙여넣기). It is about several clips pasted together in one go. pt-BR: misspelling: \"multíplas\" has to be \"múltiplas\"."
+    },
+    {
+      "source": "Toggles Always on Top",
+      "languages": [
+        "hr",
+        "pt-PT"
+      ],
+      "reason": "hr: \"Zakvačke (Toggles) uvijek stavi na vrh\" takes Toggles for a noun (\"always put the hooks on top\"); meant is switching \"always on top\" on or off. pt-PT: wrong meaning: \"the caption is always on top\". The command switches always on top of the window on and off."
+    },
+    {
+      "source": "Toggles Always Show Description",
+      "languages": [
+        "hr",
+        "hu",
+        "pt-PT"
+      ],
+      "reason": "hr: \"Zakvačke uvijek prikazuju opis objekta\" takes Toggles for a noun (\"the hooks always show the description\"); meant is switching it on or off. hu: \"Rövid nézet megjelenítése\" means \"Show the short view\"; meant is always showing the description. pt-PT: wrong meaning: \"the caption shows the description\". The command switches the description that is always shown on and off."
+    },
+    {
+      "source": "[Always on top]",
+      "languages": [
+        "hu"
+      ],
+      "reason": "hu: misspelling: \"Mindig a fölül\" has an article too many."
+    },
+    {
+      "source": "Filter On Selected Clip",
+      "languages": [
+        "hu",
+        "it",
+        "sl",
+        "zh-Hant"
+      ],
+      "reason": "hu: \"Szűrje ki a kiválasztott kivágásokat\" means \"Filter the selected clips out\"; meant is searching for the clips that are called like the selected one. it: \"Filtra nella clip selezionata\" means \"Filter inside the selected clip\"; meant is searching for the clips that are called like the selected one. sl: says \"filter the selected clips\"; meant is to filter by the selected clip. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Always Show Scroll Bar",
+      "languages": [
+        "it"
+      ],
+      "reason": "it: misspelling: \"barar scorrimento\" has to be \"barra di scorrimento\"."
+    },
+    {
+      "source": "Toggle Last Group Toggle",
+      "languages": [
+        "pt-BR",
+        "zh-Hant"
+      ],
+      "reason": "pt-BR: wrong meaning: \"enable/disable the last group\". The command goes out of a group and back into it. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Clips Received",
+      "languages": [
+        "pt-PT",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "pt-PT: misspelling: \"Clipes recebidas\" has to be \"Clipes recebidos\" (clipe is masculine, compare 20). ta: misspelt: \"பலகைபுகள்\". zh-Hant: says \"clip response\"; meant is how many clips were received."
+    },
+    {
+      "source": "Back Group",
+      "languages": [
+        "sk",
+        "zh-Hant"
+      ],
+      "reason": "sk: wrong meaning: \"give the group back / restore it\". The command goes back out of a group. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Delete all non used clips",
+      "languages": [
+        "sk",
+        "zh-Hant"
+      ],
+      "reason": "sk: belongs to something else: \"refresh the list\". It has to say the same as 40. zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Set Transparency 10%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 40%."
+    },
+    {
+      "source": "Set Transparency 15%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 35%."
+    },
+    {
+      "source": "Set Transparency 20%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 30%."
+    },
+    {
+      "source": "Set Transparency 30%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 20%."
+    },
+    {
+      "source": "Set Transparency 35%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 15%."
+    },
+    {
+      "source": "Set Transparency 40%",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: wrong number: says 10%."
+    },
+    {
+      "source": "Set Transparency None",
+      "languages": [
+        "sk"
+      ],
+      "reason": "sk: a stray quotation mark at the start, and \"na žiadna\" has to be \"na žiadnu\"."
+    },
+    {
+      "source": "Close Current Tab",
+      "languages": [
+        "sv"
+      ],
+      "reason": "sv: \"ställe\" is a place, not a tab."
+    },
+    {
+      "source": "Clips Sent",
+      "languages": [
+        "ta"
+      ],
+      "reason": "ta: misspelt: \"பலகைபுகள்\"."
+    },
+    {
+      "source": "Save copied file (cf_hdrop) contents into Ditto",
+      "languages": [
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hans: says \"to the clipboard\"; meant is \"into Ditto\". zh-Hant: Simplified Chinese, and says \"to the clipboard\"."
+    },
+    {
+      "source": "About Theme",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Apply Last Search",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Decrease",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Decrease Transparency %",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Delete All Non Used Clips",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Display Font",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Import File Contents From CF_HDROP",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Set Drag File Name",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
     }
   ],
   "not_from": [
