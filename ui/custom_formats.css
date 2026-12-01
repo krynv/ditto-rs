@@ -1,0 +1,38 @@
+/* Custom formats, under "Supported types" in the options window (custom_formats.js). Names can be
+   long and the interface large: everything wraps and nothing has a fixed width. */
+.types { margin-top: 12px; }
+.types > .hint:last-child { margin-bottom: 0; }
+
+.type-name { font-family: var(--mono); font-size: 0.95em; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+.type-list { list-style: none; margin: 4px 0 8px; padding: 0; border: 1px solid var(--border); border-radius: 6px; }
+.type-list li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+.type-list li + li { border-top: 1px solid var(--border); }
+.type-list .type-name { flex: 1; min-width: 0; }
+.type-list .btn { flex: none; }
+
+.type-sources { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.type-area > .hint { margin: 2px 0; }
+.type-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 16em;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.type-choices .type-name { min-width: 0; }
+.type-choices input { flex: none; }
+/* Which of them has the keyboard is not left to the system's own ring, which is faint on some. */
+.type-sources input:focus-visible, .type-choices input:focus-visible, .type-others > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.type-others { margin-top: 8px; }
+.type-others > summary { cursor: pointer; border-radius: 4px; }
+.type-others ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.type-others li { overflow-wrap: anywhere; }
+.type-others li + li { margin-top: 3px; }
