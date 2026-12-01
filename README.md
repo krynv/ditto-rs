@@ -20,7 +20,7 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.gif">
-  <img src="docs/screenshots/demo-light.gif" width="680" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
+  <img src="docs/screenshots/demo-light.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
 </picture>
 
 </div>
@@ -40,7 +40,7 @@ Linux box too.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/paste-dark.gif">
-  <img src="docs/screenshots/paste-light.gif" align="right" width="480" alt="A clip is pasted in capitals with Special Paste. Then two clips are selected and pasted together into a note.">
+  <img src="docs/screenshots/paste-light.gif" align="right" width="480" vspace="14" alt="A clip is pasted in capitals with Special Paste. Then two clips are selected and pasted together into a note.">
 </picture>
 
 ### Paste it your way
@@ -49,11 +49,11 @@ Linux box too.
 
 Right-click for **Special Paste**: UPPER CASE, trimmed, as a web-address slug and a dozen more. Select several clips and they are pasted together.
 
-<br clear="all">
+<br clear="all"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/edit-dark.gif">
-  <img src="docs/screenshots/edit-light.gif" align="left" width="480" alt="A clip in the editor: words are made bold and orange, the line becomes a list item and a second one is typed.">
+  <img src="docs/screenshots/edit-light.gif" align="left" width="480" vspace="14" alt="A clip in the editor: words are made bold and orange, the line becomes a list item and a second one is typed.">
 </picture>
 
 ### Edit before you paste
@@ -62,11 +62,11 @@ Right-click for **Special Paste**: UPPER CASE, trimmed, as a web-address slug an
 
 What was formatted stays formatted. A plain clip stays plain until you format it.
 
-<br clear="all">
+<br clear="all"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/organise-dark.gif">
-  <img src="docs/screenshots/organise-light.gif" align="right" width="480" alt="A clip is pinned to the top of the list. Two others are selected and put into a new group called Work.">
+  <img src="docs/screenshots/organise-light.gif" align="right" width="480" vspace="14" alt="A clip is pinned to the top of the list. Two others are selected and put into a new group called Work.">
 </picture>
 
 ### Keep what matters
@@ -75,11 +75,11 @@ Pin a clip to the top. Put clips in groups and sub-groups. Give one its own glob
 
 A small bar marks the clips you have already pasted.
 
-<br clear="all">
+<br clear="all"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark.gif">
-  <img src="docs/screenshots/compare-light.gif" align="left" width="480" alt="Two versions of a travel plan compared, stepping from one difference to the next.">
+  <img src="docs/screenshots/compare-light.gif" align="left" width="480" vspace="14" alt="Two versions of a travel plan compared, stepping from one difference to the next.">
 </picture>
 
 ### See what changed
@@ -88,11 +88,11 @@ Select two clips and press <kbd>Ctrl</kbd> + <kbd>F2</kbd>. They open together w
 
 Would you rather use your own diff program? Name it in the options.
 
-<br clear="all">
+<br clear="all"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/qr-dark.gif">
-  <img src="docs/screenshots/qr-light.gif" align="right" width="480" alt="A clip is shown as a QR code and a phone reads the link in it.">
+  <img src="docs/screenshots/qr-light.gif" align="right" width="480" vspace="14" alt="A clip is shown as a QR code and a phone reads the link in it.">
 </picture>
 
 ### Take it to your phone
@@ -101,11 +101,11 @@ Any text as a QR code, made on your own computer.
 
 Go on, scan it.
 
-<br clear="all">
+<br clear="all"><br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/yours-dark.gif">
-  <img src="docs/screenshots/yours-light.gif" align="left" width="480" alt="The window changes to the other theme, grows to 150 per cent and is shown in Ukrainian, Japanese, Portuguese and Hebrew.">
+  <img src="docs/screenshots/yours-light.gif" align="left" width="480" vspace="14" alt="The window changes to the other theme, grows to 150 per cent and is shown in Ukrainian, Japanese, Portuguese and Hebrew.">
 </picture>
 
 ### Make it yours
@@ -114,21 +114,21 @@ Light and dark themes, 29 languages and an interface from 75% to 300%.
 
 More than a hundred commands take the keys you like.
 
-<br clear="all">
+<br clear="all"><br>
 
 ### And there is more
 
-| | |
-|:--|:--|
-| **Finds pictures by their text** | Screenshots are read on your own computer, so a word in a picture finds it. |
-| **Send To** | Send clips to your other computers or pass every copy on. Ditto on Windows can be one of them. |
-| **Copied files** | Copy files on one computer and paste them on another. |
-| **Copy buffers** | Five extra clipboards, each with its own hotkeys. |
-| **Scripts** | Small programs that change a clip as it is copied or pasted. Ditto's run here too. |
-| **Import and export** | Clips in files that Ditto reads and writes as well. |
-| **Custom formats** | Keeps what else a program copies, such as spreadsheet cells with their formulas. |
-| **Private by design** | Your history stays on your own disk. Nothing is sent anywhere unless you set it up. |
-| **Moving from Ditto?** | Brings over your clips, groups, sticky clips and hotkeys from `Ditto.db`. |
+<table>
+<tr><td width="260"><b>Finds pictures by their text</b></td><td width="560">Screenshots are read on your own computer, so a word in a picture finds it.</td></tr>
+<tr><td width="260"><b>Send To</b></td><td width="560">Send clips to your other computers or pass every copy on. Ditto on Windows can be one of them.</td></tr>
+<tr><td width="260"><b>Copied files</b></td><td width="560">Copy files on one computer and paste them on another.</td></tr>
+<tr><td width="260"><b>Copy buffers</b></td><td width="560">Five extra clipboards, each with its own hotkeys.</td></tr>
+<tr><td width="260"><b>Scripts</b></td><td width="560">Small programs that change a clip as it is copied or pasted. Ditto's run here too.</td></tr>
+<tr><td width="260"><b>Import and export</b></td><td width="560">Clips in files that Ditto reads and writes as well.</td></tr>
+<tr><td width="260"><b>Custom formats</b></td><td width="560">Keeps what else a program copies, such as spreadsheet cells with their formulas.</td></tr>
+<tr><td width="260"><b>Private by design</b></td><td width="560">Your history stays on your own disk. Nothing is sent anywhere unless you set it up.</td></tr>
+<tr><td width="260"><b>Moving from Ditto?</b></td><td width="560">Brings over your clips, groups, sticky clips and hotkeys from <code>Ditto.db</code>.</td></tr>
+</table>
 
 <details>
 <summary><b>Every feature in detail</b></summary>
@@ -203,7 +203,7 @@ More than a hundred commands take the keys you like.
 Get the latest build from the **[Releases page](https://github.com/krynv/ditto-rs/releases/latest)**.
 Ditto-RS lives in the system tray or menu bar. Launching it again opens the quick-paste window.
 
-| | File | |
+| System | File | Works with |
 |:--|:--|:--|
 | **macOS** | `Ditto-RS_<version>_universal.dmg` | 10.15 or later, Apple silicon and Intel |
 | **Windows** | `Ditto-RS_<version>_x64-setup.exe` or `.msi` | Windows 10 and 11 |
@@ -239,31 +239,31 @@ On **X11** everything works. **Wayland**: apps cannot register global hotkeys or
 
 ## Keyboard
 
-| | |
-|:--|:--|
-| <kbd>Enter</kbd> / double-click | Paste the selected clip(s) |
-| <kbd>Shift</kbd> + <kbd>Enter</kbd> | Paste as plain text |
-| <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd> | Paste clip 1 to 10 |
-| <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click | Select several clips |
-| <kbd>F3</kbd> | View the whole clip (text, HTML, RTF, image, files, info) |
-| <kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd> | Edit the clip |
-| <kbd>Ctrl</kbd> + <kbd>G</kbd> | Switch group |
-| <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Keep the window open |
+<table>
+<tr><td width="260"><kbd>Enter</kbd> / double-click</td><td width="560">Paste the selected clip(s)</td></tr>
+<tr><td width="260"><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td width="560">Paste as plain text</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd></td><td width="560">Paste clip 1 to 10</td></tr>
+<tr><td width="260"><kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click</td><td width="560">Select several clips</td></tr>
+<tr><td width="260"><kbd>F3</kbd></td><td width="560">View the whole clip (text, HTML, RTF, image, files, info)</td></tr>
+<tr><td width="260"><kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd></td><td width="560">Edit the clip</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>G</kbd></td><td width="560">Switch group</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>Space</kbd></td><td width="560">Keep the window open</td></tr>
+</table>
 
 <details>
 <summary><b>More keys</b></summary>
 <br>
 
-| | |
-|:--|:--|
-| <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy the selected clip(s) without pasting; in the preview, copy the text you have selected |
-| <kbd>Alt</kbd> + <kbd>Enter</kbd> | Clip properties |
-| <kbd>Ctrl</kbd> + <kbd>N</kbd> | New clip |
-| <kbd>Ctrl</kbd> + <kbd>F2</kbd> | Compare the two selected clips |
-| <kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd> | New group from the selection / new group |
-| <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> | Make the interface larger / smaller |
-| <kbd>Del</kbd> | Delete the selected clip(s) |
-| <kbd>Esc</kbd> | Clear the search, then close |
+<table>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>C</kbd></td><td width="560">Copy the selected clip(s) without pasting; in the preview, copy the text you have selected</td></tr>
+<tr><td width="260"><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td width="560">Clip properties</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td width="560">New clip</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>F2</kbd></td><td width="560">Compare the two selected clips</td></tr>
+<tr><td width="260"><kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd></td><td width="560">New group from the selection / new group</td></tr>
+<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd></td><td width="560">Make the interface larger / smaller</td></tr>
+<tr><td width="260"><kbd>Del</kbd></td><td width="560">Delete the selected clip(s)</td></tr>
+<tr><td width="260"><kbd>Esc</kbd></td><td width="560">Clear the search, then close</td></tr>
+</table>
 
 </details>
 
