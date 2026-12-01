@@ -31,6 +31,7 @@ use crate::paths::Paths;
 use crate::state::AppState;
 
 fn main() {
+    ditto_core::transform::set_clock(ditto_platform::datetime::now);
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .format_timestamp_millis()
         .init();
@@ -101,6 +102,8 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::text_transforms,
             commands::delete_clips,
             commands::update_clip_text,
+            commands::clip_rich,
+            commands::update_clip_rich,
             commands::new_clip,
             commands::update_clip_properties,
             commands::set_sticky,

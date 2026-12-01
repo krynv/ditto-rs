@@ -90,7 +90,7 @@ impl TextTransform {
             TextTransform::AddOneLineFeed => format!("{input}{LINE_ENDING}"),
             TextTransform::AddTwoLineFeeds => format!("{input}{LINE_ENDING}{LINE_ENDING}"),
             TextTransform::AddCurrentTime => {
-                let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+                let now = CLOCK.get().map_or_else(|| chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(), |clock| clock());
                 format!("{input}{LINE_ENDING}{now}")
             }
             TextTransform::Typoglycemia => typoglycemia(input, &mut Rng::new()),
@@ -98,6 +98,13 @@ impl TextTransform {
             TextTransform::PosixifyPaths => posixify(input),
         }
     }
+}
+
+static CLOCK: std::sync::OnceLock<fn() -> String> = std::sync::OnceLock::new();
+
+/// How "Paste + Current Time" writes the date and the time: the app says how the system does.
+pub fn set_clock(clock: fn() -> String) {
+    let _ = CLOCK.set(clock);
 }
 
 /// The platform's line ending (Ditto always appends `\r\n`; that is wrong on macOS/Linux).

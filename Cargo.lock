@@ -1018,6 +1018,7 @@ dependencies = [
  "enigo",
  "gethostname",
  "if-addrs",
+ "libc",
  "log",
  "objc2",
  "objc2-app-kit",

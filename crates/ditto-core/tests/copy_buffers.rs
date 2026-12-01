@@ -214,7 +214,7 @@ impl Host for World {
     }
 
     fn clip_pasted(&mut self, clip_id: i64) {
-        self.store.mark_pasted(clip_id, true).unwrap();
+        self.store.mark_pasted(&[clip_id], true, false).unwrap();
     }
 
     fn play_sound(&mut self) {

@@ -510,19 +510,27 @@ impl Store {
 
     // ---- editing -------------------------------------------------------------------
 
-    /// Record a paste (Ditto `lastPasteDate`) and optionally move the clip to the top
-    /// (Ditto `UpdateTimeOnPaste`).
-    pub fn mark_pasted(&mut self, id: i64, move_to_top: bool) -> Result<()> {
+    /// Record a paste of these clips (Ditto `MarkAsPasted`): when they were last used, and one
+    /// paste for the statistics however many they are. `move_to_top` (Ditto `UpdateTimeOnPaste`)
+    /// moves them to the top of the list they were pasted from: the main list, or their group.
+    pub fn mark_pasted(&mut self, ids: &[i64], move_to_top: bool, from_group: bool) -> Result<()> {
         let tx = self.conn.transaction()?;
-        tx.execute("UPDATE clips SET last_used_at = ?1 WHERE id = ?2", params![now_ms(), id])?;
-        if move_to_top {
-            let order = next_order(&tx, None)?;
-            tx.execute("UPDATE clips SET clip_order = ?1 WHERE id = ?2", params![order, id])?;
+        for &id in ids {
+            tx.execute("UPDATE clips SET last_used_at = ?1 WHERE id = ?2", params![now_ms(), id])?;
+            if !move_to_top {
+                continue;
+            }
             let group: Option<i64> =
                 tx.query_row("SELECT group_id FROM clips WHERE id = ?1", [id], |r| r.get(0)).optional()?.flatten();
-            if let Some(g) = group {
-                let go = next_order(&tx, Some(g))?;
-                tx.execute("UPDATE clips SET group_order = ?1 WHERE id = ?2", params![go, id])?;
+            match group.filter(|_| from_group) {
+                Some(g) => {
+                    let order = next_order(&tx, Some(g))?;
+                    tx.execute("UPDATE clips SET group_order = ?1 WHERE id = ?2", params![order, id])?;
+                }
+                None => {
+                    let order = next_order(&tx, None)?;
+                    tx.execute("UPDATE clips SET clip_order = ?1 WHERE id = ?2", params![order, id])?;
+                }
             }
         }
         bump_counter(&tx, "total_pastes")?;
@@ -735,20 +743,17 @@ impl Store {
         Ok(())
     }
 
-    /// Delete a group and its sub-groups. Their clips are deleted too when `delete_clips`,
-    /// otherwise they go back to the main list.
+    /// Delete a group (Ditto `CClipIDs::DeleteIDs`): its sub-groups go to the top level. Its clips
+    /// go back to the main list, or are deleted when `delete_clips`.
     pub fn delete_group(&mut self, id: i64, delete_clips: bool) -> Result<()> {
         self.ensure_group(id)?;
         let tx = self.conn.transaction()?;
-        let descendants = "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION ALL SELECT g.id FROM groups g JOIN sub ON g.parent_id = sub.id)";
         if delete_clips {
-            tx.execute(&format!("{descendants} DELETE FROM clips WHERE group_id IN (SELECT id FROM sub)"), [id])?;
+            tx.execute("DELETE FROM clips WHERE group_id = ?1", [id])?;
         } else {
-            tx.execute(
-                &format!("{descendants} UPDATE clips SET group_id = NULL, group_order = 0, group_sticky_order = NULL WHERE group_id IN (SELECT id FROM sub)"),
-                [id],
-            )?;
+            tx.execute("UPDATE clips SET group_id = NULL, group_order = 0, group_sticky_order = NULL WHERE group_id = ?1", [id])?;
         }
+        tx.execute("UPDATE groups SET parent_id = NULL WHERE parent_id = ?1", [id])?;
         tx.execute("DELETE FROM groups WHERE id = ?1", [id])?;
         tx.commit()?;
         Ok(())
@@ -1134,15 +1139,53 @@ mod tests {
         let mut s = store();
         let a = add(&mut s, "a");
         let b = add(&mut s, "b");
-        s.mark_pasted(a, true).unwrap();
+        s.mark_pasted(&[a], true, false).unwrap();
         assert_eq!(main_ids(&s), vec![a, b]);
-        s.mark_pasted(b, false).unwrap();
+        s.mark_pasted(&[b], false, false).unwrap();
         assert_eq!(main_ids(&s), vec![a, b]);
         let stats = s.stats().unwrap();
         assert_eq!(stats.total_pastes, 2);
         assert_eq!(stats.total_copies, 2);
         assert_eq!(stats.clips, 2);
         assert!(stats.since > 0);
+    }
+
+    #[test]
+    fn a_paste_changes_the_order_of_the_list_it_was_made_in_and_counts_once() {
+        let mut s = store();
+        let work = s.create_group("Work", None).unwrap();
+        let (a, b, c) = (add(&mut s, "a"), add(&mut s, "b"), add(&mut s, "c"));
+        s.move_to_group(&[a, b, c], Some(work)).unwrap();
+        let in_group = |s: &Store| -> Vec<i64> {
+            s.list(&ListQuery { scope: ListScope::Group(work), include_grouped: true, search: None, offset: 0, limit: 9 }).unwrap().items.iter().map(|i| i.id).collect()
+        };
+        assert_eq!((main_ids(&s), in_group(&s)), (vec![c, b, a], vec![c, b, a]));
+        s.mark_pasted(&[a], true, true).unwrap();
+        assert_eq!((main_ids(&s), in_group(&s)), (vec![c, b, a], vec![a, c, b]));
+        s.mark_pasted(&[b], true, false).unwrap();
+        assert_eq!((main_ids(&s), in_group(&s)), (vec![b, c, a], vec![a, c, b]));
+        // Several clips are one paste. They are marked in the order they were pasted in.
+        s.mark_pasted(&[c, a], true, false).unwrap();
+        assert_eq!(main_ids(&s), vec![a, c, b]);
+        assert_eq!(s.stats().unwrap().total_pastes, 3);
+    }
+
+    #[test]
+    fn deleting_a_group_leaves_its_sub_groups() {
+        let mut s = store();
+        let work = s.create_group("Work", None).unwrap();
+        let sub = s.create_group("Snippets", Some(work)).unwrap();
+        let deeper = s.create_group("Rust", Some(sub)).unwrap();
+        let (a, b) = (add(&mut s, "a"), add(&mut s, "b"));
+        s.move_to_group(&[a], Some(work)).unwrap();
+        s.move_to_group(&[b], Some(sub)).unwrap();
+        s.delete_group(work, true).unwrap();
+        let groups: Vec<(i64, Option<i64>)> = s.groups().unwrap().iter().map(|g| (g.id, g.parent_id)).collect();
+        assert_eq!(groups, vec![(deeper, Some(sub)), (sub, None)]);
+        assert_eq!(main_ids(&s), vec![b], "only the clips of the group itself are deleted");
+        s.delete_group(sub, false).unwrap();
+        assert_eq!(s.groups().unwrap().iter().map(|g| (g.id, g.parent_id)).collect::<Vec<_>>(), vec![(deeper, None)]);
+        assert_eq!(s.summary(b).unwrap().group_id, None);
     }
 
     #[test]
@@ -1176,11 +1219,11 @@ mod tests {
         assert_eq!(groups.iter().map(|g| (g.name.as_str(), g.clip_count)).collect::<Vec<_>>(), vec![("Snippets", 1), ("Work", 2)]);
         s.rename_group(sub, "Code").unwrap();
 
-        // Deleting a group keeps (or deletes) its clips, including sub-group clips.
+        // Deleting a group keeps (or deletes) its clips. Its sub-groups and theirs are left alone.
         s.delete_group(work, false).unwrap();
-        assert!(s.groups().unwrap().is_empty());
+        assert_eq!(s.groups().unwrap().iter().map(|g| (g.name.as_str(), g.parent_id)).collect::<Vec<_>>(), vec![("Code", None)]);
         assert_eq!(s.count().unwrap(), 3);
-        assert!(s.summary(c).unwrap().group_id.is_none());
+        assert_eq!((s.summary(a).unwrap().group_id, s.summary(c).unwrap().group_id), (None, Some(sub)));
 
         let g = s.create_group("Temp", None).unwrap();
         s.move_to_group(&[a], Some(g)).unwrap();

@@ -69,6 +69,9 @@ pub struct Settings {
     pub description_chars: u32,
     /// Skip clips larger than this many bytes; 0 = no limit (Ditto `MaxClipSizeInBytes` = 0).
     pub max_clip_bytes: u64,
+    /// Ignore a copy that comes this soon after the last one, in milliseconds (Ditto
+    /// `SaveClipDelay` = 500). Not shown in the options.
+    pub ignore_copies_faster_ms: u64,
     pub capture: CaptureFormats,
     /// The formats added to those of `capture` (Ditto: what its user adds to Supported Types).
     pub custom_formats: crate::custom_formats::CustomFormats,
@@ -91,10 +94,13 @@ pub struct Settings {
     pub position_hotkeys: Vec<String>,
     /// Paste after a position hotkey, otherwise only load the clipboard (Ditto: TRUE).
     pub position_hotkeys_send_paste: bool,
+    /// Move a clip to the top when one of those hotkeys pastes it (Ditto `MoveClipsOnGlobal10` =
+    /// FALSE: they are for the last items copied, so what they paste stays where it is).
+    pub position_hotkeys_move_to_top: bool,
     /// Move a clip to the top when it is pasted (Ditto `UpdateTimeOnPaste` = TRUE).
     pub move_to_top_on_paste: bool,
-    /// Pressing the activation hotkey while the window is open moves the selection down
-    /// (Ditto `MoveSelectionOnOpenHotkey` = TRUE).
+    /// The activation hotkey pressed again, with its modifiers still held, moves the selection
+    /// down. Letting go of them pastes (Ditto `MoveSelectionOnOpenHotkey` = TRUE).
     pub hotkey_again_moves_selection: bool,
 
     // ---- Quick paste window ---------------------------------------------------------
@@ -128,6 +134,7 @@ pub struct Settings {
     pub window_height: u32,
     /// Last window position, used by [`PopupPosition::AtPreviousPosition`].
     pub last_position: Option<(i32, i32)>,
+    /// Ditto's first run turns "Contains Text Search" on (`CGetSetOptions::LoadSettings`).
     pub search_mode: SearchMode,
     pub search_scopes: SearchScopes,
     /// Delay between giving focus back to the target app and sending the paste keystroke.
@@ -165,6 +172,7 @@ impl Default for Settings {
             allow_duplicates: false,
             description_chars: 500,
             max_clip_bytes: 0,
+            ignore_copies_faster_ms: 500,
             capture: CaptureFormats::default(),
             custom_formats: Default::default(),
             copy_app_include: "*".into(),
@@ -175,6 +183,7 @@ impl Default for Settings {
             hotkey_text_only_paste: String::new(),
             position_hotkeys: vec![String::new(); 10],
             position_hotkeys_send_paste: true,
+            position_hotkeys_move_to_top: false,
             move_to_top_on_paste: true,
             hotkey_again_moves_selection: true,
             popup_position: PopupPosition::AtCursor,
@@ -195,7 +204,7 @@ impl Default for Settings {
             window_width: 420,
             window_height: 520,
             last_position: None,
-            search_mode: SearchMode::Wildcard,
+            search_mode: SearchMode::Contains,
             search_scopes: SearchScopes::default(),
             paste_delay_ms: 120,
             copy_buffers: Default::default(),

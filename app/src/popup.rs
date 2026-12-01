@@ -1,5 +1,6 @@
 //! The quick-paste window (Ditto: `CQPasteWnd`) and the options window.
 
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use ditto_core::settings::{PopupPosition, Settings};
@@ -9,7 +10,7 @@ use tauri::{
     Window, WindowEvent,
 };
 
-use crate::state::{EVENT_HOTKEY_AGAIN, EVENT_POPUP_SHOWN, state};
+use crate::state::{EVENT_HOTKEY_AGAIN, EVENT_KEYS_RELEASED, EVENT_POPUP_SHOWN, state};
 
 pub const POPUP: &str = "popup";
 pub const SETTINGS: &str = "settings";
@@ -193,9 +194,112 @@ struct PopupShown {
     target_app: Option<String>,
 }
 
-/// Show the quick-paste window (global hotkey / tray). If it is already open and focused,
-/// Ditto moves the selection down instead.
+/// The modifiers of the activation hotkey while they are held down after it has opened the window
+/// (Ditto: `m_keyStateModifiers` and `m_bModifersMoveActive` of `CMainFrame` and `CQPasteWnd`).
+#[derive(Default)]
+pub struct HeldKeys {
+    /// Odd while they are held; a number of its own for every time.
+    turn: AtomicU64,
+    /// The hotkey was pressed again meanwhile: letting go pastes.
+    moved: AtomicBool,
+}
+
+impl HeldKeys {
+    fn begin(&self) -> u64 {
+        self.moved.store(false, Ordering::SeqCst);
+        let turn = (self.turn.load(Ordering::SeqCst) | 1) + 2;
+        self.turn.store(turn, Ordering::SeqCst);
+        turn
+    }
+
+    /// They are not held any more, or it does not matter any more: nothing is pasted.
+    fn end(&self) {
+        let turn = self.turn.load(Ordering::SeqCst);
+        if turn % 2 == 1 {
+            self.turn.store(turn + 1, Ordering::SeqCst);
+        }
+    }
+
+    fn held(&self) -> bool {
+        self.turn.load(Ordering::SeqCst) % 2 == 1
+    }
+
+    fn still(&self, turn: u64) -> bool {
+        self.turn.load(Ordering::SeqCst) == turn
+    }
+}
+
+/// How often the keyboard is asked whether the modifiers are still down, how often before letting
+/// go of them pastes even if the hotkey was not pressed again, and how long after it (Ditto:
+/// `KEY_STATE_MODIFIERS`, `KeyStateWaitTimerCount`, `KeyStatePasteDelay`).
+const KEY_STATE_INTERVAL: Duration = Duration::from_millis(50);
+const KEY_STATE_WAIT_COUNT: u32 = 20;
+const KEY_STATE_PASTE_DELAY: Duration = Duration::from_millis(200);
+
+/// Follow the modifiers that are down now until they are released.
+fn watch_held_keys(app: &AppHandle) {
+    let st = state(app);
+    st.held_keys.end();
+    let mut keys = ditto_platform::input::HeldModifiers::new();
+    if !st.settings().hotkey_again_moves_selection || !keys.any_down() {
+        return;
+    }
+    let turn = st.held_keys.begin();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut keys = ditto_platform::input::HeldModifiers::new();
+        let st = state(&app);
+        let mut waited = 0;
+        loop {
+            std::thread::sleep(KEY_STATE_INTERVAL);
+            if !st.held_keys.still(turn) {
+                return;
+            }
+            waited += 1;
+            if !keys.any_down() {
+                break;
+            }
+        }
+        if st.held_keys.moved.load(Ordering::SeqCst) || waited > KEY_STATE_WAIT_COUNT {
+            std::thread::sleep(KEY_STATE_PASTE_DELAY);
+            if st.held_keys.still(turn) {
+                let _ = app.emit_to(POPUP, EVENT_KEYS_RELEASED, ());
+            }
+        }
+        if st.held_keys.still(turn) {
+            st.held_keys.end();
+        }
+    });
+}
+
+/// The activation hotkey (Ditto: `CMainFrame::OnHotKey`). With its modifiers still held since it
+/// opened the window it moves the selection; otherwise it hides a window that is in front, unless
+/// that is to be kept open, and shows it if not.
+pub fn on_hotkey(app: &AppHandle) {
+    let st = state(app);
+    let window = app.get_webview_window(POPUP);
+    let visible = window.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false));
+    if visible && st.held_keys.held() {
+        st.held_keys.moved.store(true, Ordering::SeqCst);
+        let _ = app.emit_to(POPUP, EVENT_HOTKEY_AGAIN, ());
+        return;
+    }
+    let in_front = visible && window.is_some_and(|w| w.is_focused().unwrap_or(false));
+    if in_front && !st.settings().keep_open_on_blur {
+        hide(app);
+        return;
+    }
+    watch_held_keys(app);
+    open(app);
+}
+
+/// Show the quick-paste window (tray).
 pub fn show(app: &AppHandle) {
+    state(app).held_keys.end();
+    open(app);
+}
+
+fn open(app: &AppHandle) {
     let window = match create_popup(app) {
         Ok(w) => w,
         Err(e) => {
@@ -207,9 +311,6 @@ pub fn show(app: &AppHandle) {
     let settings = st.settings();
     let visible = window.is_visible().unwrap_or(false);
     if visible && window.is_focused().unwrap_or(false) {
-        if settings.hotkey_again_moves_selection {
-            let _ = window.emit(EVENT_HOTKEY_AGAIN, ());
-        }
         return;
     }
 
@@ -271,6 +372,7 @@ pub fn hide(app: &AppHandle) {
         return;
     }
     let st = state(app);
+    st.held_keys.end();
     let current = st.settings();
     let zoom = zoom_factor(&current);
     let position = window.outer_position().ok().map(|p| (p.x, p.y));
@@ -300,6 +402,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     match event {
         WindowEvent::Focused(false) => {
             let st = state(app);
+            st.held_keys.end();
             let recently_shown = st.lock_popup_shown_at().is_some_and(|t| t.elapsed() < BLUR_GRACE);
             let menu_just_opened = st.lock_menu_shown_at().is_some_and(|t| t.elapsed() < MENU_BLUR_GRACE);
             if !recently_shown && !menu_just_opened && !st.settings().keep_open_on_blur {

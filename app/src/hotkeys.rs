@@ -150,7 +150,7 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
 fn on_hotkey(app: &AppHandle, id: u32) {
     let Some(action) = state(app).lock_hotkeys().get(&id).copied() else { return };
     match action {
-        HotkeyAction::ShowPopup => popup::show(app),
+        HotkeyAction::ShowPopup => popup::on_hotkey(app),
         HotkeyAction::TextOnlyPaste => {
             let app = app.clone();
             std::thread::spawn(move || paste::paste_clipboard_as_plain_text(&app));
@@ -160,16 +160,16 @@ fn on_hotkey(app: &AppHandle, id: u32) {
             let settings = st.settings();
             let id = st.store().clip_at(ListScope::Main, settings.show_grouped_in_main, position).ok().flatten();
             if let Some(id) = id {
-                run_paste(app, id, Some(settings.position_hotkeys_send_paste));
+                run_paste(app, id, Some(settings.position_hotkeys_send_paste), !settings.position_hotkeys_move_to_top);
             }
         }
-        HotkeyAction::PasteClip(id) => run_paste(app, id, Some(true)),
+        HotkeyAction::PasteClip(id) => run_paste(app, id, Some(true), false),
         HotkeyAction::CopyBuffer(buffer, action) => crate::copy_buffers::on_hotkey(app, buffer, action),
     }
 }
 
-fn run_paste(app: &AppHandle, id: i64, send_paste: Option<bool>) {
-    let req = PasteRequest { ids: vec![id], send_paste, ..Default::default() };
+fn run_paste(app: &AppHandle, id: i64, send_paste: Option<bool>, keep_order: bool) {
+    let req = PasteRequest { ids: vec![id], send_paste, keep_order, ..Default::default() };
     if let Err(e) = paste::paste(app, req) {
         log::warn!("hotkey paste failed: {e}");
     }

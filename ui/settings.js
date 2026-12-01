@@ -305,13 +305,14 @@
         t('Global hot keys'),
         hotkey('hotkey_activate', t('Open Ditto-RS')),
         hotkey('hotkey_text_only_paste', t('Paste clipboard as plain text')),
-        check('hotkey_again_moves_selection', t('Pressing "Open Ditto-RS" again moves the selection down')),
+        check('hotkey_again_moves_selection', t('Pressing "Open Ditto-RS" again with its modifiers still held moves the selection down. Letting go of them pastes.')),
         check('move_to_top_on_paste', t('Move clips to the top of the list on paste')),
       ),
       section(
         t('Paste positions (global hot keys for the last ten copies)'),
         grid,
         check('position_hotkeys_send_paste', t('Paste right away (otherwise only put the clip on the clipboard)')),
+        check('position_hotkeys_move_to_top', t('Move clips to the top of the list on paste')),
       ),
       // Ditto's "Quick Paste Keyboard" page, and what the keys do (shortcuts-options.js).
       ...D.shortcutOptions.sections({ saved, draft, changed, section, number }),

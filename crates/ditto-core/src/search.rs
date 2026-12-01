@@ -12,7 +12,7 @@
 //!
 //! The query is evaluated against the description (default), the full text and/or the
 //! quick-paste text; a clip matches when any enabled field matches. A `/q ` (or `\q `)
-//! prefix searches only quick-paste text and `/f ` (or `\f `) only the full text.
+//! prefix adds the quick-paste text to them and `/f ` (or `\f `) the full text.
 //! Matching is case-insensitive (Unicode-aware, where SQLite's `LIKE` is ASCII-only).
 //!
 //! Not in Ditto: the text recognised in an image clip (OCR) is searched together with the
@@ -66,7 +66,7 @@ pub struct SearchFields<'a> {
     pub image_text: Option<&'a str>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Pattern {
     /// Lower-cased literal.
     Substring(String),
@@ -74,13 +74,13 @@ enum Pattern {
     Wildcard(Regex),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Term {
     negated: bool,
     pattern: Pattern,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Matcher {
     /// OR of AND-groups.
     Boolean(Vec<Vec<Term>>),
@@ -88,73 +88,98 @@ enum Matcher {
     Regex(Regex),
 }
 
+/// What each field is searched for; `None` for a field that is not searched.
 #[derive(Debug)]
 pub struct CompiledSearch {
-    matcher: Matcher,
-    scopes: SearchScopes,
+    description: Option<Matcher>,
+    quick_paste: Option<Matcher>,
+    full_text: Option<Matcher>,
 }
 
 impl CompiledSearch {
     /// Compile a search. Returns `Ok(None)` when the query filters nothing.
+    ///
+    /// As in Ditto (`CQPasteWnd::FillList`), `/q ` and `/f ` add their field to the ones that are
+    /// ticked. The description is always searched for what was typed, prefix and all, and so is
+    /// the quick-paste text with `/f `.
     pub fn compile(spec: &SearchSpec) -> Result<Option<Self>> {
-        let mut query = spec.query.as_str();
-        let mut scopes = spec.scopes;
-        if let Some(rest) = query.strip_prefix("/q ").or_else(|| query.strip_prefix("\\q ")) {
-            query = rest;
-            scopes = SearchScopes { description: false, full_text: false, quick_paste: true };
-        } else if let Some(rest) = query.strip_prefix("/f ").or_else(|| query.strip_prefix("\\f ")) {
-            query = rest;
-            scopes = SearchScopes { description: false, full_text: true, quick_paste: false };
-        }
-        if !scopes.description && !scopes.full_text && !scopes.quick_paste {
-            scopes.description = true;
-        }
-        let trimmed = query.trim();
-        if trimmed.is_empty() {
-            return Ok(None);
-        }
-        let matcher = match spec.mode {
-            SearchMode::Contains => Matcher::Contains(trimmed.to_lowercase()),
-            SearchMode::Regex => Matcher::Regex(
-                RegexBuilder::new(trimmed)
-                    .case_insensitive(true)
-                    .size_limit(1 << 22)
-                    .build()
-                    .map_err(|e| Error::Pattern(e.to_string()))?,
-            ),
-            SearchMode::Wildcard => match parse_boolean(query)? {
-                Some(groups) => Matcher::Boolean(groups),
-                None => return Ok(None),
+        let typed = spec.query.as_str();
+        let without = |prefix: char| typed.strip_prefix(['/', '\\']).and_then(|q| q.strip_prefix(prefix)).and_then(|q| q.strip_prefix(' '));
+        let (q, f) = (without('q'), without('f'));
+        let scopes = spec.scopes;
+        // Nothing ticked: the description.
+        let description = scopes.description || (!scopes.full_text && !scopes.quick_paste);
+        let wanted = q.or(f).unwrap_or(typed);
+        let Some(wanted) = matcher(wanted, spec.mode)? else { return Ok(None) };
+        let as_typed = || matcher(typed, spec.mode);
+        Ok(Some(match (q, f) {
+            (Some(_), _) => Self {
+                description: if description { as_typed()? } else { None },
+                full_text: if scopes.full_text { Some(wanted.clone()) } else { None },
+                quick_paste: Some(wanted),
             },
-        };
-        Ok(Some(Self { matcher, scopes }))
-    }
-
-    pub fn scopes(&self) -> SearchScopes {
-        self.scopes
+            (None, Some(_)) => Self {
+                description: if description { as_typed()? } else { None },
+                quick_paste: if scopes.quick_paste { as_typed()? } else { None },
+                full_text: Some(wanted),
+            },
+            (None, None) => Self {
+                description: description.then(|| wanted.clone()),
+                quick_paste: scopes.quick_paste.then(|| wanted.clone()),
+                full_text: scopes.full_text.then_some(wanted),
+            },
+        }))
     }
 
     /// Whether [`SearchFields::full_text`] must be supplied.
     pub fn needs_full_text(&self) -> bool {
-        self.scopes.full_text
+        self.full_text.is_some()
     }
 
     /// Whether [`SearchFields::image_text`] must be supplied. An image's description is only
     /// "Image W × H", so its recognised text stands in for both the description and the full text.
     pub fn needs_image_text(&self) -> bool {
-        self.scopes.description || self.scopes.full_text
+        self.description.is_some() || self.full_text.is_some()
     }
 
     pub fn matches(&self, fields: &SearchFields<'_>) -> bool {
-        (self.scopes.description && self.matches_field(fields.description))
-            || (self.scopes.quick_paste && fields.quick_paste.is_some_and(|q| self.matches_field(q)))
-            || (self.scopes.full_text && fields.full_text.is_some_and(|t| self.matches_field(t)))
-            || (self.needs_image_text() && fields.image_text.is_some_and(|t| self.matches_field(t)))
+        let hit = |matcher: &Option<Matcher>, text: Option<&str>| matcher.as_ref().zip(text).is_some_and(|(m, t)| m.matches(t));
+        hit(&self.description, Some(fields.description))
+            || hit(&self.quick_paste, fields.quick_paste)
+            || hit(&self.full_text, fields.full_text)
+            || hit(&self.description, fields.image_text)
+            || hit(&self.full_text, fields.image_text)
     }
 
-    /// Evaluate the query against a single string.
-    pub fn matches_field(&self, field: &str) -> bool {
-        match &self.matcher {
+    /// Whether a group is found by this search: by its name, which Ditto keeps where the
+    /// description of a clip is.
+    pub fn matches_group(&self, name: &str) -> bool {
+        self.matches(&SearchFields { description: name, ..Default::default() })
+    }
+}
+
+/// What a query looks for, or `None` when it is empty.
+fn matcher(query: &str, mode: SearchMode) -> Result<Option<Matcher>> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    Ok(match mode {
+        SearchMode::Contains => Some(Matcher::Contains(trimmed.to_lowercase())),
+        SearchMode::Regex => Some(Matcher::Regex(
+            RegexBuilder::new(trimmed)
+                .case_insensitive(true)
+                .size_limit(1 << 22)
+                .build()
+                .map_err(|e| Error::Pattern(e.to_string()))?,
+        )),
+        SearchMode::Wildcard => parse_boolean(query)?.map(Matcher::Boolean),
+    })
+}
+
+impl Matcher {
+    fn matches(&self, field: &str) -> bool {
+        match self {
             Matcher::Contains(needle) => field.to_lowercase().contains(needle.as_str()),
             Matcher::Regex(re) => re.is_match(field),
             Matcher::Boolean(groups) => {
@@ -258,7 +283,7 @@ mod tests {
     }
 
     fn hit(query: &str, text: &str) -> bool {
-        search(query, SearchMode::Wildcard).matches_field(text)
+        search(query, SearchMode::Wildcard).matches_group(text)
     }
 
     #[test]
@@ -305,13 +330,34 @@ mod tests {
     #[test]
     fn contains_and_regex_modes() {
         let c = search("a OR b", SearchMode::Contains);
-        assert!(c.matches_field("xa or by"));
-        assert!(!c.matches_field("a"));
+        assert!(c.matches_group("xa or by"));
+        assert!(!c.matches_group("a"));
         let r = search(r"^\d{3}-\d{4}$", SearchMode::Regex);
-        assert!(r.matches_field("555-1234"));
-        assert!(!r.matches_field("call 555-1234"));
+        assert!(r.matches_group("555-1234"));
+        assert!(!r.matches_group("call 555-1234"));
         let bad = CompiledSearch::compile(&SearchSpec { query: "(".into(), mode: SearchMode::Regex, ..Default::default() });
         assert!(matches!(bad, Err(Error::Pattern(_))));
+    }
+
+    #[test]
+    fn a_prefix_adds_its_field_to_the_ticked_ones() {
+        let with = |query: &str, scopes: SearchScopes| CompiledSearch::compile(&SearchSpec { query: query.into(), mode: SearchMode::Contains, scopes }).unwrap().unwrap();
+        let all = SearchScopes { description: true, full_text: true, quick_paste: true };
+        let full = SearchFields { description: "top", quick_paste: Some("sig"), full_text: Some("top and tail"), image_text: None };
+        // /q also searches the full text when that is ticked, and the description for what was typed.
+        assert!(with("/q tail", all).matches(&full));
+        assert!(!with("/q tail", SearchScopes::default()).matches(&full));
+        assert!(with("/q sig", SearchScopes::default()).matches(&full));
+        assert!(!with("/q top", SearchScopes::default()).matches(&full), "the description is searched for \"/q top\"");
+        assert!(with("\\q top", SearchScopes::default()).matches(&SearchFields { description: "type \\q top", ..Default::default() }));
+        // /f searches the quick-paste text for what was typed.
+        assert!(with("/f tail", SearchScopes::default()).matches(&full));
+        assert!(!with("/f sig", all).matches(&full));
+        assert!(with("/f sig", all).matches(&SearchFields { quick_paste: Some("/f sig"), ..Default::default() }));
+        // A group is found by its name, where the description of a clip is.
+        assert!(with("wor", SearchScopes::default()).matches_group("Work"));
+        assert!(!with("wor", SearchScopes { description: false, full_text: true, quick_paste: false }).matches_group("Work"));
+        assert!(CompiledSearch::compile(&SearchSpec { query: "/q ".into(), ..Default::default() }).unwrap().is_none());
     }
 
     #[test]
@@ -352,10 +398,12 @@ mod tests {
         assert!(search("/f total due", SearchMode::Wildcard).matches(&image));
         assert!(search("invoice.*due", SearchMode::Regex).matches(&SearchFields { image_text: Some("Invoice 48213 Total due"), ..image }));
         assert!(!search("receipt", SearchMode::Wildcard).matches(&image));
-        // Quick-paste-only searches ignore it.
+        // A search of the quick-paste text does not find it.
         let quick = search("/q invoice", SearchMode::Wildcard);
-        assert!(!quick.needs_image_text());
         assert!(!quick.matches(&image));
+        let only = SearchScopes { description: false, full_text: false, quick_paste: true };
+        let quick = CompiledSearch::compile(&SearchSpec { query: "invoice".into(), mode: SearchMode::Wildcard, scopes: only }).unwrap().unwrap();
+        assert!(!quick.needs_image_text() && !quick.matches(&image));
         // An image that has not been read yet only matches on its description.
         let unread = SearchFields { image_text: None, ..image };
         assert!(!search("invoice", SearchMode::Wildcard).matches(&unread));

@@ -250,3 +250,12 @@ svg.icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentCol
 .dialog label.check { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .dialog .meta { font-size: 11.5px; color: var(--muted); display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .dialog .error { color: var(--danger); font-size: 12px; }
+
+/* A formatted clip being edited: on paper, whatever the theme, so that its colours can be read. */
+.rich-edit { flex: 1; min-height: 120px; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; outline: none; background: #ffffff; color: #1c1e22; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; cursor: text; user-select: text; -webkit-user-select: text; }
+.rich-edit:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.rich-edit ul { margin: 0; padding-inline-start: 20px; }
+.rich-edit a { color: #3a37b0; }
+/* A group that a search has found, among the clips. */
+.clip.group-row .text { font-weight: 600; }
+.clip.group-row .badges { align-items: center; }

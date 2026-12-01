@@ -38,6 +38,30 @@ pub fn strip_cf_html_header(html: &str) -> &str {
     html
 }
 
+/// A text with its entities (`&amp;`, `&#233;`) decoded.
+pub(crate) fn decode_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let name_end = rest.bytes().take(34).position(|b| b == b';');
+        let decoded = |name: &str| if name == "nbsp" { Some('\u{a0}') } else { decode_entity(name) };
+        match name_end.and_then(|e| decoded(&rest[1..e]).map(|c| (c, e))) {
+            Some((c, e)) => {
+                out.push(c);
+                rest = &rest[e + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 fn decode_entity(name: &str) -> Option<char> {
     if let Some(num) = name.strip_prefix('#') {
         let code = if let Some(hex) = num.strip_prefix('x').or_else(|| num.strip_prefix('X')) {

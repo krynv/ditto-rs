@@ -322,7 +322,13 @@
       }
       const found = clips.filter((c) => inScope(c, request.scope) && (!match || match(c)));
       const page = found.slice(request.offset, request.offset + request.limit);
-      return { items: page.map(summary), has_more: request.offset + page.length < found.length, search_error: null };
+      const hasMore = request.offset + page.length < found.length;
+      // A search finds groups by their names too.
+      const query = (request.query || '').trim().toLowerCase();
+      const within = request.scope && request.scope.kind === 'group' ? request.scope.id : null;
+      const named = query && !hasMore ? groups.filter((g) => g.name.toLowerCase().includes(query) && (within == null || g.parent_id === within)) : [];
+      const counted = named.map((g) => ({ ...g, clip_count: clips.filter((c) => c.group_id === g.id).length }));
+      return { items: page.map(summary), has_more: hasMore, groups: counted, search_error: null };
     },
     clip_thumbnail: ({ id }) => (find(id) && find(id).image ? picture.thumbnail : null),
     clip_details: ({ id }) => {
@@ -381,6 +387,17 @@
       changed();
       return null;
     },
+    clip_rich: ({ id }) => {
+      const c = find(id);
+      return c && c.html ? c.html.replace(/^<p>/, '<div>').replace(/<\/p>$/, '</div>') : null;
+    },
+    update_clip_rich: ({ id, html }) => {
+      const c = find(id);
+      const lines = [...new DOMParser().parseFromString(html, 'text/html').body.childNodes].map((node) => node.textContent);
+      if (c) Object.assign(c, { html, text: lines.join('\n'), description: lines.join('\n') });
+      changed();
+      return null;
+    },
     update_clip_properties: ({ id, properties }) => {
       const c = find(id);
       if (c) {
@@ -435,6 +452,7 @@
     },
     delete_group: ({ id, delete_clips }) => {
       groups = groups.filter((g) => g.id !== id);
+      groups.forEach((g) => { if (g.parent_id === id) g.parent_id = null; });
       if (delete_clips) clips = clips.filter((c) => c.group_id !== id);
       else clips.forEach((c) => { if (c.group_id === id) c.group_id = null; });
       emit('groups-changed', null);

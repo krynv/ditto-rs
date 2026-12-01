@@ -65,17 +65,26 @@
   // ---- helpers ------------------------------------------------------------------------
 
   const primaryMod = (e) => (isMac ? e.metaKey : e.ctrlKey);
-  const currentClip = () => (S.cursor >= 0 ? S.items[S.cursor] : null);
+  // A search lists the groups it finds after the clips. They are rows like these, but no clips.
+  const groupRows = (response) => (response.groups || []).map((g) => ({ id: -g.id, group: g, kind: 'group', description: g.name, formats: [] }));
+  const currentClip = () => (S.cursor >= 0 && S.items[S.cursor] && !S.items[S.cursor].group ? S.items[S.cursor] : null);
+  /** The group whose row is the current one, while no clip is selected. */
+  const currentGroup = () => ((S.items[S.cursor] && !selectedIds().length && S.items[S.cursor].group) || null);
+  const openGroup = (group) => {
+    searchEl.value = '';
+    S.query = '';
+    return setScope({ kind: 'group', id: group.id });
+  };
   const inGroup = () => S.scope.kind === 'group';
   const groupName = (id) => (S.groups.find((g) => g.id === id) || {}).name;
 
   function selectedIds() {
     // In list order, so multi-paste follows Ditto's order rules.
-    return S.items.filter((c) => S.selected.has(c.id)).map((c) => c.id);
+    return selectedClips().map((c) => c.id);
   }
 
   function selectedClips() {
-    return S.items.filter((c) => S.selected.has(c.id));
+    return S.items.filter((c) => !c.group && S.selected.has(c.id));
   }
 
   async function call(cmd, args, okMessage) {
@@ -109,6 +118,17 @@
     const row = el('div', 'clip');
     row.dataset.index = String(index);
     row.setAttribute('role', 'option');
+    if (clip.group) {
+      row.classList.add('group-row');
+      const text = el('div', 'text', clip.group.name);
+      const body = el('div', 'body');
+      body.append(text);
+      const badges = el('div', 'badges');
+      badges.append(el('span', 'count', String(clip.group.clip_count)), icon('folder'));
+      row.append(el('span', 'num', S.settings.show_quick_paste_numbers && index < 10 ? String((index + 1) % 10) : ''), body, badges);
+      row.setAttribute('aria-label', `${t('Group')}: ${clip.group.name}`);
+      return row;
+    }
 
     const num = el('span', 'num', S.settings.show_quick_paste_numbers && index < 10 ? String((index + 1) % 10) : '');
     row.append(num);
@@ -277,7 +297,7 @@
       return;
     }
     if (seq !== S.reloadSeq) return;
-    S.items = res.items;
+    S.items = [...res.items, ...groupRows(res)];
     S.hasMore = res.has_more;
     searchEl.classList.toggle('invalid', !!res.search_error);
     searchEl.title = res.search_error ? t('Invalid pattern: {error}', { error: res.search_error }) : '';
@@ -311,7 +331,7 @@
       const res = await invoke('list_clips', { request: { scope: S.scope, query: S.query, offset: S.items.length, limit: PAGE } });
       if (seq !== S.reloadSeq) return;
       const start = S.items.length;
-      S.items.push(...res.items);
+      S.items.push(...res.items, ...groupRows(res));
       S.hasMore = res.has_more;
       appendRows(start);
     } catch (e) {
@@ -375,6 +395,11 @@
   // ---- actions --------------------------------------------------------------------------
 
   async function paste(opts = {}) {
+    const group = opts.ids ? null : currentGroup();
+    if (group) {
+      await openGroup(group);
+      return;
+    }
     const ids = opts.ids || selectedIds();
     if (!ids.length) return;
     try {
@@ -386,6 +411,7 @@
           combine_images: opts.combine || null,
           keep_order: !!opts.keepOrder,
           from_popup: true,
+          from_group: inGroup(),
           script: opts.script || null,
         },
       });
@@ -397,7 +423,8 @@
   function pastePosition(position, plain) {
     if (position >= S.items.length) return;
     moveCursor(position);
-    paste({ ids: [S.items[position].id], plain });
+    if (S.items[position].group) openGroup(S.items[position].group);
+    else paste({ ids: [S.items[position].id], plain });
   }
 
   async function copySelection(plain) {
@@ -408,6 +435,11 @@
   }
 
   async function deleteSelection() {
+    const group = currentGroup();
+    if (group) {
+      deleteGroupDialog(group.id);
+      return;
+    }
     const ids = selectedIds();
     if (!ids.length) return;
     const doDelete = async () => {
@@ -963,14 +995,24 @@
     }
     items.push('-');
     items.push({ label: t('New Group…'), shortcut: menuKeys('new_group'), action: () => newGroupDialog([]) });
-    items.push({ label: t('Rename Group…'), shortcut: menuKeys('rename_group'), disabled: !inGroup(), action: renameGroupDialog });
-    items.push({ label: t('Delete Group…'), shortcut: menuKeys('delete_group'), disabled: !inGroup(), action: deleteGroupDialog });
+    items.push({ label: t('Rename Group…'), shortcut: menuKeys('rename_group'), disabled: !inGroup(), action: () => renameGroupDialog() });
+    items.push({ label: t('Delete Group…'), shortcut: menuKeys('delete_group'), disabled: !inGroup(), action: () => deleteGroupDialog() });
     return items;
   }
 
   function openContextMenu(x, y) {
     if (!S.items.length) {
       openMenu([...(D.importExport ? [D.importExport.importItem(menuKeys)] : []), { label: t('New Clip'), shortcut: menuKeys('new_clip'), action: () => editorDialog(null) }], x, y);
+      return;
+    }
+    const group = currentGroup();
+    if (group) {
+      openMenu([
+        { label: group.name, action: () => openGroup(group) },
+        '-',
+        { label: t('Rename Group…'), action: () => renameGroupDialog(group.id) },
+        { label: t('Delete Group…'), action: () => deleteGroupDialog(group.id) },
+      ], x, y);
       return;
     }
     openMenu(clipMenuItems(), x, y);
@@ -1022,7 +1064,7 @@
         e.preventDefault();
         e.stopPropagation();
         close();
-      } else if (e.key === 'Enter' && primary && (e.target.tagName !== 'TEXTAREA' || primaryMod(e))) {
+      } else if (e.key === 'Enter' && primary && ((e.target.tagName !== 'TEXTAREA' && !e.target.isContentEditable) || primaryMod(e))) {
         e.preventDefault();
         e.stopPropagation();
         primary.action();
@@ -1057,18 +1099,37 @@
       return;
     }
     const details = await call('clip_details', { id: clip.id });
-    editorDialog(clip, details.text || '');
+    // A formatted clip is edited with its formatting. The app makes this HTML itself, out of
+    // the clip's (ditto-core's rich.rs): it has no markup but the kinds it knows.
+    const formatted = clip.formats.includes('html') || clip.formats.includes('rtf');
+    editorDialog(clip, details.text || '', formatted ? await call('clip_rich', { id: clip.id }) : null);
   }
 
-  function editorDialog(clip, text = '') {
-    const area = el('textarea');
-    area.value = text;
+  function editorDialog(clip, text = '', rich = null) {
+    const area = el(rich ? 'div' : 'textarea', rich ? 'rich-edit' : '');
+    if (rich) {
+      area.contentEditable = 'true';
+      area.setAttribute('role', 'textbox');
+      area.setAttribute('aria-multiline', 'true');
+      area.setAttribute('aria-label', t('Edit Clip'));
+      area.innerHTML = rich;
+      // Text is pasted into it as text: what else is on the clipboard stays out of the window.
+      area.addEventListener('paste', (e) => {
+        e.preventDefault();
+        document.execCommand('insertText', false, e.clipboardData ? e.clipboardData.getData('text/plain') : '');
+      });
+      area.addEventListener('drop', (e) => e.preventDefault());
+      area.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
+    } else {
+      area.value = text;
+    }
     area.spellcheck = false;
     let dlg;
     const save = async () => {
       const value = area.value;
       try {
-        if (clip) await invoke('update_clip_text', { id: clip.id, text: value });
+        if (rich) await invoke('update_clip_rich', { id: clip.id, html: area.innerHTML });
+        else if (clip) await invoke('update_clip_text', { id: clip.id, text: value });
         else await invoke('new_clip', { text: value, group_id: inGroup() ? S.scope.id : null });
         dlg.close();
       } catch (e) {
@@ -1193,9 +1254,11 @@
               return;
             }
             try {
-              await invoke('create_group', { name: name.value, parent_id: parent.value ? Number(parent.value) : null, clip_ids: clipIds });
+              const id = await invoke('create_group', { name: name.value, parent_id: parent.value ? Number(parent.value) : null, clip_ids: clipIds });
               dlg.close();
               toast(t('Created group {name}', { name: name.value.trim() }));
+              // Ditto opens the group that a selection has been put into.
+              if (clipIds.length) await setScope({ kind: 'group', id });
             } catch (e) {
               toast(String(e), 'error');
             }
@@ -1206,26 +1269,25 @@
     });
   }
 
-  function renameGroupDialog() {
-    if (!inGroup()) return;
+  function renameGroupDialog(id = inGroup() ? S.scope.id : null) {
+    if (id == null) return;
     const name = el('input');
     name.type = 'text';
-    name.value = groupName(S.scope.id) || '';
+    name.value = groupName(id) || '';
     let dlg;
     dlg = openDialog({
       title: t('Rename Group'),
       body: field(t('Name'), name),
       buttons: [
         { label: t('Cancel'), action: () => dlg.close() },
-        { label: t('Rename'), primary: true, action: async () => { await call('rename_group', { id: S.scope.id, name: name.value }); dlg.close(); } },
+        { label: t('Rename'), primary: true, action: async () => { await call('rename_group', { id, name: name.value }); dlg.close(); } },
       ],
       initialFocus: name,
     });
   }
 
-  function deleteGroupDialog() {
-    if (!inGroup()) return;
-    const id = S.scope.id;
+  function deleteGroupDialog(id = inGroup() ? S.scope.id : null) {
+    if (id == null) return;
     const keep = el('input');
     keep.type = 'radio';
     keep.name = 'del';
@@ -1238,7 +1300,7 @@
     const b = el('label', 'check');
     b.append(drop, t('Delete its clips too'));
     const body = el('div');
-    body.append(el('p', 'muted', t('Sub-groups are deleted as well.')), a, b);
+    body.append(el('p', 'muted', t('Its sub-groups go to the top level.')), a, b);
     let dlg;
     dlg = openDialog({
       title: t('Delete group “{name}”?', { name: groupName(id) }),
@@ -1252,7 +1314,7 @@
           action: async () => {
             await call('delete_group', { id, delete_clips: drop.checked });
             dlg.close();
-            await setScope({ kind: 'main' });
+            if (inGroup() && S.scope.id === id) await setScope({ kind: 'main' });
           },
         },
       ],
@@ -1577,6 +1639,8 @@
 
     listen('popup-shown', (e) => onShown(e.payload || {}));
     listen('popup-hotkey-again', () => moveCursor(S.cursor + 1));
+    // The hotkey's modifiers, held since it opened the window, were let go of: what it moved to is pasted.
+    listen('popup-keys-released', () => { if (dialogLayer.hidden) paste(); });
     // A copy buffer's Copy hot key, pressed in this window: the selected clip goes into that buffer.
     listen('copy-buffer-put', (e) => { if (dialogLayer.hidden && D.copyBuffers) D.copyBuffers.putSelected(e.payload, selectedIds()); });
     listen('clips-changed', scheduleReload);

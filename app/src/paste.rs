@@ -42,6 +42,8 @@ pub struct PasteRequest {
     pub send_paste: Option<bool>,
     /// The request comes from the quick-paste window (hide it and restore focus).
     pub from_popup: bool,
+    /// It is made in a group's list (Ditto: `m_pastedFromGroup`): that list's order changes.
+    pub from_group: bool,
     /// The paste script picked from Special Paste, by its `guid` (Ditto: `m_pasteScriptGuid`).
     pub script: Option<String>,
 }
@@ -76,12 +78,11 @@ pub fn combine(mut contents: Vec<ClipContent>, settings: &Settings, req: &PasteR
     if settings.multi_paste_reverse {
         contents.reverse();
     }
-    if contents.len() > 1 && req.transform.is_none() && !req.plain_text && contents.iter().all(|c| !c.files().is_empty()) {
-        // Like Ditto's CF_HDROP aggregator: one combined file list.
-        let files: Vec<String> = contents.iter().flat_map(ClipContent::files).collect();
-        let mut merged = ClipContent::from_files(&files);
-        merged.set(ditto_core::formats::TEXT, files.join(transform::LINE_ENDING).into_bytes());
-        return Ok(merged);
+    if contents.len() > 1 && req.transform.is_none() && !req.plain_text {
+        let merged = ditto_core::multi_paste::join(&contents, &transform::expand_separator(&settings.multi_paste_separator));
+        if !merged.is_empty() {
+            return Ok(merged);
+        }
     }
     let texts: Vec<String> = contents.iter().filter_map(ClipContent::plain_text).collect();
     if texts.is_empty() {
@@ -124,10 +125,8 @@ pub fn put_on_clipboard(app: &AppHandle, settings: &Settings, req: &PasteRequest
     {
         let mut store = st.store();
         let move_to_top = settings.move_to_top_on_paste && !req.keep_order;
-        for &id in &req.ids {
-            if let Err(e) = store.mark_pasted(id, move_to_top) {
-                log::warn!("could not update clip {id}: {e}");
-            }
+        if let Err(e) = store.mark_pasted(&req.ids, move_to_top, req.from_group) {
+            log::warn!("could not update the clips {:?}: {e}", req.ids);
         }
     }
     emit_clips_changed(app);

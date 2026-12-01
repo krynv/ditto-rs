@@ -231,8 +231,9 @@ pub fn handle_forwarded(app: &AppHandle, argv: &[String]) {
         if options {
             popup::open_settings(&handle);
         } else if !background {
-            // Launching Ditto again (or `--show`) opens the quick-paste window.
-            popup::show(&handle);
+            // Launching Ditto again opens the quick-paste window. `--show` is also what people bind
+            // to a key where global hotkeys cannot be registered, so it does what the hotkey does.
+            popup::on_hotkey(&handle);
         }
     });
     if let Err(e) = result {

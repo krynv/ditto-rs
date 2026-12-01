@@ -20,6 +20,7 @@
 pub mod clipboard;
 mod clipboard_context;
 pub mod custom_formats;
+pub mod datetime;
 pub mod disk;
 pub mod focus;
 pub mod input;

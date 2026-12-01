@@ -53,6 +53,9 @@ impl Default for ListRequest {
 pub struct ListResponse {
     #[serde(flatten)]
     page: ListPage,
+    /// The groups that a search finds by their names, after the last of the clips (Ditto lists
+    /// them as rows of the same list).
+    groups: Vec<Group>,
     /// Set when the search pattern is invalid (the list is then unfiltered).
     search_error: Option<String>,
 }
@@ -71,7 +74,7 @@ pub fn list_clips(app: AppHandle, request: ListRequest) -> CmdResult<ListRespons
         Err(e) => (None, Some(e.to_string())),
     };
     if search_error.is_some() {
-        return Ok(ListResponse { page: ListPage { items: Vec::new(), has_more: false }, search_error });
+        return Ok(ListResponse { page: ListPage { items: Vec::new(), has_more: false }, groups: Vec::new(), search_error });
     }
     let query = ListQuery {
         scope: request.scope,
@@ -80,8 +83,20 @@ pub fn list_clips(app: AppHandle, request: ListRequest) -> CmdResult<ListRespons
         offset: request.offset,
         limit: request.limit.clamp(1, 1000),
     };
-    let page = st.store().list(&query).map_err(err)?;
-    Ok(ListResponse { page, search_error: None })
+    let store = st.store();
+    let page = store.list(&query).map_err(err)?;
+    let groups = match &search {
+        Some(search) if !page.has_more => {
+            let within = match request.scope {
+                ListScope::Main => None,
+                ListScope::Group(id) => Some(id),
+            };
+            let here = |g: &Group| within.is_none() || g.parent_id == within;
+            store.groups().map_err(err)?.into_iter().filter(|g| here(g) && search.matches_group(&g.name)).collect()
+        }
+        _ => Vec::new(),
+    };
+    Ok(ListResponse { page, groups, search_error: None })
 }
 
 #[derive(Debug, Serialize)]
@@ -188,6 +203,28 @@ pub fn update_clip_text(app: AppHandle, id: i64, text: String) -> CmdResult<()> 
     let st = state(&app);
     let chars = st.settings().description_chars as usize;
     st.store().update_text(id, &text, chars).map_err(err)?;
+    emit_clips_changed(&app);
+    Ok(())
+}
+
+/// What a clip with formatting looks like in the editor; nothing for a plain one.
+#[tauri::command(rename_all = "snake_case")]
+pub fn clip_rich(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
+    let content = state(&app).store().content(id).map_err(err)?;
+    let large = |part: Option<&str>| part.is_some_and(|p| p.len() > PREVIEW_TEXT_LIMIT);
+    Ok(if large(content.html()) || large(content.rtf()) { None } else { ditto_core::rich::editable(&content) })
+}
+
+/// Ditto "Edit Clip" of a clip with formatting, which it keeps.
+#[tauri::command(rename_all = "snake_case")]
+pub fn update_clip_rich(app: AppHandle, id: i64, html: String) -> CmdResult<()> {
+    let st = state(&app);
+    let chars = st.settings().description_chars as usize;
+    {
+        let mut store = st.store();
+        let content = ditto_core::rich::edited(&store.content(id).map_err(err)?, &html);
+        store.replace_content(id, &content, chars).map_err(err)?;
+    }
     emit_clips_changed(&app);
     Ok(())
 }

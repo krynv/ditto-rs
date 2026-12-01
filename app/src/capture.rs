@@ -3,7 +3,7 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ditto_core::settings::Settings;
 use ditto_core::store::{AddOptions, DuplicatePolicy, Store};
@@ -17,6 +17,11 @@ use crate::state::{emit_clip_captured, emit_clips_changed, state};
 /// (Ditto: `ProcessDrawClipboardDelay`, 100 ms).
 const SETTLE_DELAY: Duration = Duration::from_millis(120);
 
+/// Whether a copy comes too soon after the last one that was looked at (Ditto: `SaveClipDelay`).
+fn too_soon(since_the_last: Option<Duration>, wait: Duration) -> bool {
+    !wait.is_zero() && since_the_last.is_some_and(|passed| passed <= wait)
+}
+
 pub fn start(app: &AppHandle) -> anyhow::Result<()> {
     let (tx, rx) = mpsc::channel::<()>();
     let watcher = clipboard::watch(move || {
@@ -26,9 +31,16 @@ pub fn start(app: &AppHandle) -> anyhow::Result<()> {
 
     let handle = app.clone();
     std::thread::Builder::new().name("clip-capture".into()).spawn(move || {
+        let mut last: Option<Instant> = None;
         while rx.recv().is_ok() {
             std::thread::sleep(SETTLE_DELAY);
             while rx.try_recv().is_ok() {}
+            let wait = Duration::from_millis(state(&handle).settings().ignore_copies_faster_ms);
+            if too_soon(last.map(|at| at.elapsed()), wait) {
+                log::info!("not saving a copy made within {wait:?} of the last one");
+                continue;
+            }
+            last = Some(Instant::now());
             capture_now(&handle, false);
         }
     })?;

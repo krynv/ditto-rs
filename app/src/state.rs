@@ -22,6 +22,7 @@ pub const EVENT_SETTINGS_CHANGED: &str = "settings-changed";
 pub const EVENT_CAPTURE_CHANGED: &str = "capture-changed";
 pub const EVENT_POPUP_SHOWN: &str = "popup-shown";
 pub const EVENT_HOTKEY_AGAIN: &str = "popup-hotkey-again";
+pub const EVENT_KEYS_RELEASED: &str = "popup-keys-released";
 
 pub struct AppState {
     pub paths: Paths,
@@ -39,6 +40,8 @@ pub struct AppState {
     /// macOS: we asked for the Accessibility permission once this session.
     pub accessibility_prompted: AtomicBool,
     pub popup_shown_at: Mutex<Option<Instant>>,
+    /// The modifiers of the activation hotkey, held down since it opened the window.
+    pub held_keys: crate::popup::HeldKeys,
     /// When the quick-paste window last opened a native context menu.
     pub menu_shown_at: Mutex<Option<Instant>>,
     /// Wakes the worker that reads the text in image clips (`image_text.rs`).
@@ -62,6 +65,7 @@ impl AppState {
             watcher: Mutex::new(None),
             accessibility_prompted: AtomicBool::new(false),
             popup_shown_at: Mutex::new(None),
+            held_keys: Default::default(),
             menu_shown_at: Mutex::new(None),
             image_text_wake: Mutex::new(None),
         }

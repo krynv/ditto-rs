@@ -62,6 +62,21 @@ pub fn wait_for_modifiers_released(timeout: std::time::Duration) -> bool {
     true
 }
 
+/// Whether Shift, Ctrl, Alt, Cmd or Win are held down, to be asked again and again. Always "no"
+/// where the state of the keyboard cannot be read (pure Wayland).
+pub struct HeldModifiers(modifiers::Probe);
+
+impl HeldModifiers {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        Self(modifiers::Probe::new())
+    }
+
+    pub fn any_down(&mut self) -> bool {
+        self.0.any_down()
+    }
+}
+
 /// Whether a Shift key is held down right now (Ditto: `GetKeyState(VK_SHIFT)`). Always `false`
 /// where the state of the keyboard cannot be read: under pure Wayland, for one.
 pub fn shift_is_down() -> bool {

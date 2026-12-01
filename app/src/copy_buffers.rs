@@ -181,7 +181,7 @@ impl Host for AppHost {
     fn clip_pasted(&mut self, clip_id: i64) {
         let st = state(&self.app);
         let move_to_top = st.settings().move_to_top_on_paste;
-        if let Err(e) = st.store().mark_pasted(clip_id, move_to_top) {
+        if let Err(e) = st.store().mark_pasted(&[clip_id], move_to_top, false) {
             log::warn!("could not update clip {clip_id}: {e}");
         }
         emit_clips_changed(&self.app);
