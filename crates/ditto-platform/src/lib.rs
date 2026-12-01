@@ -24,6 +24,8 @@ pub mod datetime;
 pub mod disk;
 pub mod focus;
 pub mod input;
+#[cfg(target_os = "windows")]
+pub mod keyboard_layout;
 pub mod netinfo;
 pub mod ocr;
 pub mod sound;

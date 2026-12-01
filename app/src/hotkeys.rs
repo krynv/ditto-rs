@@ -12,6 +12,10 @@ use std::sync::{Arc, Mutex, mpsc};
 use ditto_core::i18n::mark;
 use ditto_core::store::ListScope;
 use global_hotkey::hotkey::HotKey;
+#[cfg(any(windows, test))]
+use global_hotkey::hotkey::Code;
+#[cfg(windows)]
+use global_hotkey::hotkey::Modifiers;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use tauri::{AppHandle, Manager};
 
@@ -33,6 +37,9 @@ pub enum HotkeyAction {
 struct HotkeyManager {
     manager: GlobalHotKeyManager,
     registered: Mutex<Vec<HotKey>>,
+    /// Those that the library has no name for (see [`Place`]).
+    #[cfg(windows)]
+    raw: Mutex<Option<ditto_platform::keyboard_layout::RawHotkeys>>,
 }
 
 // SAFETY: the manager is created in `setup` and only used inside `on_main_thread`, i.e. on
@@ -51,10 +58,55 @@ pub fn parse(accelerator: &str) -> Result<HotKey, String> {
     accelerator.trim().parse::<HotKey>().map_err(|e| format!("“{accelerator}”: {e}"))
 }
 
+/// Which virtual key of Windows the library takes for a key, and where that key is on a keyboard
+/// (its scan code): the keys that are in other places on other layouts.
+#[cfg(any(windows, test))]
+fn layout_keys() -> Vec<(Code, u16, u16)> {
+    use Code::*;
+    let mut keys = vec![
+        (Backquote, 0xC0, 0x29), (Minus, 0xBD, 0x0C), (Equal, 0xBB, 0x0D), (BracketLeft, 0xDB, 0x1A), (BracketRight, 0xDD, 0x1B), (Backslash, 0xDC, 0x2B),
+        (Semicolon, 0xBA, 0x27), (Quote, 0xDE, 0x28), (Comma, 0xBC, 0x33), (Period, 0xBE, 0x34), (Slash, 0xBF, 0x35), (IntlBackslash, 0xE2, 0x56),
+    ];
+    let letters = [KeyQ, KeyW, KeyE, KeyR, KeyT, KeyY, KeyU, KeyI, KeyO, KeyP, KeyA, KeyS, KeyD, KeyF, KeyG, KeyH, KeyJ, KeyK, KeyL, KeyZ, KeyX, KeyC, KeyV, KeyB, KeyN, KeyM];
+    for (i, (code, name)) in letters.into_iter().zip("QWERTYUIOPASDFGHJKLZXCVBNM".bytes()).enumerate() {
+        keys.push((code, u16::from(name), match i { 0..=9 => 0x10 + i as u16, 10..=18 => 0x1E + (i as u16 - 10), _ => 0x2C + (i as u16 - 19) }));
+    }
+    for (i, code) in [Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0].into_iter().enumerate() {
+        keys.push((code, 0x30 + (i as u16 + 1) % 10, 0x02 + i as u16));
+    }
+    keys
+}
+
+/// How a key is asked for on this keyboard, so that it is the one at that place.
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq)]
+enum Place {
+    /// By this name of the library's, its own or another one.
+    Named(Code),
+    /// By its virtual key: the library has no name for it.
+    Raw(u16),
+}
+
+#[cfg(any(windows, test))]
+fn place_of(code: Code, virtual_key_at: impl Fn(u16) -> u16) -> Place {
+    let keys = layout_keys();
+    let Some((_, own, scan)) = keys.iter().find(|(c, ..)| *c == code) else { return Place::Named(code) };
+    match virtual_key_at(*scan) {
+        0 => Place::Named(code),
+        there if there == *own => Place::Named(code),
+        there => keys.iter().find(|(_, key, _)| *key == there).map_or(Place::Raw(there), |(c, ..)| Place::Named(*c)),
+    }
+}
+
 /// Create the OS hotkey manager and route its events. Call from `setup` (main thread).
 pub fn init(app: &AppHandle) -> anyhow::Result<()> {
     let manager = GlobalHotKeyManager::new()?;
-    app.manage(Arc::new(HotkeyManager { manager, registered: Mutex::new(Vec::new()) }));
+    app.manage(Arc::new(HotkeyManager {
+        manager,
+        registered: Mutex::new(Vec::new()),
+        #[cfg(windows)]
+        raw: Mutex::new(None),
+    }));
     let handle = app.clone();
     GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
         if event.state() != HotKeyState::Pressed {
@@ -115,6 +167,8 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         }
     }
 
+    #[cfg(windows)]
+    let pressed_by = app.clone();
     let outcome = on_main_thread(app, move |m| {
         let mut registered = m.registered.lock().unwrap_or_else(|p| p.into_inner());
         if !registered.is_empty() {
@@ -125,13 +179,47 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         }
         let mut actions = HashMap::new();
         let mut failures = Vec::new();
+        #[cfg(windows)]
+        let mut raw = Vec::new();
         for (hotkey, action, label, accelerator) in parsed {
+            // The key at the place that the window showed when it was recorded.
+            #[cfg(windows)]
+            let hotkey = match place_of(hotkey.key, ditto_platform::keyboard_layout::virtual_key_at) {
+                Place::Named(code) => HotKey::new(Some(hotkey.mods), code),
+                Place::Raw(virtual_key) => {
+                    let has = |m: Modifiers| u32::from(hotkey.mods.contains(m));
+                    let modifiers = has(Modifiers::ALT) | has(Modifiers::CONTROL) << 1 | has(Modifiers::SHIFT) << 2 | has(Modifiers::SUPER) << 3;
+                    raw.push((ditto_platform::keyboard_layout::RawHotkey { id: hotkey.id(), modifiers, virtual_key }, action, label, accelerator));
+                    continue;
+                }
+            };
             match m.manager.register(hotkey) {
                 Ok(()) => {
                     registered.push(hotkey);
                     actions.insert(hotkey.id(), action);
                 }
                 Err(e) => failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &e)])),
+            }
+        }
+        #[cfg(windows)]
+        {
+            let mut slot = m.raw.lock().unwrap_or_else(|p| p.into_inner());
+            *slot = None;
+            if !raw.is_empty() {
+                let handle = pressed_by.clone();
+                let on_press = move |id| {
+                    let app = handle.clone();
+                    let _ = handle.run_on_main_thread(move || on_hotkey(&app, id));
+                };
+                let (kept, taken) = ditto_platform::keyboard_layout::RawHotkeys::register(raw.iter().map(|r| r.0).collect(), on_press);
+                *slot = Some(kept);
+                for (hotkey, action, label, accelerator) in raw {
+                    if taken.contains(&hotkey.id) {
+                        failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &"1409")]));
+                    } else {
+                        actions.insert(hotkey.id, action);
+                    }
+                }
             }
         }
         (actions, failures)
@@ -178,6 +266,29 @@ fn run_paste(app: &AppHandle, id: i64, send_paste: Option<bool>, keep_order: boo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hotkey_is_the_key_at_its_place_whatever_the_layout() {
+        let american = |scan: u16| layout_keys().iter().find(|(_, _, s)| *s == scan).map_or(0, |k| k.1);
+        for (code, ..) in layout_keys() {
+            assert_eq!(place_of(code, american), Place::Named(code));
+        }
+        // A British keyboard, as Windows reports it.
+        let british = |scan: u16| match scan { 0x29 => 0xDF, 0x28 => 0xC0, 0x2B => 0xDE, 0x56 => 0xDC, _ => american(scan) };
+        assert_eq!(place_of(Code::Backquote, british), Place::Raw(0xDF));
+        assert_eq!(place_of(Code::Quote, british), Place::Named(Code::Backquote));
+        assert_eq!(place_of(Code::Backslash, british), Place::Named(Code::Quote));
+        assert_eq!(place_of(Code::IntlBackslash, british), Place::Named(Code::Backslash));
+        assert_eq!(place_of(Code::KeyV, british), Place::Named(Code::KeyV));
+        // A French one: A and Q change places.
+        let french = |scan: u16| match scan { 0x10 => 0x41, 0x1E => 0x51, _ => american(scan) };
+        assert_eq!(place_of(Code::KeyQ, french), Place::Named(Code::KeyA));
+        assert_eq!(place_of(Code::KeyA, french), Place::Named(Code::KeyQ));
+        // What does not depend on the layout, or cannot be found out, stays.
+        assert_eq!(place_of(Code::F12, british), Place::Named(Code::F12));
+        assert_eq!(place_of(Code::Numpad5, french), Place::Named(Code::Numpad5));
+        assert_eq!(place_of(Code::Backquote, |_| 0), Place::Named(Code::Backquote));
+    }
 
     #[test]
     fn parses_the_accelerators_the_ui_records() {
