@@ -1725,6 +1725,11 @@
       updateModeButton();
       renderList();
     });
+    listen('hotkeys-changed', (e) => {
+      if (!S.info) return;
+      S.info.hotkey_problems = e.payload || [];
+      updateBanner();
+    });
     listen('capture-changed', (e) => {
       S.capturePaused = !!e.payload;
       updateHeader();

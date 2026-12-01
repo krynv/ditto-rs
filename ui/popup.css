@@ -99,7 +99,7 @@ svg.icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentCol
 .clip.selected { background: var(--accent-soft); }
 .clip.cursor { background: var(--accent-soft-2); box-shadow: inset 3px 0 0 var(--accent); }
 /* A clip that has been pasted (Ditto's ClipPastedColor). It can be seen beside the current one's bar. */
-.clip.pasted::before { content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: 4px; width: 2px; background: var(--accent); }
+.clip.pasted::before { content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: 6px; width: 2px; background: var(--accent); }
 .clip .num {
   flex: none;
   width: 16px;

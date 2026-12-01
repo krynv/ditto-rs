@@ -19,11 +19,11 @@ use global_hotkey::hotkey::Code;
 #[cfg(windows)]
 use global_hotkey::hotkey::Modifiers;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::paste::{self, PasteRequest};
 use crate::popup;
-use crate::state::state;
+use crate::state::{EVENT_HOTKEYS_CHANGED, state};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HotkeyAction {
@@ -351,7 +351,11 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
         log::warn!("hotkey: {p}");
     }
     *st.lock_hotkeys() = actions;
-    *st.lock_hotkey_problems() = problems.clone();
+    let before = std::mem::replace(&mut *st.lock_hotkey_problems(), problems.clone());
+    if before != problems {
+        // What the windows say about them may be out of date.
+        let _ = app.emit(EVENT_HOTKEYS_CHANGED, &problems);
+    }
     wait_for_taken(app);
     problems
 }

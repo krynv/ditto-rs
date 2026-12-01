@@ -20,6 +20,7 @@ pub const EVENT_CLIP_CAPTURED: &str = "clip-captured";
 pub const EVENT_GROUPS_CHANGED: &str = "groups-changed";
 pub const EVENT_SETTINGS_CHANGED: &str = "settings-changed";
 pub const EVENT_CAPTURE_CHANGED: &str = "capture-changed";
+pub const EVENT_HOTKEYS_CHANGED: &str = "hotkeys-changed";
 pub const EVENT_POPUP_SHOWN: &str = "popup-shown";
 pub const EVENT_HOTKEY_AGAIN: &str = "popup-hotkey-again";
 pub const EVENT_KEYS_RELEASED: &str = "popup-keys-released";

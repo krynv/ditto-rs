@@ -531,7 +531,11 @@
 
   const isDirty = () => JSON.stringify(draft) !== JSON.stringify(saved);
 
+  // The message below is about hotkeys and nothing else.
+  let aboutHotkeys = false;
+
   function updateSaveBar(message, kind) {
+    aboutHotkeys = false;
     const dirty = isDirty();
     document.getElementById('save').disabled = !dirty;
     document.getElementById('revert').disabled = !dirty;
@@ -556,8 +560,12 @@
       info = await invoke('app_info');
       D.applyAppearance(saved);
       await D.setLanguage(saved.language);
-      if (res.warnings.length) updateSaveBar(t('Saved, but: {warnings}', { warnings: D.prettyProblem(res.warnings.join(' - ')) }), 'error');
-      else updateSaveBar(t('Saved'));
+      if (res.warnings.length) {
+        updateSaveBar(t('Saved, but: {warnings}', { warnings: D.prettyProblem(res.warnings.join(' - ')) }), 'error');
+        aboutHotkeys = res.warnings.every((w) => info.hotkey_problems.includes(w));
+      } else {
+        updateSaveBar(t('Saved'));
+      }
       render();
     } catch (e) {
       updateSaveBar(t(String(e)), 'error');
@@ -605,6 +613,12 @@
         e.preventDefault();
         if (isDirty()) save();
       }
+    });
+    // A hotkey that another program had can be had now, say.
+    listen('hotkeys-changed', (e) => {
+      info.hotkey_problems = e.payload || [];
+      if (aboutHotkeys && !info.hotkey_problems.length) updateSaveBar();
+      if (current === 'about') render();
     });
     listen('settings-changed', async (e) => {
       // Changed from the quick-paste window: adopt it unless we have local edits.

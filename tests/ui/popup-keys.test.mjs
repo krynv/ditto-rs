@@ -594,3 +594,13 @@ test('a problem with a hotkey names it as the options do', async () => {
   assert.equal(p.Ditto.prettyProblem('Position 1: could not register Ctrl+Alt+Digit1, Super+KeyV'), 'Position 1: could not register Ctrl+Alt+1, Win+V');
   assert.equal(p.Ditto.prettyProblem('1 + 1 is 2, and C++ is C++'), '1 + 1 is 2, and C++ is C++');
 });
+
+test('what is said about a hotkey goes once it can be had', async () => {
+  const p = await open();
+  const banner = () => { const b = p.document.getElementById('banner'); return b.hidden ? '' : b.textContent; };
+  assert.equal(banner(), '');
+  await p.emit('hotkeys-changed', ['Open Ditto-RS: could not register Ctrl+Backquote (another program is using it)']);
+  assert.match(banner(), /could not register Ctrl\+` \(another program is using it\)/);
+  await p.emit('hotkeys-changed', []);
+  assert.equal(banner(), '');
+});

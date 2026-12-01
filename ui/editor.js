@@ -252,6 +252,8 @@
         const there = [...list.options].find((o) => o.value.toLowerCase() === value.toLowerCase());
         if (!there && value) list.insertBefore(new Option(show(value), value), list.options[1] || null);
         list.value = there ? there.value : value;
+        // A long name does not fit.
+        list.title = value ? `${title}: ${show(value)}` : title;
       };
       list.addAll = (all) => {
         const value = list.value;
