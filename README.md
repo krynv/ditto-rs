@@ -19,8 +19,8 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.gif">
-  <img src="docs/screenshots/demo-light.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.gif">
+  <img src="docs/screenshots/hero-light.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
 </picture>
 
 </div>
@@ -119,15 +119,15 @@ More than a hundred commands take the keys you like.
 ### And there is more
 
 <table>
-<tr><td width="260"><b>Finds pictures by their text</b></td><td width="560">Screenshots are read on your own computer, so a word in a picture finds it.</td></tr>
-<tr><td width="260"><b>Send To</b></td><td width="560">Send clips to your other computers or pass every copy on. Ditto on Windows can be one of them.</td></tr>
-<tr><td width="260"><b>Copied files</b></td><td width="560">Copy files on one computer and paste them on another.</td></tr>
-<tr><td width="260"><b>Copy buffers</b></td><td width="560">Five extra clipboards, each with its own hotkeys.</td></tr>
-<tr><td width="260"><b>Scripts</b></td><td width="560">Small programs that change a clip as it is copied or pasted. Ditto's run here too.</td></tr>
-<tr><td width="260"><b>Import and export</b></td><td width="560">Clips in files that Ditto reads and writes as well.</td></tr>
-<tr><td width="260"><b>Custom formats</b></td><td width="560">Keeps what else a program copies, such as spreadsheet cells with their formulas.</td></tr>
-<tr><td width="260"><b>Private by design</b></td><td width="560">Your history stays on your own disk. Nothing is sent anywhere unless you set it up.</td></tr>
-<tr><td width="260"><b>Moving from Ditto?</b></td><td width="560">Brings over your clips, groups, sticky clips and hotkeys from <code>Ditto.db</code>.</td></tr>
+<tr><td width="215"><b>Finds pictures by their text</b></td><td width="622">Screenshots are read on your own computer, so a word in a picture finds it.</td></tr>
+<tr><td width="215"><b>Send To</b></td><td width="622">Send clips to your other computers or pass every copy on. Ditto on Windows can be one of them.</td></tr>
+<tr><td width="215"><b>Copied files</b></td><td width="622">Copy files on one computer and paste them on another.</td></tr>
+<tr><td width="215"><b>Copy buffers</b></td><td width="622">Five extra clipboards, each with its own hotkeys.</td></tr>
+<tr><td width="215"><b>Scripts</b></td><td width="622">Small programs that change a clip as it is copied or pasted. Ditto's run here too.</td></tr>
+<tr><td width="215"><b>Import and export</b></td><td width="622">Clips in files that Ditto reads and writes as well.</td></tr>
+<tr><td width="215"><b>Custom formats</b></td><td width="622">Keeps what else a program copies, such as spreadsheet cells with their formulas.</td></tr>
+<tr><td width="215"><b>Private by design</b></td><td width="622">Your history stays on your own disk. Nothing is sent anywhere unless you set it up.</td></tr>
+<tr><td width="215"><b>Moving from Ditto?</b></td><td width="622">Brings over your clips, groups, sticky clips and hotkeys from <code>Ditto.db</code>.</td></tr>
 </table>
 
 <details>
@@ -240,14 +240,14 @@ On **X11** everything works. **Wayland**: apps cannot register global hotkeys or
 ## Keyboard
 
 <table>
-<tr><td width="260"><kbd>Enter</kbd> / double-click</td><td width="560">Paste the selected clip(s)</td></tr>
-<tr><td width="260"><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td width="560">Paste as plain text</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd></td><td width="560">Paste clip 1 to 10</td></tr>
-<tr><td width="260"><kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click</td><td width="560">Select several clips</td></tr>
-<tr><td width="260"><kbd>F3</kbd></td><td width="560">View the whole clip (text, HTML, RTF, image, files, info)</td></tr>
-<tr><td width="260"><kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd></td><td width="560">Edit the clip</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>G</kbd></td><td width="560">Switch group</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>Space</kbd></td><td width="560">Keep the window open</td></tr>
+<tr><td width="215"><kbd>Enter</kbd> / double-click</td><td width="622">Paste the selected clip(s)</td></tr>
+<tr><td width="215"><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td width="622">Paste as plain text</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd></td><td width="622">Paste clip 1 to 10</td></tr>
+<tr><td width="215"><kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click</td><td width="622">Select several clips</td></tr>
+<tr><td width="215"><kbd>F3</kbd></td><td width="622">View the whole clip (text, HTML, RTF, image, files, info)</td></tr>
+<tr><td width="215"><kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd></td><td width="622">Edit the clip</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>G</kbd></td><td width="622">Switch group</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>Space</kbd></td><td width="622">Keep the window open</td></tr>
 </table>
 
 <details>
@@ -255,14 +255,14 @@ On **X11** everything works. **Wayland**: apps cannot register global hotkeys or
 <br>
 
 <table>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>C</kbd></td><td width="560">Copy the selected clip(s) without pasting; in the preview, copy the text you have selected</td></tr>
-<tr><td width="260"><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td width="560">Clip properties</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td width="560">New clip</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>F2</kbd></td><td width="560">Compare the two selected clips</td></tr>
-<tr><td width="260"><kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd></td><td width="560">New group from the selection / new group</td></tr>
-<tr><td width="260"><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd></td><td width="560">Make the interface larger / smaller</td></tr>
-<tr><td width="260"><kbd>Del</kbd></td><td width="560">Delete the selected clip(s)</td></tr>
-<tr><td width="260"><kbd>Esc</kbd></td><td width="560">Clear the search, then close</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>C</kbd></td><td width="622">Copy the selected clip(s) without pasting; in the preview, copy the text you have selected</td></tr>
+<tr><td width="215"><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td width="622">Clip properties</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td width="622">New clip</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>F2</kbd></td><td width="622">Compare the two selected clips</td></tr>
+<tr><td width="215"><kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd></td><td width="622">New group from the selection / new group</td></tr>
+<tr><td width="215"><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd></td><td width="622">Make the interface larger / smaller</td></tr>
+<tr><td width="215"><kbd>Del</kbd></td><td width="622">Delete the selected clip(s)</td></tr>
+<tr><td width="215"><kbd>Esc</kbd></td><td width="622">Clear the search, then close</td></tr>
 </table>
 
 </details>
