@@ -120,6 +120,15 @@ svg.icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentCol
   overflow: hidden;
   tab-size: 4;
 }
+/* RTF drawn in the list: as much as fits into the row, as in Ditto. Its colours are turned round in
+   the dark theme, as they are in the editor. */
+.clip .text.formatted { display: block; max-height: calc(var(--lines) * 1.4em); }
+.clip .text.formatted * { pointer-events: none; }
+.clip .text.formatted ul, .clip .text.formatted ol { margin: 0; padding-inline-start: 20px; }
+:root[data-theme="dark"] .clip .text.formatted { filter: invert(1) hue-rotate(180deg); color: #16171b; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .clip .text.formatted { filter: invert(1) hue-rotate(180deg); color: #16171b; }
+}
 .clip .text.blank { color: var(--faint); font-style: italic; }
 .clip .thumb {
   display: block;

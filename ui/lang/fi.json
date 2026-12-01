@@ -46,6 +46,7 @@
     "Description": "Kuvaus",
     "Descriptions": "Kuvaukset",
     "Do you want to save changes to": "Tallennetaanko muutokset kohteeseen",
+    "Draw RTF Text": "Piirrä RTF-teksti",
     "Enable Second Keypress": "Ota käyttöön toinen painallus",
     "Error importing exported clip": "Virhe viedyn leikkeen tuonnissa",
     "Error parsing exported clip": "Virhe viedyn leikkeen jäsentämisessä",

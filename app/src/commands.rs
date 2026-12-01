@@ -154,6 +154,13 @@ pub fn clip_details(app: AppHandle, id: i64) -> CmdResult<ClipDetails> {
     })
 }
 
+/// A clip's formatted text for its row in the list; nothing for a clip without RTF.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn clip_row(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
+    let content = state(&app).store().content(id).map_err(err)?;
+    Ok(if content.rtf().is_some_and(|rtf| rtf.len() > EDIT_LIMIT) { None } else { ditto_core::rich::row(&content) })
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub fn clip_thumbnail(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
     Ok(state(&app).store().thumbnail(id).map_err(err)?.map(|t| data_url("image/png", &t)))

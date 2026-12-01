@@ -97,6 +97,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::list_clips,
             commands::clip_details,
             commands::clip_thumbnail,
+            commands::clip_row,
             commands::paste_clips,
             commands::copy_clips,
             commands::text_transforms,

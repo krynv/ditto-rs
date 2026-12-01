@@ -26,6 +26,9 @@ pub(crate) struct Style {
 
 /// One step of the editor's indent, in twips (Ditto's tab stops, `CRulerRichEditCtrl`).
 pub(crate) const STEP: u16 = 640;
+/// A row of the list has no room for more than this.
+const ROW_PARAGRAPHS: usize = 10;
+const ROW_CHARS: usize = 600;
 /// No paragraph is indented by more than ten inches.
 pub(crate) const MAX_INDENT: u16 = 14_400;
 
@@ -84,6 +87,13 @@ pub struct Saved {
 /// What a clip looks like in the editor, or `None` if it has no formatting to keep.
 pub fn editable(content: &ClipContent) -> Option<String> {
     let rich = content.html().map(Rich::from_html).or_else(|| content.rtf().map(Rich::from_rtf))?;
+    (!rich.0.is_empty()).then(|| rich.to_editor())
+}
+
+/// What a row of the list shows of a clip with RTF (Ditto `DrawRTF`): its beginning, with its
+/// fonts, sizes and colours. Nothing for a clip without RTF, as in Ditto.
+pub fn row(content: &ClipContent) -> Option<String> {
+    let rich = Rich::from_rtf(content.rtf()?).head(ROW_PARAGRAPHS, ROW_CHARS);
     (!rich.0.is_empty()).then(|| rich.to_editor())
 }
 
@@ -496,6 +506,20 @@ impl Rich {
         read_html(html, true)
     }
 
+    /// Its beginning: so many paragraphs at most, with so many characters in all.
+    fn head(mut self, paragraphs: usize, mut chars: usize) -> Rich {
+        self.0.truncate(paragraphs);
+        for p in &mut self.0 {
+            for (text, _) in &mut p.runs {
+                let cut = text::truncate_chars(text, chars).len();
+                text.truncate(cut);
+                chars -= text.chars().count().min(chars);
+            }
+            p.runs.retain(|(text, _)| !text.is_empty());
+        }
+        self
+    }
+
     /// No formatting at all: what is left is its text.
     pub fn is_plain(&self) -> bool {
         self.0.iter().all(|p| p.format == Format::default() && p.runs.iter().all(|(_, s)| *s == Style::default()))
@@ -715,6 +739,20 @@ mod tests {
         assert!(html_only.html().is_some() && html_only.rtf().is_none());
         let none = edited(&plain, "<b>a</b>", Saved { html: false, rtf: false });
         assert!(none.html().is_none() && none.rtf().is_none());
+    }
+
+    #[test]
+    fn a_row_shows_the_beginning_of_a_clip_with_rtf_and_only_of_one() {
+        let rtf = "{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}{\\f1 Georgia;}}{\\colortbl;\\red255\\green104\\blue32;}\\pard\\f1\\fs36\\cf1\\b Title\\par\\plain\\f0\\fs20 text}";
+        let clip = ClipContent::from_text("Title\ntext").with(formats::RTF, rtf.as_bytes().to_vec());
+        assert_eq!(row(&clip).unwrap(), "<div><b><span style=\"color:#ff6820;font-size:18pt;font-family:Georgia;\">Title</span></b></div><div><span style=\"font-size:10pt;font-family:Arial;\">text</span></div>");
+        assert_eq!(row(&ClipContent::from_text("x").with(formats::HTML, b"<b>x</b>".to_vec())), None, "Ditto draws RTF, not HTML");
+        assert_eq!(row(&ClipContent::from_text("x")), None);
+        let long = format!("{{\\rtf1 {}}}", "\u{41}bcde fghij\\par ".repeat(5_000));
+        let shown = row(&ClipContent::from_text("x").with(formats::RTF, long.into_bytes())).unwrap();
+        assert_eq!(shown.matches("<div").count(), ROW_PARAGRAPHS);
+        let wide = format!("{{\\rtf1 {}}}", "é".repeat(9_000));
+        assert_eq!(row(&ClipContent::from_text("x").with(formats::RTF, wide.into_bytes())).unwrap().chars().filter(|c| !c.is_ascii()).count(), ROW_CHARS);
     }
 
     /// A paragraph in short: what its list is, how it is aligned, how far it is indented.

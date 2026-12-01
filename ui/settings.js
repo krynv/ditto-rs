@@ -341,6 +341,7 @@
         check('show_quick_paste_numbers', t('Show numbers for the first ten clips')),
         check('show_pasted_indicator', t('Show indicator a clip has been pasted')),
         check('show_thumbnails', t('Show thumbnails')),
+        check('draw_rtf', t('Draw RTF Text')),
         check('show_leading_whitespace', t('Show leading whitespace')),
       ),
       section(

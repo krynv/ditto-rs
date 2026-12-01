@@ -604,3 +604,18 @@ test('what is said about a hotkey goes once it can be had', async () => {
   await p.emit('hotkeys-changed', []);
   assert.equal(banner(), '');
 });
+
+test('RTF is drawn in the list when that is turned on, and only RTF', async () => {
+  const clips = [clip(1, { formats: ['rtf', 'text'] }), clip(2, { formats: ['html', 'text'] }), clip(3)];
+  const waiting = (p) => p.document.body.querySelectorAll('.text').map((t) => t.dataset.formatted || '');
+  assert.deepEqual(waiting(await open({ clips, draw_rtf: true })), ['1', '', '']);
+  const p = await open({ clips });
+  assert.deepEqual(waiting(p), ['', '', ''], 'off, as in Ditto');
+  p.document.getElementById('menu-button').click();
+  await tick();
+  const item = p.menus[0].flatMap((i) => i.items || []).find((i) => i.text === 'Draw RTF Text');
+  assert.equal(item.checked, false);
+  item.action();
+  await tick();
+  assert.deepEqual(p.calls().filter(([c]) => c === 'save_settings').map(([, a]) => a.settings.draw_rtf), [true]);
+});

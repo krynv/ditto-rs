@@ -39,6 +39,15 @@
       "reason": "The Persian item ends with a mark for the direction of text (U+202B) that is never closed. The name of the clip follows it here."
     },
     {
+      "source": "Draw RTF Text",
+      "languages": [
+        "da",
+        "sv",
+        "hr"
+      ],
+      "reason": "Three files took \"draw\" for something else: \"add\", \"insert\" and \"extract RTF text\". It shows the formatting in the list."
+    },
+    {
       "source": "Slugify",
       "languages": [
         "de",

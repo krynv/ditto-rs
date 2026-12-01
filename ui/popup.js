@@ -57,6 +57,8 @@
     // What is being edited (editor.js), while its dialog is open.
     editor: null,
     thumbs: new Map(),
+    // What the rows of clips with RTF show: id -> HTML, '' for nothing.
+    formatted: new Map(),
     // The commands that keys can be assigned to: id -> command (shortcuts.js).
     commands: new Map(),
   };
@@ -116,6 +118,35 @@
     return text;
   }
 
+  // Rows with formatted text (Ditto's DrawRtfText). The text is got when its row comes into sight.
+  const formattedObserver = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      formattedObserver.unobserve(target);
+      const id = Number(target.dataset.formatted);
+      Promise.resolve(invoke('clip_row', { id })).then((html) => {
+        S.formatted.set(id, html || '');
+        if (target.isConnected) showFormatted(target, html);
+      }, () => {});
+    }
+  });
+
+  function showFormatted(node, html) {
+    if (!html) return;
+    // The app makes this out of the clip (ditto-core's rich.rs), with no markup but the kinds it knows.
+    node.innerHTML = html;
+    node.classList.add('formatted');
+  }
+
+  function drawFormatted(node, id) {
+    if (S.formatted.has(id)) {
+      showFormatted(node, S.formatted.get(id));
+      return;
+    }
+    node.dataset.formatted = String(id);
+    formattedObserver.observe(node);
+  }
+
   function renderRow(clip, index) {
     const row = el('div', 'clip');
     row.dataset.index = String(index);
@@ -170,6 +201,7 @@
       const text = displayText(clip.description);
       const node = el('div', 'text', text || t('(blank)'));
       if (!text.trim()) node.classList.add('blank');
+      if (S.settings.draw_rtf && clip.formats.includes('rtf')) drawFormatted(node, clip.id);
       body.append(node);
       if (clip.kind === 'image') body.append(el('div', 'image-label', t('Image')));
     }
@@ -958,6 +990,7 @@
           '-',
           { label: t('Keep Window Open'), shortcut: keys('toggle_show_persistent'), checked: st.keep_open_on_blur, action: toggleKeepOpen },
           { label: t('Show Thumbnails'), shortcut: keys('show_thumbnails'), checked: st.show_thumbnails, action: toggleThumbnails },
+          { label: t('Draw RTF Text'), checked: !!st.draw_rtf, action: () => saveSettings({ draw_rtf: !S.settings.draw_rtf }) },
           { label: t('Show Quick Paste Numbers'), shortcut: keys('show_first_ten_text'), checked: st.show_quick_paste_numbers, action: toggleNumbers },
           { label: t('Show indicator a clip has been pasted'), shortcut: keys('show_clip_was_pasted'), checked: st.show_pasted_indicator, action: togglePasted },
         ],
@@ -1707,7 +1740,10 @@
     listen('popup-keys-released', () => { if (dialogLayer.hidden) paste(); });
     // A copy buffer's Copy hot key, pressed in this window: the selected clip goes into that buffer.
     listen('copy-buffer-put', (e) => { if (dialogLayer.hidden && D.copyBuffers) D.copyBuffers.putSelected(e.payload, selectedIds()); });
-    listen('clips-changed', scheduleReload);
+    listen('clips-changed', () => {
+      S.formatted.clear();
+      scheduleReload();
+    });
     listen('clip-captured', (e) => {
       if (S.follow && S.follow.id == null && Date.now() <= S.follow.until && typeof e.payload === 'number') S.follow.id = e.payload;
     });

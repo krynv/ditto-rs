@@ -220,6 +220,7 @@
     "Do not save very large pictures": ["crates/ditto-core/src/script/reference.rs"],
     "Do you want to save changes to": ["ui/popup.js"],
     "Double shortcut keystroke timeout": ["ui/shortcuts-options.js"],
+    "Draw RTF Text": ["ui/popup.js", "ui/settings.js"],
     "e.g. KeePassXC; 1Password*": ["ui/settings.js"],
     "Earlier clips are still being sent. Try again in a moment.": ["app/src/network.rs"],
     "Edit": ["ui/friends.js"],

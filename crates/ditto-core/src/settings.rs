@@ -113,6 +113,8 @@ pub struct Settings {
     pub show_pasted_indicator: bool,
     pub show_leading_whitespace: bool,
     pub show_thumbnails: bool,
+    /// "Draw RTF Text" (Ditto `DrawRTF` = FALSE).
+    pub draw_rtf: bool,
     pub find_as_you_type: bool,
     pub prompt_on_delete: bool,
     /// "Show Clips That are in Groups in Main List" (Ditto `ShowAllClipsInMainList` = TRUE).
@@ -196,6 +198,7 @@ impl Default for Settings {
             show_pasted_indicator: true,
             show_leading_whitespace: false,
             show_thumbnails: true,
+            draw_rtf: false,
             find_as_you_type: true,
             prompt_on_delete: true,
             show_grouped_in_main: true,
