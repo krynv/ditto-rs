@@ -561,6 +561,697 @@
         "ta"
       ],
       "reason": "Misspelt in the Tamil file (\"இதற்க்கு\" for \"இதற்கு\")."
+    },
+    {
+      "source": "Add Supported Type",
+      "languages": [
+        "da"
+      ],
+      "reason": "da: wrong here."
+    },
+    {
+      "source": "Cancel Filter",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Clip placed on clipboard",
+      "languages": [
+        "it",
+        "ja",
+        "ta",
+        "zh-Hans"
+      ],
+      "reason": "it: another meaning, or misspelt. ja: wrong here. zh-Hans: wrong here. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Close Window",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Command",
+      "languages": [
+        "de",
+        "fa",
+        "hu",
+        "ko",
+        "sk",
+        "sl",
+        "uk",
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "Ditto's \"Command\" is the heading of a list of commands. Here it is the key of a Mac, read aloud."
+    },
+    {
+      "source": "Compare Selected Clips",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Control",
+      "languages": [
+        "de",
+        "fr",
+        "sk",
+        "tr",
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "Ditto's \"Control\" is the key of a Windows keyboard. Here it is the key of a Mac, read aloud."
+    },
+    {
+      "source": "Copy Selection",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Current Clipboard Types",
+      "languages": [
+        "fr",
+        "it",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "fr: misspelt, or another meaning. it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Custom Clipboard Type",
+      "languages": [
+        "fr",
+        "it",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "fr: misspelt, or another meaning. it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Delete Selected",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Enable Second Keypress",
+      "languages": [
+        "nl",
+        "pt-BR",
+        "zh-Hant"
+      ],
+      "reason": "nl: wrong here. pt-BR: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Error importing exported clip",
+      "languages": [
+        "es",
+        "fr"
+      ],
+      "reason": "es: wrong here. fr: misspelt, or another meaning."
+    },
+    {
+      "source": "Error parsing exported clip",
+      "languages": [
+        "es",
+        "fr",
+        "he",
+        "hr"
+      ],
+      "reason": "es: wrong here. fr: misspelt, or another meaning. he: wrong here. hr: wrong here."
+    },
+    {
+      "source": "Export To QR Code",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "First Keypress",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Force Close Window",
+      "languages": [
+        "de",
+        "sk",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. sk: misspelt, or one place out of step. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Import Clip",
+      "languages": [
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Import Clip(s)",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Move Clip Down",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Move Clip Last",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Move Clip To Group",
+      "languages": [
+        "de",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Move Clip Top",
+      "languages": [
+        "hu",
+        "it",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Move Clip Up",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Move Selection Down",
+      "languages": [
+        "de",
+        "fr",
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "The same as \"Move Down\", which moves the clip. Here the selection moves."
+    },
+    {
+      "source": "Move Selection Up",
+      "languages": [
+        "de",
+        "fr",
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "The same as \"Move Up\", which moves the clip. Here the selection moves."
+    },
+    {
+      "source": "Next Full Description",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Option - Show text for first ten copy hot keys",
+      "languages": [
+        "sk",
+        "zh-Hant"
+      ],
+      "reason": "sk: misspelt, or one place out of step. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Add Current Time",
+      "languages": [
+        "de",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Paste Add One Line Feed",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Add Two Line Feeds",
+      "languages": [
+        "it",
+        "sl",
+        "zh-Hant"
+      ],
+      "reason": "it: another meaning, or misspelt. sl: misspelt, or another meaning. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste CamelCase",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Capitalise",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Lower Case",
+      "languages": [
+        "de",
+        "fa",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. fa: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Paste Multiple Images Horizontally",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Multiple Images Vertically",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Position 1",
+      "languages": [
+        "ko",
+        "sl",
+        "zh-Hant"
+      ],
+      "reason": "sl: misspelt, or another meaning. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 10",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 2",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 3",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 4",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 5",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 6",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 7",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 8",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Position 9",
+      "languages": [
+        "ko",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ko: says \"paste into position\"."
+    },
+    {
+      "source": "Paste Remove Line Feeds",
+      "languages": [
+        "hu",
+        "nl",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. nl: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Selected",
+      "languages": [
+        "hu",
+        "it",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Selected Plain Text",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Sentence Case",
+      "languages": [
+        "de",
+        "it",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Paste Typoglycaemia",
+      "languages": [
+        "pt-BR",
+        "sl",
+        "zh-Hant"
+      ],
+      "reason": "pt-BR: wrong here. sl: misspelt, or another meaning. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Paste Upper Case",
+      "languages": [
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Paste, Trim White Space",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Previous Full Description",
+      "languages": [
+        "sk",
+        "zh-Hant"
+      ],
+      "reason": "sk: misspelt, or one place out of step. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Primary Clipboard Types",
+      "languages": [
+        "fr",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "fr: misspelt, or another meaning. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Prompt send to friend",
+      "languages": [
+        "zh-Hans",
+        "zh-Hant"
+      ],
+      "reason": "zh-Hans: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Quick Paste Keyboard",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Refresh List",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Remote Files",
+      "languages": [
+        "fa"
+      ],
+      "reason": "fa: wrong here."
+    },
+    {
+      "source": "Request using Host Name",
+      "languages": [
+        "hu"
+      ],
+      "reason": "hu: another meaning, or misspelt."
+    },
+    {
+      "source": "Request using IP Address",
+      "languages": [
+        "hu"
+      ],
+      "reason": "hu: another meaning, or misspelt."
+    },
+    {
+      "source": "Reset",
+      "languages": [
+        "cs",
+        "de",
+        "el",
+        "es",
+        "fa",
+        "pl",
+        "sk"
+      ],
+      "reason": "The button of Ditto's statistics page, which sets counters to zero. Here it gives a command its default keys again."
+    },
+    {
+      "source": "Second Keypress",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "hu: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Select Left File For Compare",
+      "languages": [
+        "de",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Select Right File And Do Compare",
+      "languages": [
+        "de",
+        "ta",
+        "zh-Hant"
+      ],
+      "reason": "de: misspelt, or the name of another command. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file. ta: a word that does not exist, or another meaning."
+    },
+    {
+      "source": "Send to friend 1",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 10",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 11",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 12",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 13",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 14",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 15",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 2",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 3",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 4",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 5",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 6",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 7",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 8",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Send to friend 9",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Shift",
+      "languages": [
+        "it"
+      ],
+      "reason": "it: another meaning, or misspelt."
+    },
+    {
+      "source": "Shortcuts for selected command:",
+      "languages": [
+        "it",
+        "zh-Hant"
+      ],
+      "reason": "it: another meaning, or misspelt. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Show Context Menu",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Show System Context Menu",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Toggle clipboard connection",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
+    },
+    {
+      "source": "Toggle Search Method",
+      "languages": [
+        "pt-BR",
+        "zh-Hant"
+      ],
+      "reason": "pt-BR: wrong here. zh-Hant: Simplified Chinese, or words of the mainland, in the Traditional Chinese file."
     }
   ],
   "not_from": [
