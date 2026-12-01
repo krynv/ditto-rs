@@ -344,7 +344,7 @@ kbd {
    6 Clip Order is too, 7 the pointer is on a choice. At 8 the pointer is on a clip it clicks. */
 .tour-menus { position: absolute; left: 31cqw; top: 10cqw; width: 69cqw; aspect-ratio: 420 / 480; container-type: inline-size; pointer-events: none;
   translate: 0 calc((0.5 - var(--p)) * 14cqw);
-  --row: 4.55cqw; --pad: 0.9cqw; --rule: 1.7cqw; --clip-x: 64cqw; --clip-w: 55cqw; --clip-y: 15.3cqw; --special-y: 15.3cqw; }
+  --row: 4.3cqw; --pad: 0.9cqw; --rule: 1.6cqw; --clip-x: 64cqw; --clip-w: 55cqw; --clip-y: 15.3cqw; --special-y: 15.3cqw; --order-y: 43.5cqw; }
 .tour-menu { position: absolute; display: grid; padding: var(--pad); border-radius: 1.6cqw; background: var(--card); color: var(--text); box-shadow: var(--lift); font-size: 3.1cqw; line-height: 1; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
 .tour-menu span { display: flex; align-items: center; justify-content: space-between; gap: 5cqw; height: var(--row); padding: 0 1.8cqw; border-radius: 1cqw; }
 .tour-menu small { font-size: 0.9em; opacity: 0.78; }
@@ -353,7 +353,8 @@ kbd {
 .tour-menu[data-menu="clip"] { left: calc(var(--clip-x) - var(--clip-w)); top: var(--clip-y); width: var(--clip-w); }
 /* Special Paste opens to the left of its menu, where the room is. */
 .tour-menu[data-menu="special"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: var(--special-y); }
-.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: calc(var(--clip-y) + 39.5cqw); }
+/* Clip Order ends level with its menu, as a list does that would not fit on the screen below its line. */
+.tour-menu[data-menu="order"] { right: calc(100cqw - var(--clip-x) + var(--clip-w) + 0.5cqw); top: calc(var(--clip-y) + var(--order-y)); }
 .tour-stage:is([data-menu="4"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menus { --clip-y: 33.5cqw; }
 .tour-stage:is([data-menu="1"], [data-menu="2"], [data-menu="3"], [data-menu="5"], [data-menu="6"], [data-menu="7"]) .tour-menu[data-menu="clip"],
 .tour-stage:is([data-menu="2"], [data-menu="3"]) .tour-menu[data-menu="special"],
@@ -370,7 +371,7 @@ kbd {
 .tour-stage[data-menu="2"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 2.5 * var(--row)); }
 .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--special-y) + var(--pad) + 0.5 * var(--row)); }
 .tour-stage[data-menu="6"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) + 17cqw); --y: calc(var(--clip-y) + var(--pad) + 10.5 * var(--row) + 2 * var(--rule)); }
-.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + 39.5cqw + var(--pad) + 4.5 * var(--row) + var(--rule)); }
+.tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--clip-x) - var(--clip-w) - 5cqw); --y: calc(var(--clip-y) + var(--order-y) + var(--pad) + 4.5 * var(--row) + var(--rule)); }
 .tour-stage[data-menu="8"] .tour-pointer { --x: 64cqw; --y: 94cqw; }
 /* The pointer away from the menus, each place measured in the interface: 9 on the Text in
    Image tab, 10 and 11 at the start and the end of the line it selects, 12 on the first clip
@@ -423,8 +424,7 @@ kbd {
   /* There is no room beside the window, so Special Paste opens over its own menu. */
   .tour.is-live .tour-menus { left: 0; top: 0; width: 100cqw; translate: 0 calc(var(--paste) * 4cqw); --special-x: 42cqw; }
   .tour.is-live .tour-menu:is([data-menu="special"], [data-menu="order"]) { right: auto; left: var(--special-x); }
-  .tour.is-live .tour-stage[data-menu="3"] .tour-pointer { --x: calc(var(--special-x) + 34cqw); }
-  .tour.is-live .tour-stage[data-menu="7"] .tour-pointer { --x: calc(var(--special-x) + 38cqw); }
+  .tour.is-live .tour-stage:is([data-menu="3"], [data-menu="7"]) .tour-pointer { --x: calc(var(--special-x) + 34cqw); }
   /* The keys sit on the window's title bar here, in the middle. That is clear of whichever
      thumb is scrolling the page, which rests over the lower corners, and it hides nothing
      that changes: the title bar stays as it is. */
