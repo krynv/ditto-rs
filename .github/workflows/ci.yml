@@ -21,6 +21,8 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev build-essential
           # Optional at run time; installed here so the text recognition tests run for real.
           sudo apt-get install -y tesseract-ocr
+          # An X server without a screen, for the clipboard tests below.
+          sudo apt-get install -y xvfb
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -39,6 +41,13 @@ jobs:
       # Passing tests hide their output, so say here which engine this system used and what it read.
       - name: Text recognition report
         run: cargo test -p ditto-platform ocr -- --nocapture --test-threads=1
+
+      # The clipboard of a real X server, on a display of its own.
+      - name: Clipboard under X11
+        if: runner.os == 'Linux'
+        env:
+          DITTO_RS_X11_TESTS: "1"
+        run: xvfb-run -a cargo test -p ditto-platform --test x11_clipboard -- --ignored --test-threads=1
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
