@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "transfer",
+  "description": "What the window that shows a fetch of copied files may do; its commands are defined in src/remote_files.rs.",
+  "windows": ["transfer"],
+  "permissions": [
+    "core:default"
+  ]
+}

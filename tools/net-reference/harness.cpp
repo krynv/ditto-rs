@@ -28,6 +28,8 @@
 //       Read such a byte stream the way a Ditto server does and print what it keeps.
 //   harness net-send ... and harness net-recv ...
 //       The same over a socket on 127.0.0.1: see harness_net.cpp.
+//   harness files-request ..., files-serve ..., files-answer ... and files-question ...
+//       Copied files: see harness_files.cpp.
 #include <afx.h>
 #include <stdio.h>
 #include <string>
@@ -432,6 +434,7 @@ int main(int argc, char **argv)
 	if(strcmp(cmd, "session-send") == 0) return session_send(argc, argv);
 	if(strcmp(cmd, "session-recv") == 0) return session_recv(argc, argv);
 	if(strcmp(cmd, "net-send") == 0 || strcmp(cmd, "net-recv") == 0) return net_main(argc, argv);
+	if(strncmp(cmd, "files-", 6) == 0) return files_main(argc, argv);
 	fprintf(stderr, "usage: see the comment at the top of harness.cpp\n");
 	return 2;
 }

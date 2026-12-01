@@ -12,6 +12,7 @@ import hashlib
 import os
 import subprocess
 import sys
+import tempfile
 
 if len(sys.argv) != 3:
     raise SystemExit(__doc__)
@@ -20,8 +21,8 @@ out = os.path.abspath(sys.argv[2])
 os.makedirs(out, exist_ok=True)
 
 
-def run(*args, ok=(0,)):
-    result = subprocess.run([harness, *args], capture_output=True, text=True)
+def run(*args, ok=(0,), cwd=None):
+    result = subprocess.run([harness, *args], capture_output=True, text=True, cwd=cwd)
     if result.returncode not in ok:
         raise SystemExit(f"harness {' '.join(args[:1])} failed ({result.returncode}): {result.stderr}")
     return result.stdout
@@ -144,9 +145,26 @@ for name in ("session_text", "session_three_clips"):
         f.write(report)
 os.remove(path("empty.data"))
 
+# ---- copied files ----------------------------------------------------------------------------
+
+# What a Ditto server sends when it is asked for three files, and a folder and a file that is
+# not there (both of which it leaves out). It is given their names without a folder.
+with tempfile.TemporaryDirectory() as folder:
+    for name, data in (("report.pdf", b"%PDF-1.7 a report"), ("empty.txt", b""), ("chunks.bin", bytes(i * 7 % 251 for i in range(70000)))):
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(data)
+        os.utime(os.path.join(folder, name), (1700000000, 1700000000))
+    os.mkdir(os.path.join(folder, "folder"))
+    run("files-answer", path("files_answer.stream"), "LetMeIn", "report.pdf", "folder", "empty.txt", "gone.txt", "chunks.bin", cwd=folder)
+
+# What a Ditto client sends to ask for the files of a clip, up to where it waits for the answer.
+LIST = bytes([20, 0, 0, 0]) + bytes(12) + bytes([1, 0, 0, 0]) + utf16("/Users/alex/report.pdf") + utf16("/Users/alex/Grüße ✓.txt") + bytes(2)
+write("files_list.data", LIST)
+run("files-question", path("files_question.stream"), "LetMeIn", path("files_list.data"))
+
 with open(path("messages.txt"), "w", encoding="utf-8") as f:
     f.write("# Name, password and the 64 random bytes (hex) of each <name>.plain -> <name>.enc pair, tab separated.\n")
     f.write("# The .enc files were written by Ditto's own CEncryption; see tests/net_reference.rs.\n")
     f.write("\n".join(manifest) + "\n")
 
-print(f"{len(manifest)} messages and 2 connections written to {out}")
+print(f"{len(manifest)} messages, 2 connections and the two sides of a file transfer written to {out}")

@@ -14,7 +14,7 @@
 // Both commands stay on 127.0.0.1: they are for checking Ditto-RS on the same computer.
 #include <signal.h>
 #include "harness.h"
-#include <app_shim.h>      // what Ditto's source files get from stdafx.h and the application's headers
+#include <files_shim.h>    // what Ditto's source files get from stdafx.h and the application's headers
 #include "SendSocket.h"    // Ditto's own
 #include "RecieveSocket.h" // Ditto's own
 

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ditto-RS</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="transfer.css">
+</head>
+<body>
+  <main id="transfer" class="transfer">
+    <p id="message" class="message" role="status" dir="auto"></p>
+    <div id="bars" class="bars">
+      <progress id="all" max="1" value="0" aria-label="All files" data-i18n-aria-label></progress>
+      <p class="file"><span id="name" class="name" dir="auto"></span> <span id="size" class="size"></span></p>
+      <progress id="one" max="1" value="0" aria-label="This file" data-i18n-aria-label></progress>
+    </div>
+    <div class="actions"><button id="stop" class="btn"></button></div>
+  </main>
+  <script src="common.js"></script>
+  <script src="i18n.js"></script>
+  <script src="transfer.js"></script>
+</body>
+</html>

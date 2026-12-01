@@ -24,3 +24,5 @@ void print_kept(const std::vector<Clip> &list);
 
 /// The commands that use sockets (harness_net.cpp): net-send and net-recv.
 int net_main(int argc, char **argv);
+/// The commands that copy files (harness_files.cpp): files-request and the like.
+int files_main(int argc, char **argv);

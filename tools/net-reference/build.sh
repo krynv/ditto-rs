@@ -13,6 +13,7 @@
 #   EncryptDecrypt/Encryption.cpp, rijndael.cpp, sha2.cpp, MemUtil.cpp   (CEncryption)
 #   src/ServerDefines.h                                                  (CSendInfo)
 #   src/SendSocket.cpp, src/RecieveSocket.cpp                            (the socket classes)
+#   src/FileSend.cpp, src/FileRecieve.cpp, src/Md5.cpp                   (copying files)
 # Added here:
 #   shim/              stand-ins for the Windows and application headers those files include
 #   random_shim.cpp    stands in for NewRandom.cpp, which gathers entropy from Win32 calls:
@@ -24,6 +25,8 @@
 #                      SendSocket.cpp, RecieveSocket.cpp and Server.cpp
 #   harness_net.cpp    the commands that use a socket on 127.0.0.1: what Client.cpp and
 #                      Server.cpp do around Ditto's own socket classes
+#   harness_files.cpp  the commands that copy files: what Client.cpp and Server.cpp do around
+#                      Ditto's own file code
 #
 # With the harness:
 #   make_fixtures.py   wrote crates/ditto-core/tests/fixtures/net (see tests/net_reference.rs)
@@ -72,17 +75,19 @@ clang++ $flags $ours -c "$here/harness.cpp" -o "$out/harness.o"
 tree="$out/tree"
 mkdir -p "$tree/src" "$tree/Shared"
 ln -sfn "$enc" "$tree/EncryptDecrypt"
-for name in SendSocket.cpp SendSocket.h RecieveSocket.cpp RecieveSocket.h ServerDefines.h; do
+for name in SendSocket.cpp SendSocket.h RecieveSocket.cpp RecieveSocket.h ServerDefines.h FileSend.cpp FileSend.h FileRecieve.cpp FileRecieve.h Md5.cpp Md5.h; do
     ln -sfn "$ditto/src/$name" "$tree/src/$name"
 done
-for name in stdafx.h StdAfx.h cp_main.h CP_Main.h Options.h Misc.h Winsock2.h FileTransferProgressDlg.h; do
-    echo '#include <app_shim.h>' > "$tree/src/$name"
+for name in stdafx.h StdAfx.h cp_main.h CP_Main.h Options.h Misc.h Winsock2.h FileTransferProgressDlg.h Server.h Path.h UnicodeMacros.h shlwapi.h; do
+    echo '#include <files_shim.h>' > "$tree/src/$name"
 done
-echo '#include <app_shim.h>' > "$tree/Shared/TextConvert.h"
-for src in SendSocket RecieveSocket; do
-    clang++ $flags $quiet -c "$tree/src/$src.cpp" -o "$out/$src.o"
+echo '#include <files_shim.h>' > "$tree/Shared/TextConvert.h"
+for src in SendSocket RecieveSocket FileSend FileRecieve Md5; do
+    clang++ $flags $quiet -I "$tree/src" -c "$tree/src/$src.cpp" -o "$out/$src.o"
 done
-clang++ $flags $ours -Wno-null-conversion -I "$tree/src" -c "$here/harness_net.cpp" -o "$out/harness_net.o"
+for src in harness_net harness_files; do
+    clang++ $flags $ours -Wno-null-conversion -I "$tree/src" -c "$here/$src.cpp" -o "$out/$src.o"
+done
 
-clang++ -o "$out/harness" "$out/rijndael.o" "$out/sha2.o" "$out/Encryption.o" "$out/MemUtil.o" "$out/random_shim.o" "$out/ditto_wire.o" "$out/harness.o" "$out/SendSocket.o" "$out/RecieveSocket.o" "$out/harness_net.o"
+clang++ -o "$out/harness" "$out/rijndael.o" "$out/sha2.o" "$out/Encryption.o" "$out/MemUtil.o" "$out/random_shim.o" "$out/ditto_wire.o" "$out/harness.o" "$out/SendSocket.o" "$out/RecieveSocket.o" "$out/harness_net.o" "$out/FileSend.o" "$out/FileRecieve.o" "$out/Md5.o" "$out/harness_files.o"
 echo "built $out/harness"

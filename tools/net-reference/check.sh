@@ -16,6 +16,9 @@
 #    clips_cross_between_this_app_and_dittos_own_socket_code in app/src/network/tests.rs)
 #    with Ditto's SendSocket.cpp and RecieveSocket.cpp at the other end, clips going both
 #    ways, with the right password and with a wrong one.
+# 6. Copied files, over a socket on 127.0.0.1 and in both directions, between the app and Ditto's
+#    FileSend.cpp and FileRecieve.cpp (the test
+#    files_cross_between_this_app_and_dittos_own_file_code in app/src/network/tests/files.rs).
 #
 # Everything is written under target/net-reference. Nothing leaves this computer.
 set -eu
@@ -74,3 +77,6 @@ echo "Ditto's sending side reached Ditto's receiving side over 127.0.0.1"
 
 (cd "$repo" && DITTO_RS_NET_REFERENCE_HARNESS="$harness" cargo test -q -p ditto-rs --bin ditto-rs -- --ignored clips_cross_between_this_app_and_dittos_own_socket_code)
 echo "the app and Ditto's socket code exchanged clips over 127.0.0.1, both ways"
+
+(cd "$repo" && DITTO_RS_NET_REFERENCE_HARNESS="$harness" cargo test -q -p ditto-rs --bin ditto-rs -- --ignored files_cross_between_this_app_and_dittos_own_file_code)
+echo "the app and Ditto's file code copied files over 127.0.0.1, both ways"

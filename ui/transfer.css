@@ -1,0 +1,36 @@
+/* The window that shows how far it has got while copied files are fetched (transfer.js). */
+.transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100vh;
+  padding: 14px 16px;
+}
+.transfer p { margin: 0; }
+
+.transfer .message { font-weight: 600; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* What went wrong is said in words; the mark and the colour only underline it. */
+.transfer .message.failed { color: var(--danger); }
+.transfer .message.failed::before { content: "! "; }
+
+.transfer .bars { display: flex; flex-direction: column; gap: 8px; }
+.transfer .file { display: flex; gap: 8px; align-items: baseline; min-height: 1.4em; }
+/* A long name is cut short and does not push the window's button out of sight. */
+.transfer .file .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transfer .file .size { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.transfer progress {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.transfer progress::-webkit-progress-bar { background: var(--surface-2); }
+.transfer progress::-webkit-progress-value { background: var(--accent); }
+
+.transfer .actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 4px; }
