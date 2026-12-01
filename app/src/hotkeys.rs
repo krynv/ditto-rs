@@ -108,6 +108,8 @@ pub fn init(app: &AppHandle) -> anyhow::Result<()> {
         raw: Mutex::new(None),
     }));
     let handle = app.clone();
+    #[cfg(windows)]
+    follow_layout(app);
     GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
         if event.state() != HotKeyState::Pressed {
             return;
@@ -116,6 +118,30 @@ pub fn init(app: &AppHandle) -> anyhow::Result<()> {
         let _ = handle.run_on_main_thread(move || on_hotkey(&app, event.id()));
     }));
     Ok(())
+}
+
+/// The virtual keys at the places that [`layout_keys`] knows.
+#[cfg(windows)]
+fn layout_now() -> Vec<u16> {
+    layout_keys().iter().map(|(_, _, scan)| ditto_platform::keyboard_layout::virtual_key_at(*scan)).collect()
+}
+
+/// Register the hotkeys again when another layout is switched to, or a window with another one
+/// comes to the front: the same keys are other virtual keys then.
+#[cfg(windows)]
+fn follow_layout(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut known = layout_now();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let now = layout_now();
+            if now != known && now.iter().any(|key| *key != 0) {
+                known = now;
+                register_all(&app);
+            }
+        }
+    });
 }
 
 /// Run `f` with the manager on the main thread and wait for its result.
@@ -218,7 +244,7 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
                 *slot = Some(kept);
                 for (hotkey, action, label, accelerator) in raw {
                     if taken.contains(&hotkey.id) {
-                        failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &"1409")]));
+                        failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &"hotkey already registered")]));
                     } else {
                         actions.insert(hotkey.id, action);
                     }
@@ -283,6 +309,8 @@ mod tests {
         assert_eq!(place_of(Code::Backslash, british), Place::Named(Code::Quote));
         assert_eq!(place_of(Code::IntlBackslash, british), Place::Named(Code::Backslash));
         assert_eq!(place_of(Code::KeyV, british), Place::Named(Code::KeyV));
+        // A Ukrainian one has the American place of that key.
+        assert_eq!(place_of(Code::Backquote, american), Place::Named(Code::Backquote));
         // A French one: A and Q change places.
         let french = |scan: u16| match scan { 0x10 => 0x41, 0x1E => 0x51, _ => american(scan) };
         assert_eq!(place_of(Code::KeyQ, french), Place::Named(Code::KeyA));

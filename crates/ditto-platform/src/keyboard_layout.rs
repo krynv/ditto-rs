@@ -8,12 +8,21 @@ use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, MAPVK_VSC_TO_VK_EX, MOD_NOREPEAT, MapVirtualKeyExW, RegisterHotKey, UnregisterHotKey,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_HOTKEY, WM_QUIT};
+use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_HOTKEY, WM_QUIT};
 
-/// The virtual key at a place of the keyboard (its scan code), or 0 for none.
+/// The virtual key at a place of the keyboard (its scan code), or 0 for none. It is that of the
+/// layout of the window in front: Windows compares a key press with a hotkey by that one.
 pub fn virtual_key_at(scan_code: u16) -> u16 {
-    // SAFETY: both only read the state of the keyboard; 0 is this thread.
-    unsafe { MapVirtualKeyExW(u32::from(scan_code), MAPVK_VSC_TO_VK_EX, GetKeyboardLayout(0)) as u16 }
+    // SAFETY: these only read the state of the keyboard and of the window in front. A thread of 0
+    // is this one, and a layout that is not known is none.
+    unsafe {
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut());
+        let mut layout = GetKeyboardLayout(thread);
+        if layout.is_null() {
+            layout = GetKeyboardLayout(0);
+        }
+        MapVirtualKeyExW(u32::from(scan_code), MAPVK_VSC_TO_VK_EX, layout) as u16
+    }
 }
 
 /// A hotkey as Windows takes it: its modifiers (`MOD_…`) and its virtual key.
