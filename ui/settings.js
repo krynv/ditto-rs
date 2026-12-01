@@ -339,6 +339,7 @@
         number('lines_per_clip', t('Lines per clip'), { min: 1, max: 5 }),
         select('popup_position', t('Open the window'), [['at_cursor', t('At the mouse cursor')], ['at_previous_position', t('Where it was last')], ['center_of_screen', t('In the middle of the screen')]]),
         check('show_quick_paste_numbers', t('Show numbers for the first ten clips')),
+        check('show_pasted_indicator', t('Show indicator a clip has been pasted')),
         check('show_thumbnails', t('Show thumbnails')),
         check('show_leading_whitespace', t('Show leading whitespace')),
       ),
@@ -455,7 +456,7 @@
       }
     }
     const problems = info.hotkey_problems.length ? el('ul', 'warning-list') : null;
-    if (problems) info.hotkey_problems.forEach((p) => problems.append(el('li', null, p)));
+    if (problems) info.hotkey_problems.forEach((p) => problems.append(el('li', null, D.prettyProblem(p))));
     const credit = el('p');
     // One sentence with the name in it: the translation says where the name goes.
     const [before, after] = t('Ditto-RS is an independent, cross-platform re-creation of {ditto} (github.com/sabrogden/Ditto), the Windows clipboard manager by Scott Brogden and contributors, licensed under the GPL-3.0. It is written in Rust with Tauri.').split('{ditto}');
@@ -555,7 +556,7 @@
       info = await invoke('app_info');
       D.applyAppearance(saved);
       await D.setLanguage(saved.language);
-      if (res.warnings.length) updateSaveBar(t('Saved, but: {warnings}', { warnings: res.warnings.join(' - ') }), 'error');
+      if (res.warnings.length) updateSaveBar(t('Saved, but: {warnings}', { warnings: D.prettyProblem(res.warnings.join(' - ')) }), 'error');
       else updateSaveBar(t('Saved'));
       render();
     } catch (e) {

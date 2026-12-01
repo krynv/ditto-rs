@@ -44,6 +44,10 @@ pub struct AppState {
     pub held_keys: crate::popup::HeldKeys,
     /// When the quick-paste window last opened a native context menu.
     pub menu_shown_at: Mutex<Option<Instant>>,
+    /// A clip is open in the editor: the window stays, as Ditto's editor does.
+    pub editing: AtomicBool,
+    /// The hotkeys are off, because one is being recorded.
+    pub hotkeys_suspended: AtomicBool,
     /// Wakes the worker that reads the text in image clips (`image_text.rs`).
     pub image_text_wake: Mutex<Option<Sender<()>>>,
 }
@@ -67,6 +71,8 @@ impl AppState {
             popup_shown_at: Mutex::new(None),
             held_keys: Default::default(),
             menu_shown_at: Mutex::new(None),
+            editing: AtomicBool::new(false),
+            hotkeys_suspended: AtomicBool::new(false),
             image_text_wake: Mutex::new(None),
         }
     }

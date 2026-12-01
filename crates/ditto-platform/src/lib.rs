@@ -23,6 +23,7 @@ pub mod custom_formats;
 pub mod datetime;
 pub mod disk;
 pub mod focus;
+pub mod fonts;
 pub mod input;
 #[cfg(target_os = "windows")]
 pub mod keyboard_layout;

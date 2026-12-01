@@ -104,6 +104,7 @@
       mark('Paste Position 6'), mark('Paste Position 7'), mark('Paste Position 8'), mark('Paste Position 9'), mark('Paste Position 10'),
     ].map((name, i) => ({ id: `paste_position_${i + 1}`, name, position: i, keys: [`Mod+${(i + 1) % 10}`, `Mod+Num${(i + 1) % 10}`] })),
     { id: 'show_first_ten_text', name: mark('Option - Show text for first ten copy hot keys') },
+    { id: 'show_clip_was_pasted', name: mark('Option - Show indicator a clip has been pasted') },
     { id: 'make_top_sticky', name: mark('Make Top Sticky Clip') },
     { id: 'make_last_sticky', name: mark('Make Last Sticky Clip') },
     { id: 'remove_sticky', name: mark('Remove Sticky Setting') },

@@ -109,6 +109,8 @@ pub struct Settings {
     pub lines_per_clip: u32,
     /// "Show text for first ten copy hot keys" (Ditto: TRUE).
     pub show_quick_paste_numbers: bool,
+    /// "Show indicator a clip has been pasted" (Ditto `ShowIfClipWasPasted` = TRUE).
+    pub show_pasted_indicator: bool,
     pub show_leading_whitespace: bool,
     pub show_thumbnails: bool,
     pub find_as_you_type: bool,
@@ -123,6 +125,8 @@ pub struct Settings {
     pub multi_paste_reverse: bool,
     /// Keep the window open when it loses focus.
     pub keep_open_on_blur: bool,
+    /// Long lines wrap in the editor (Ditto `EditWordWrap` = TRUE).
+    pub edit_word_wrap: bool,
     pub theme: Theme,
     /// Size of the clip text in the list, in pixels.
     pub font_size: u32,
@@ -189,6 +193,7 @@ impl Default for Settings {
             popup_position: PopupPosition::AtCursor,
             lines_per_clip: 2,
             show_quick_paste_numbers: true,
+            show_pasted_indicator: true,
             show_leading_whitespace: false,
             show_thumbnails: true,
             find_as_you_type: true,
@@ -198,6 +203,7 @@ impl Default for Settings {
             multi_paste_separator: "[LF]".into(),
             multi_paste_reverse: true,
             keep_open_on_blur: false,
+            edit_word_wrap: true,
             theme: Theme::System,
             font_size: 13,
             ui_zoom: 100,

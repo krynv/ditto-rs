@@ -395,6 +395,10 @@ pub fn hide(app: &AppHandle) {
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    // Whichever window it was: no hotkey is being recorded there any more.
+    if matches!(event, WindowEvent::Focused(false) | WindowEvent::Destroyed) {
+        crate::hotkeys::suspend(window.app_handle(), false);
+    }
     if window.label() != POPUP {
         return;
     }
@@ -405,7 +409,8 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             st.held_keys.end();
             let recently_shown = st.lock_popup_shown_at().is_some_and(|t| t.elapsed() < BLUR_GRACE);
             let menu_just_opened = st.lock_menu_shown_at().is_some_and(|t| t.elapsed() < MENU_BLUR_GRACE);
-            if !recently_shown && !menu_just_opened && !st.settings().keep_open_on_blur {
+            let editing = st.editing.load(Ordering::SeqCst);
+            if !recently_shown && !menu_just_opened && !editing && !st.settings().keep_open_on_blur {
                 hide(app);
             }
         }

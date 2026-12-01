@@ -113,6 +113,9 @@
     return isMac ? mods.join('') + key : [...mods, key].join('+');
   }
 
+  /** What the app says about a hotkey, with the hotkey as it is shown everywhere else. */
+  const prettyProblem = (text) => String(text).replace(/(?:\b(?:Ctrl|Alt|Shift|Super)\+)+\w+/g, prettyAccelerator);
+
   /** Tell something to screen readers only. */
   function announce(message) {
     let node = document.getElementById('announcer');
@@ -158,20 +161,29 @@
       box.title = recording ? t('Esc cancels, Backspace clears') : t('Click and press a key combination');
       if (label) box.setAttribute('aria-label', `${label}: ${state()}`);
     };
+    // The app's own hotkeys never get here, unless they are off.
+    let off = false;
+    const suspend = (on) => {
+      if (on === off) return;
+      off = on;
+      Promise.resolve(invoke('suspend_hotkeys', { on })).catch(() => {});
+    };
     const start = () => {
       recording = true;
+      suspend(true);
       render();
       announce(`${t('Press a shortcut…')} ${t('Esc cancels, Backspace clears')}`);
     };
     const stop = () => {
       recording = false;
       used = true;
+      suspend(false);
       render();
       announce(state());
     };
     const plain = (e) => !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
     box.addEventListener('click', start);
-    box.addEventListener('blur', () => { recording = false; used = false; render(); });
+    box.addEventListener('blur', () => { recording = false; used = false; suspend(false); render(); });
     box.addEventListener('keydown', (e) => {
       if (!recording) {
         // After a recording Enter is for the dialog around the field, as it is in Ditto: it saves.
@@ -204,7 +216,7 @@
       stop();
       onChange(taken);
     });
-    box.setValue = (v) => { current = v || ''; recording = false; render(); };
+    box.setValue = (v) => { current = v || ''; recording = false; suspend(false); render(); };
     render();
     return box;
   }
@@ -218,12 +230,12 @@
       document.body.append(node);
     }
     // What the program reports as an error is English text: a fixed one has a translation.
-    node.textContent = kind === 'error' ? t(String(message)) : message;
+    node.textContent = kind === 'error' ? prettyProblem(t(String(message))) : message;
     node.className = `toast${kind === 'error' ? ' error' : ''}`;
     node.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { node.hidden = true; }, kind === 'error' ? 4500 : 2200);
   }
 
-  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, announce, hotkeyInput, toast };
+  window.Ditto = { T, invoke, listen, isMac, applyAppearance, ZOOM_STEPS, nextZoom, zoomKey, el, formatBytes, timeAgo, formatDate, acceleratorFromEvent, prettyAccelerator, prettyProblem, announce, hotkeyInput, toast };
 })();

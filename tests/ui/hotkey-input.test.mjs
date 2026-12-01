@@ -246,3 +246,33 @@ test('a field can hold something else than a global hot key', () => {
   assert.equal(f.key('Tab').prevented, false);
   assert.deepEqual(f.kept, ['b', 'Escape']);
 });
+
+test('the hotkeys are off while one is recorded, and only then', () => {
+  const told = [];
+  const page = () => {
+    const p = makePage([], { invoke: async (command, args) => { told.push([command, args.on]); return null; } });
+    const box = p.Ditto.hotkeyInput('F9', () => {});
+    p.document.body.append(box);
+    box.focus();
+    told.length = 0;
+    return { ...p, box };
+  };
+  const off = ['suspend_hotkeys', true];
+  const on = ['suspend_hotkeys', false];
+  const after = (...steps) => {
+    const p = page();
+    for (const step of steps) step(p);
+    return told.slice();
+  };
+  const start = (p) => p.key('Enter');
+  assert.deepEqual(after(), []);
+  assert.deepEqual(after(start), [off]);
+  assert.deepEqual(after(start, (p) => p.box.click()), [off], 'a second time is none');
+  assert.deepEqual(after(start, (p) => p.key('v', 'ctrl')), [off, on]);
+  assert.deepEqual(after(start, (p) => p.key('Escape')), [off, on]);
+  assert.deepEqual(after(start, (p) => p.key('Backspace')), [off, on]);
+  assert.deepEqual(after(start, (p) => p.document.body.focus()), [off, on], 'the keyboard went elsewhere');
+  assert.deepEqual(after(start, (p) => p.box.setValue('F8')), [off, on]);
+  assert.deepEqual(after(start, (p) => p.key('v', 'ctrl'), (p) => p.document.body.focus()), [off, on]);
+  assert.deepEqual(after((p) => p.document.body.focus()), []);
+});

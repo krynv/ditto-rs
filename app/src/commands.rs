@@ -207,12 +207,42 @@ pub fn update_clip_text(app: AppHandle, id: i64, text: String) -> CmdResult<()> 
     Ok(())
 }
 
-/// What a clip with formatting looks like in the editor; nothing for a plain one.
+/// More than this is too much for the editor, which is a page.
+const EDIT_LIMIT: usize = 8_000_000;
+
+#[derive(Debug, Serialize)]
+pub struct ClipToEdit {
+    text: String,
+    /// What it looks like in the editor; nothing for a plain clip.
+    html: Option<String>,
+}
+
+/// A clip for the editor: the whole of it, because the rest would be lost when it is saved.
 #[tauri::command(rename_all = "snake_case")]
-pub fn clip_rich(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
+pub fn clip_to_edit(app: AppHandle, id: i64) -> CmdResult<ClipToEdit> {
     let content = state(&app).store().content(id).map_err(err)?;
-    let large = |part: Option<&str>| part.is_some_and(|p| p.len() > PREVIEW_TEXT_LIMIT);
-    Ok(if large(content.html()) || large(content.rtf()) { None } else { ditto_core::rich::editable(&content) })
+    if [content.text(), content.html(), content.rtf()].into_iter().flatten().any(|part| part.len() > EDIT_LIMIT) {
+        return Err(crate::i18n::translator(&app).t("the clip is too long to edit").into());
+    }
+    Ok(ClipToEdit { text: content.text().unwrap_or_default().to_string(), html: ditto_core::rich::editable(&content) })
+}
+
+/// The formats that a clip is saved with once it has formatting (Ditto saves the types it captures).
+fn saved_formats(app: &AppHandle) -> ditto_core::rich::Saved {
+    let capture = state(app).settings().capture;
+    ditto_core::rich::Saved { html: capture.html, rtf: capture.rtf }
+}
+
+/// A clip is in the editor, or is not any more.
+#[tauri::command(rename_all = "snake_case")]
+pub fn set_editing(app: AppHandle, on: bool) {
+    state(&app).editing.store(on, Ordering::SeqCst);
+}
+
+/// The fonts of the system, for the editor.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn system_fonts() -> Vec<String> {
+    ditto_platform::fonts::families()
 }
 
 /// Ditto "Edit Clip" of a clip with formatting, which it keeps.
@@ -220,19 +250,24 @@ pub fn clip_rich(app: AppHandle, id: i64) -> CmdResult<Option<String>> {
 pub fn update_clip_rich(app: AppHandle, id: i64, html: String) -> CmdResult<()> {
     let st = state(&app);
     let chars = st.settings().description_chars as usize;
+    let saved = saved_formats(&app);
     {
         let mut store = st.store();
-        let content = ditto_core::rich::edited(&store.content(id).map_err(err)?, &html);
+        let content = ditto_core::rich::edited(&store.content(id).map_err(err)?, &html, saved);
         store.replace_content(id, &content, chars).map_err(err)?;
     }
     emit_clips_changed(&app);
     Ok(())
 }
 
-/// Ditto "New Clip".
+/// Ditto "New Clip". `html` is what the editor holds, if it was given formatting there.
 #[tauri::command(rename_all = "snake_case")]
-pub fn new_clip(app: AppHandle, text: String, group_id: Option<i64>) -> CmdResult<i64> {
-    if text.is_empty() {
+pub fn new_clip(app: AppHandle, text: String, html: Option<String>, group_id: Option<i64>) -> CmdResult<i64> {
+    let content = match html {
+        Some(html) => ditto_core::rich::edited(&ClipContent::default(), &html, saved_formats(&app)),
+        None => ClipContent::from_text(text),
+    };
+    if content.text().is_none_or(str::is_empty) {
         return Err(crate::i18n::translator(&app).t("the clip is empty").into());
     }
     let st = state(&app);
@@ -243,7 +278,7 @@ pub fn new_clip(app: AppHandle, text: String, group_id: Option<i64>) -> CmdResul
         count_as_copy: false,
         ..Default::default()
     };
-    let id = st.store().add_clip(&ClipContent::from_text(text), &opts).map_err(err)?.id();
+    let id = st.store().add_clip(&content, &opts).map_err(err)?.id();
     emit_clips_changed(&app);
     emit_groups_changed(&app);
     Ok(id)
@@ -385,6 +420,8 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
         popup::zoom_changed(&app, old_zoom);
         saved = st.settings();
     }
+    // Nothing is being recorded any more.
+    st.hotkeys_suspended.store(false, Ordering::SeqCst);
     let mut warnings = hotkeys::register_all(&app);
     if let Err(e) = apply_autostart(&app, saved.start_on_login) {
         warnings.push(crate::i18n::translator(&app).t_with("Start on login: {error}", &[("error", &e)]));
@@ -596,6 +633,13 @@ pub fn hide_popup(app: AppHandle) {
 #[tauri::command(rename_all = "snake_case")]
 pub fn open_settings(app: AppHandle) {
     popup::open_settings(&app);
+}
+
+/// A hotkey is being recorded, or is not any more. Until it is, the hotkeys are keys like any
+/// other (Ditto turns them off while its keyboard options are open).
+#[tauri::command(rename_all = "snake_case")]
+pub fn suspend_hotkeys(app: AppHandle, on: bool) {
+    hotkeys::suspend(&app, on);
 }
 
 /// The quick-paste window is about to show a native context menu (see `popup::on_window_event`).

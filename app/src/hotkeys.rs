@@ -7,7 +7,9 @@
 //! `AppHandle::run_on_main_thread` (which runs inline when already on the main thread).
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use ditto_core::i18n::mark;
 use ditto_core::store::ListScope;
@@ -34,12 +36,53 @@ pub enum HotkeyAction {
     CopyBuffer(usize, ditto_core::copy_buffer::BufferAction),
 }
 
+/// How often a hotkey that another program has is asked for again.
+const RETRY: Duration = Duration::from_secs(2);
+
 struct HotkeyManager {
     manager: GlobalHotKeyManager,
     registered: Mutex<Vec<HotKey>>,
+    /// Those that another program has.
+    taken: Mutex<Vec<Taken>>,
+    /// Somebody is waiting for them to be free.
+    waiting: AtomicBool,
     /// Those that the library has no name for (see [`Place`]).
     #[cfg(windows)]
     raw: Mutex<Option<ditto_platform::keyboard_layout::RawHotkeys>>,
+}
+
+#[derive(Clone, Copy)]
+enum Taken {
+    Named(HotKey),
+    #[cfg(windows)]
+    Raw(ditto_platform::keyboard_layout::RawHotkey),
+}
+
+impl HotkeyManager {
+    /// Give all hotkeys back.
+    fn release(&self) {
+        let mut registered = self.registered.lock().unwrap_or_else(|p| p.into_inner());
+        if !registered.is_empty() {
+            if let Err(e) = self.manager.unregister_all(&registered) {
+                log::warn!("could not unregister hotkeys: {e}");
+            }
+            registered.clear();
+        }
+        #[cfg(windows)]
+        {
+            *self.raw.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        }
+    }
+
+    /// Whether one of those that another program had can be had now.
+    fn one_is_free(&self) -> bool {
+        let taken = self.taken.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        taken.into_iter().any(|t| match t {
+            Taken::Named(hotkey) => self.manager.register(hotkey).is_ok_and(|()| self.manager.unregister(hotkey).is_ok()),
+            #[cfg(windows)]
+            Taken::Raw(hotkey) => ditto_platform::keyboard_layout::RawHotkeys::register(vec![hotkey], |_| {}).1.is_empty(),
+        })
+    }
 }
 
 // SAFETY: the manager is created in `setup` and only used inside `on_main_thread`, i.e. on
@@ -104,6 +147,8 @@ pub fn init(app: &AppHandle) -> anyhow::Result<()> {
     app.manage(Arc::new(HotkeyManager {
         manager,
         registered: Mutex::new(Vec::new()),
+        taken: Mutex::new(Vec::new()),
+        waiting: AtomicBool::new(false),
         #[cfg(windows)]
         raw: Mutex::new(None),
     }));
@@ -120,6 +165,47 @@ pub fn init(app: &AppHandle) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// While a hotkey is being recorded the others are off: a key that is one would open the window
+/// instead of getting to the field.
+pub fn suspend(app: &AppHandle, on: bool) {
+    let st = state(app);
+    if st.hotkeys_suspended.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    if on {
+        on_main_thread(app, HotkeyManager::release);
+        st.lock_hotkeys().clear();
+    } else {
+        register_all(app);
+    }
+}
+
+/// Register the hotkeys again as soon as one that another program had is free.
+fn wait_for_taken(app: &AppHandle) {
+    let Some(manager) = app.try_state::<Arc<HotkeyManager>>().map(|m| m.inner().clone()) else { return };
+    let none = |m: &HotkeyManager| m.taken.lock().unwrap_or_else(|p| p.into_inner()).is_empty();
+    if none(&manager) || manager.waiting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        while !none(&manager) {
+            std::thread::sleep(RETRY);
+            if state(&app).hotkeys_suspended.load(Ordering::SeqCst) {
+                continue;
+            }
+            match on_main_thread(&app, HotkeyManager::one_is_free) {
+                Some(true) => _ = register_all(&app),
+                Some(false) => {}
+                None => return,
+            }
+        }
+        manager.waiting.store(false, Ordering::SeqCst);
+        // One may have been taken just now.
+        wait_for_taken(&app);
+    });
+}
+
 /// The virtual keys at the places that [`layout_keys`] knows.
 #[cfg(windows)]
 fn layout_now() -> Vec<u16> {
@@ -134,7 +220,7 @@ fn follow_layout(app: &AppHandle) {
     std::thread::spawn(move || {
         let mut known = layout_now();
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            std::thread::sleep(Duration::from_millis(500));
             let now = layout_now();
             if now != known && now.iter().any(|key| *key != 0) {
                 known = now;
@@ -159,12 +245,16 @@ fn on_main_thread<T: Send + 'static>(app: &AppHandle, f: impl FnOnce(&HotkeyMana
 /// (invalid accelerators, combinations taken by another app, duplicates).
 pub fn register_all(app: &AppHandle) -> Vec<String> {
     let st = state(app);
+    if st.hotkeys_suspended.load(Ordering::SeqCst) {
+        // It happens when they are turned on again.
+        return st.lock_hotkey_problems().clone();
+    }
     let settings = st.settings();
     // The names the problems are reported under, in the user's language.
     let tr = crate::i18n::translator(app);
 
     let mut wanted: Vec<(String, HotkeyAction, String)> = Vec::new();
-    wanted.push((settings.hotkey_activate.clone(), HotkeyAction::ShowPopup, tr.t("Activate Ditto").into()));
+    wanted.push((settings.hotkey_activate.clone(), HotkeyAction::ShowPopup, tr.t("Open Ditto-RS").into()));
     wanted.push((settings.hotkey_text_only_paste.clone(), HotkeyAction::TextOnlyPaste, tr.t("Text Only Paste").into()));
     for (i, hk) in settings.position_hotkeys.iter().enumerate() {
         // Ditto's own ten labels, so that its translations of them apply.
@@ -196,13 +286,12 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
     #[cfg(windows)]
     let pressed_by = app.clone();
     let outcome = on_main_thread(app, move |m| {
+        m.release();
         let mut registered = m.registered.lock().unwrap_or_else(|p| p.into_inner());
-        if !registered.is_empty() {
-            if let Err(e) = m.manager.unregister_all(&registered) {
-                log::warn!("could not unregister hotkeys: {e}");
-            }
-            registered.clear();
-        }
+        let mut taken = Vec::new();
+        let in_use = |label: &String, accelerator: &String| {
+            tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", label), ("accelerator", accelerator), ("error", &tr.t("another program is using it"))])
+        };
         let mut actions = HashMap::new();
         let mut failures = Vec::new();
         #[cfg(windows)]
@@ -227,30 +316,32 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
                     registered.push(hotkey);
                     actions.insert(hotkey.id(), action);
                 }
+                Err(global_hotkey::Error::AlreadyRegistered(_)) => {
+                    taken.push(Taken::Named(hotkey));
+                    failures.push(in_use(&label, &accelerator));
+                }
                 Err(e) => failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &e)])),
             }
         }
         #[cfg(windows)]
-        {
-            let mut slot = m.raw.lock().unwrap_or_else(|p| p.into_inner());
-            *slot = None;
-            if !raw.is_empty() {
-                let handle = pressed_by.clone();
-                let on_press = move |id| {
-                    let app = handle.clone();
-                    let _ = handle.run_on_main_thread(move || on_hotkey(&app, id));
-                };
-                let (kept, taken) = ditto_platform::keyboard_layout::RawHotkeys::register(raw.iter().map(|r| r.0).collect(), on_press);
-                *slot = Some(kept);
-                for (hotkey, action, label, accelerator) in raw {
-                    if taken.contains(&hotkey.id) {
-                        failures.push(tr.t_with("{label}: could not register {accelerator} ({error})", &[("label", &label), ("accelerator", &accelerator), ("error", &"hotkey already registered")]));
-                    } else {
-                        actions.insert(hotkey.id, action);
-                    }
+        if !raw.is_empty() {
+            let handle = pressed_by.clone();
+            let on_press = move |id| {
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || on_hotkey(&app, id));
+            };
+            let (kept, refused) = ditto_platform::keyboard_layout::RawHotkeys::register(raw.iter().map(|r| r.0).collect(), on_press);
+            *m.raw.lock().unwrap_or_else(|p| p.into_inner()) = Some(kept);
+            for (hotkey, action, label, accelerator) in raw {
+                if refused.contains(&hotkey.id) {
+                    taken.push(Taken::Raw(hotkey));
+                    failures.push(in_use(&label, &accelerator));
+                } else {
+                    actions.insert(hotkey.id, action);
                 }
             }
         }
+        *m.taken.lock().unwrap_or_else(|p| p.into_inner()) = taken;
         (actions, failures)
     });
     let (actions, failures) =
@@ -261,6 +352,7 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
     }
     *st.lock_hotkeys() = actions;
     *st.lock_hotkey_problems() = problems.clone();
+    wait_for_taken(app);
     problems
 }
 

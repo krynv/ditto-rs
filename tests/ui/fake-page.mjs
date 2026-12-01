@@ -41,6 +41,7 @@ class Element {
   set innerHTML(_) { this.replaceChildren(new Element(this.page, 'svg')); }
   get firstChild() { return this.children[0] || null; }
   get childNodes() { return this.children; }
+  get options() { return this.children; }
   get childElementCount() { return this.children.filter((c) => c instanceof Element).length; }
   append(...kids) {
     for (const kid of kids.flatMap((k) => (k && k.fragment ? k.children.slice() : [k]))) {

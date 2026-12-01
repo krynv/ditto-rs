@@ -1,0 +1,73 @@
+/* The editor of a clip and its toolbar. */
+.editor { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 6px; }
+
+.editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.editor-bar .set { display: inline-flex; gap: 1px; }
+.editor-bar select { height: 26px; padding: 0 4px; font-size: 12px; }
+.editor-font { flex: 1 1 100px; min-width: 80px; max-width: 240px; }
+.editor-size { width: 102px; }
+.editor-bar button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.editor-bar button:hover { background: var(--surface-2); }
+.editor-bar button:focus-visible, .editor-colours button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor-bar button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft-2); }
+.editor-bar svg { width: 16px; height: 16px; }
+.editor-bar .editor-colour { border-color: var(--border); line-height: 1; font-weight: 600; }
+.editor-bar .ink { width: 14px; height: 3px; border-radius: 1px; background: var(--text); }
+
+.editor-colours {
+  position: absolute;
+  top: 30px;
+  inset-inline-end: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.editor-colours .swatches { display: grid; grid-template-columns: repeat(8, 22px); gap: 3px; }
+.editor-colours .swatches button { width: 22px; height: 22px; border: 1px solid var(--faint); border-radius: 4px; }
+.editor-colours .plain { width: auto; padding: 0 8px; border-color: var(--border); font-size: 12px; }
+/* It has to be there for the system's colours to open, but it is not to be seen. */
+.editor-colours input { position: absolute; bottom: 8px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+
+.editor textarea.nowrap { white-space: pre; overflow-x: auto; }
+
+/* A formatted clip being edited: on paper, whatever the theme, so that its colours can be read. */
+.rich-edit {
+  flex: 1;
+  min-height: 120px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  outline: none;
+  background: #ffffff;
+  color: #1c1e22;
+  font-size: 13px;
+  line-height: 1.4;
+  /* Spaces and tabs count, as they do in a text. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.rich-edit.nowrap { white-space: pre; overflow-wrap: normal; }
+.rich-edit:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.rich-edit ul, .rich-edit ol { margin: 0; padding-inline-start: 24px; }
+.rich-edit a { color: #3a37b0; }

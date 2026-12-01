@@ -194,7 +194,7 @@ kbd {
 :root[dir="rtl"] body { text-align: right; }
 /* What people wrote themselves lines up by what it says as well: a clip in English starts at the left. */
 :root[dir="rtl"] .clip .text, :root[dir="rtl"] .preview-body pre, :root[dir="rtl"] .preview-body .file-line, :root[dir="rtl"] textarea,
-:root[dir="rtl"] input[type="text"], :root[dir="rtl"] .script-pre { text-align: start; }
+:root[dir="rtl"] input[type="text"], :root[dir="rtl"] .rich-edit, :root[dir="rtl"] .script-pre { text-align: start; }
 /* A row of boxes with no words of its own between them has nothing to take a direction from: it
    follows the page. */
 :root[dir="rtl"] table.friends td.actions, :root[dir="rtl"] .steps .btn, :root[dir="rtl"] .legend .key { unicode-bidi: normal; }

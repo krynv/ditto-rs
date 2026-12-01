@@ -176,9 +176,9 @@
     copy_app_include: '*', copy_app_exclude: '', respect_privacy_markers: true, read_image_text: true,
     hotkey_activate: 'Ctrl+Backquote', hotkey_text_only_paste: '', position_hotkeys: Array(10).fill(''),
     position_hotkeys_send_paste: true, move_to_top_on_paste: true, hotkey_again_moves_selection: true,
-    popup_position: 'at_cursor', lines_per_clip: 2, show_quick_paste_numbers: true, show_leading_whitespace: false,
+    popup_position: 'at_cursor', lines_per_clip: 2, show_quick_paste_numbers: true, show_pasted_indicator: true, show_leading_whitespace: false,
     show_thumbnails: true, find_as_you_type: true, prompt_on_delete: true, show_grouped_in_main: true,
-    paste_after_selection: true, multi_paste_separator: '[LF]', multi_paste_reverse: true, keep_open_on_blur: false,
+    paste_after_selection: true, multi_paste_separator: '[LF]', multi_paste_reverse: true, keep_open_on_blur: false, edit_word_wrap: true,
     theme: params.get('theme') || 'system', font_size: 13, ui_zoom: 100, window_width: 420, window_height: 520,
     last_position: null, search_mode: 'contains', search_scopes: { description: true, full_text: false, quick_paste: false },
     paste_delay_ms: 120, language: params.get('lang') || 'en',
@@ -374,8 +374,8 @@
       changed();
       return before - clips.length;
     },
-    new_clip: ({ text, group_id }) => {
-      const c = clip({ text, group_id, source_app: 'Ditto-RS' });
+    new_clip: ({ text, html, group_id }) => {
+      const c = clip({ text, html, group_id, source_app: 'Ditto-RS' });
       c.created_at = c.last_used_at = Date.now();
       toTop(c);
       changed();
@@ -387,14 +387,17 @@
       changed();
       return null;
     },
-    clip_rich: ({ id }) => {
+    clip_to_edit: ({ id }) => {
       const c = find(id);
-      return c && c.html ? c.html.replace(/^<p>/, '<div>').replace(/<\/p>$/, '</div>') : null;
+      return { text: c.text, html: c.html ? c.html.replace(/^<p>/, '<div>').replace(/<\/p>$/, '</div>') : null };
     },
+    set_editing: () => null,
+    suspend_hotkeys: () => null,
+    system_fonts: () => ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Trebuchet MS', 'Verdana'],
     update_clip_rich: ({ id, html }) => {
       const c = find(id);
       const lines = [...new DOMParser().parseFromString(html, 'text/html').body.childNodes].map((node) => node.textContent);
-      if (c) Object.assign(c, { html, text: lines.join('\n'), description: lines.join('\n') });
+      if (c) Object.assign(c, { html, text: lines.join('\n'), description: lines.join('\n'), formats: ['html', 'text'] });
       changed();
       return null;
     },

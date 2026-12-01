@@ -16,6 +16,29 @@
       "reason": "Ditto's \"Save\" is the button of its clip editor, and these three files say \"save the clip\". Ditto-RS also uses \"Save\" for the options and for a clip's properties."
     },
     {
+      "source": "Show indicator a clip has been pasted",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "The Hungarian file says \"mark the attached clip\", and the Traditional Chinese one has it in simplified characters."
+    },
+    {
+      "source": "Option - Show indicator a clip has been pasted",
+      "languages": [
+        "hu",
+        "zh-Hant"
+      ],
+      "reason": "The Hungarian file only has the beginning (\"Lehetőség -\"), and the Traditional Chinese one has it in simplified characters."
+    },
+    {
+      "source": "Do you want to save changes to",
+      "languages": [
+        "fa"
+      ],
+      "reason": "The Persian item ends with a mark for the direction of text (U+202B) that is never closed. The name of the clip follows it here."
+    },
+    {
       "source": "Slugify",
       "languages": [
         "de",
@@ -415,13 +438,6 @@
       "reason": "The Slovenian file's item ends with a stray \"F/\", left over from a menu accelerator."
     },
     {
-      "source": "Activate Ditto",
-      "languages": [
-        "sl"
-      ],
-      "reason": "Misspelt in the Slovenian file (\"Dritto\" for \"Ditto\")."
-    },
-    {
       "source": "View as QRCode",
       "languages": [
         "sl"
@@ -463,13 +479,6 @@
         "he"
       ],
       "reason": "Two files took \"copy\" for the verb (\"Kopiraj medpomnilnike\", \"העתקת חוצצים\": copy the buffers). It names the extra clipboards."
-    },
-    {
-      "source": "Activate Ditto",
-      "languages": [
-        "ta"
-      ],
-      "reason": "The Tamil file translates the name of the program as a word."
     },
     {
       "source": "Capitalise Case",

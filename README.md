@@ -76,12 +76,15 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - **Find images by the text in them**: screenshots and other image clips are read on your
   computer (OCR), so typing a word that appears in a picture finds it. Ditto can't do this.
 - **Paste where you were**: focus goes back to the previous app and the paste keystroke is sent
-  for you. **Shift + Enter** pastes plain text.
+  for you. **Shift + Enter** pastes plain text. A small bar marks the clips you have pasted.
 - **Special Paste**: UPPER / lower / Capitalise / Sentence / Invert case, trim, CamelCase,
   ASCII only, remove or add line feeds, append the current time, Slugify, Typoglycaemia, Posixify
   paths and combine several images side by side or stacked.
 - **Multi-paste**: select several clips and paste them together (your separator, oldest first,
   with their formatting).
+- **Edit your clips**: **F2** opens a clip in an editor with a toolbar for fonts, sizes, colours,
+  bold, italic, alignment, indents and bullets. A formatted clip keeps its formatting and a plain
+  one stays plain until you format it.
 - **Organise**: sticky clips pinned to the top, groups and sub-groups, manual ordering, titles,
   "never auto delete" and *quick-paste text* to find a clip by a short name.
 - **Hotkeys everywhere**: open the window, paste clips 1 to 10 without opening it, give any clip

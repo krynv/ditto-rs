@@ -54,6 +54,8 @@
     // Text was copied out of the preview: { until, id }. `id` is the clip it became, once the
     // history has it. See followCopy.
     follow: null,
+    // What is being edited (editor.js), while its dialog is open.
+    editor: null,
     thumbs: new Map(),
     // The commands that keys can be assigned to: id -> command (shortcuts.js).
     commands: new Map(),
@@ -132,6 +134,9 @@
 
     const num = el('span', 'num', S.settings.show_quick_paste_numbers && index < 10 ? String((index + 1) % 10) : '');
     row.append(num);
+    // It has been used since it was copied.
+    const pasted = clip.last_used_at !== clip.created_at;
+    row.classList.toggle('pasted', pasted && S.settings.show_pasted_indicator);
 
     const body = el('div', 'body');
     if (clip.kind === 'image' && clip.has_thumbnail && S.settings.show_thumbnails) {
@@ -185,6 +190,7 @@
     const parts = [];
     if (clip.source_app) parts.push(t('Copied in {app}', { app: clip.source_app }));
     parts.push(D.timeAgo(clip.created_at));
+    if (pasted) parts.push(`${t('Last used')}: ${D.timeAgo(clip.last_used_at)}`);
     parts.push(D.formatBytes(clip.size_bytes));
     if (clip.group_id != null && groupName(clip.group_id)) parts.push(`${t('Group')}: ${groupName(clip.group_id)}`);
     if (clip.hotkey) parts.push(`${t('Hotkey')}: ${D.prettyAccelerator(clip.hotkey)}`);
@@ -535,7 +541,7 @@
       banner.append(btn);
       banner.hidden = false;
     } else if (S.info && S.info.hotkey_problems.length) {
-      banner.append(el('span', null, t('Hotkey problem: {problem}', { problem: S.info.hotkey_problems[0] })));
+      banner.append(el('span', null, t('Hotkey problem: {problem}', { problem: D.prettyProblem(S.info.hotkey_problems[0]) })));
       const btn = el('button', 'btn', t('Options…'));
       btn.addEventListener('click', () => invoke('open_settings'));
       banner.append(btn);
@@ -953,6 +959,7 @@
           { label: t('Keep Window Open'), shortcut: keys('toggle_show_persistent'), checked: st.keep_open_on_blur, action: toggleKeepOpen },
           { label: t('Show Thumbnails'), shortcut: keys('show_thumbnails'), checked: st.show_thumbnails, action: toggleThumbnails },
           { label: t('Show Quick Paste Numbers'), shortcut: keys('show_first_ten_text'), checked: st.show_quick_paste_numbers, action: toggleNumbers },
+          { label: t('Show indicator a clip has been pasted'), shortcut: keys('show_clip_was_pasted'), checked: st.show_pasted_indicator, action: togglePasted },
         ],
       },
       '-',
@@ -974,6 +981,7 @@
   const setMode = (mode) => saveSettings({ search_mode: mode }).then(() => { updateModeButton(); reload({ resetCursor: true }); });
   const toggleScope = (name) => saveSettings({ search_scopes: { ...S.settings.search_scopes, [name]: !S.settings.search_scopes[name] } }).then(() => reload({ resetCursor: true }));
   const toggleNumbers = () => saveSettings({ show_quick_paste_numbers: !S.settings.show_quick_paste_numbers });
+  const togglePasted = () => saveSettings({ show_pasted_indicator: !S.settings.show_pasted_indicator });
   const toggleThumbnails = () => saveSettings({ show_thumbnails: !S.settings.show_thumbnails });
   const saveCurrentClipboard = () => call('save_current_clipboard', {}, t('Saved the current clipboard'));
 
@@ -1030,7 +1038,11 @@
 
   let dialogClose = null;
 
-  function openDialog({ title, body, buttons, full = false, initialFocus }) {
+  /**
+   * `keys` is asked about a key first and returns whether it took it, `mayClose` is asked before
+   * Esc closes the dialog, and `onClose` is told when it is gone.
+   */
+  function openDialog({ title, body, buttons, full = false, initialFocus, keys = () => false, mayClose = () => true, onClose = () => {} }) {
     dialogLayer.textContent = '';
     const box = el('div', `dialog${full ? ' full' : ''}`);
     box.setAttribute('role', 'dialog');
@@ -1049,21 +1061,57 @@
       actions.append(btn);
       if (b.primary) primary = b;
     }
-    box.append(actions);
+    const question = el('div', 'actions');
+    question.hidden = true;
+    box.append(actions, question);
     dialogLayer.append(box);
     dialogLayer.hidden = false;
     const close = () => {
       dialogLayer.hidden = true;
       dialogLayer.textContent = '';
       dialogClose = null;
+      onClose();
       searchEl.focus();
     };
     dialogClose = close;
+    /** Ask something where the buttons are, which come back once it is answered. */
+    const ask = (message, choices) => {
+      const answered = (action) => {
+        question.hidden = true;
+        actions.hidden = false;
+        (initialFocus || box).focus();
+        action();
+      };
+      const words = el('span', 'question', message);
+      words.setAttribute('role', 'alert');
+      question.replaceChildren(words, ...choices.map((c) => {
+        const btn = el('button', `btn${c.primary ? ' primary' : ''}`, c.label);
+        btn.addEventListener('click', () => answered(c.action));
+        return btn;
+      }));
+      question.back = () => answered(() => {});
+      question.hidden = false;
+      actions.hidden = true;
+      question.querySelector('.btn').focus();
+    };
     box.addEventListener('keydown', (e) => {
+      if (!question.hidden) {
+        // Enter presses the button that has the keyboard.
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          question.back();
+        }
+        e.stopPropagation();
+        return;
+      }
+      if (keys(e)) {
+        e.stopPropagation();
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        close();
+        if (mayClose()) close();
       } else if (e.key === 'Enter' && primary && ((e.target.tagName !== 'TEXTAREA' && !e.target.isContentEditable) || primaryMod(e))) {
         e.preventDefault();
         e.stopPropagation();
@@ -1076,7 +1124,7 @@
     });
     const focusTarget = initialFocus || box.querySelector('input, textarea, select, .btn.primary');
     if (focusTarget) setTimeout(() => focusTarget.focus(), 0);
-    return { close, hint };
+    return { close, hint, ask };
   }
 
   function confirmDialog({ title, message, confirm, danger, onConfirm }) {
@@ -1098,54 +1146,69 @@
       toast(t('Only text clips can be edited'), 'error');
       return;
     }
-    const details = await call('clip_details', { id: clip.id });
-    // A formatted clip is edited with its formatting. The app makes this HTML itself, out of
-    // the clip's (ditto-core's rich.rs): it has no markup but the kinds it knows.
-    const formatted = clip.formats.includes('html') || clip.formats.includes('rtf');
-    editorDialog(clip, details.text || '', formatted ? await call('clip_rich', { id: clip.id }) : null);
+    const { text, html } = await call('clip_to_edit', { id: clip.id });
+    editorDialog(clip, text, html);
   }
 
-  function editorDialog(clip, text = '', rich = null) {
-    const area = el(rich ? 'div' : 'textarea', rich ? 'rich-edit' : '');
-    if (rich) {
-      area.contentEditable = 'true';
-      area.setAttribute('role', 'textbox');
-      area.setAttribute('aria-multiline', 'true');
-      area.setAttribute('aria-label', t('Edit Clip'));
-      area.innerHTML = rich;
-      // Text is pasted into it as text: what else is on the clipboard stays out of the window.
-      area.addEventListener('paste', (e) => {
-        e.preventDefault();
-        document.execCommand('insertText', false, e.clipboardData ? e.clipboardData.getData('text/plain') : '');
-      });
-      area.addEventListener('drop', (e) => e.preventDefault());
-      area.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
-    } else {
-      area.value = text;
-    }
-    area.spellcheck = false;
+  function editorDialog(clip, text = '', html = null) {
+    const title = clip ? t('Edit Clip') : t('New Clip');
     let dlg;
-    const save = async () => {
-      const value = area.value;
+    let saving = false;
+    const save = async (toClipboard = false) => {
+      if (saving) return;
+      saving = true;
+      const { text: plain, html: formatted } = editor.value();
       try {
-        if (rich) await invoke('update_clip_rich', { id: clip.id, html: area.innerHTML });
-        else if (clip) await invoke('update_clip_text', { id: clip.id, text: value });
-        else await invoke('new_clip', { text: value, group_id: inGroup() ? S.scope.id : null });
+        let id = clip && clip.id;
+        // Saving what has not been changed could only lose something.
+        if (!clip) id = await invoke('new_clip', { text: plain, html: formatted, group_id: inGroup() ? S.scope.id : null });
+        else if (editor.changed() && formatted != null) await invoke('update_clip_rich', { id, html: formatted });
+        else if (editor.changed()) await invoke('update_clip_text', { id, text: plain });
+        if (toClipboard) await invoke('copy_clips', { ids: [id], plain_text: false });
         dlg.close();
       } catch (e) {
         toast(String(e), 'error');
       }
+      saving = false;
+    };
+    const editor = D.editor({
+      text,
+      html,
+      label: title,
+      wrap: S.settings.edit_word_wrap !== false,
+      onWrap: (on) => saveSettings({ edit_word_wrap: on }),
+      onClipboard: () => save(true),
+    });
+    // Ditto asks too, before it throws away what was written.
+    const mayClose = () => {
+      if (!editor.changed()) return true;
+      const name = (clip ? clip.description : editor.value().text).trim().split('\n')[0].slice(0, 15);
+      dlg.ask(`${t('Do you want to save changes to')} '${name}'`, [
+        { label: t('Yes'), primary: true, action: () => save() },
+        { label: t('No'), action: () => dlg.close() },
+        { label: t('Cancel'), action: () => {} },
+      ]);
+      return false;
+    };
+    // The window stays while there is something in the editor, and comes back with it.
+    const editing = (on) => {
+      S.editor = on ? editor : null;
+      Promise.resolve(invoke('set_editing', { on })).catch(() => {});
     };
     dlg = openDialog({
-      title: clip ? t('Edit Clip') : t('New Clip'),
-      body: area,
+      title,
+      body: editor.node,
       full: true,
       buttons: [
-        { label: t('Cancel'), action: () => dlg.close() },
-        { label: t('Save'), primary: true, action: save },
+        { label: t('Cancel'), action: () => { if (mayClose()) dlg.close(); } },
+        { label: t('Save'), primary: true, action: () => save() },
       ],
-      initialFocus: area,
+      initialFocus: editor,
+      keys: editor.keydown,
+      mayClose,
+      onClose: () => editing(false),
     });
+    editing(true);
     dlg.hint.textContent = t('{key} saves - Esc cancels', { key: `${isMac ? '⌘' : 'Ctrl+'}Enter` });
   }
 
@@ -1398,6 +1461,7 @@
     replace_top_sticky_clip: () => eachClip(selectedIds().reverse(), 'set_sticky', (i) => (i ? 'top' : 'replace_top')),
     remove_sticky: () => eachClip(selectedIds().reverse(), 'set_sticky', 'remove'),
     show_first_ten_text: toggleNumbers,
+    show_clip_was_pasted: togglePasted,
     prompt_send_to_friend: () => D.friends && D.friends.promptToSend(friendsContext()),
     toggle_clipboard_connection: toggleCapture,
     move_selection_up: () => moveCursor(S.cursor - 1),
@@ -1622,7 +1686,7 @@
       if (listEl.scrollTop + listEl.clientHeight > listEl.scrollHeight - 300) loadMore();
     });
     document.addEventListener('contextmenu', (e) => {
-      if (!e.target.closest('input, textarea, .preview-body')) e.preventDefault();
+      if (!e.target.closest('input, textarea, .rich-edit, .preview-body')) e.preventDefault();
     });
     // Text copied out of the preview: say so, and follow it into the history.
     document.addEventListener('copy', () => {
@@ -1671,7 +1735,7 @@
     S.targetApp = payload.target_app || null;
     S.follow = null;
     noSecondKey();
-    if (dialogClose) dialogClose();
+    if (dialogClose && !S.editor) dialogClose();
     if (S.preview.open) closePreview();
     searchEl.value = '';
     S.query = '';
@@ -1684,7 +1748,7 @@
     updateHeader();
     updateBanner();
     await reload({ resetCursor: true });
-    searchEl.focus();
+    (S.editor || searchEl).focus();
   }
 
   /** What the buttons say under the mouse: the words, and the keys that do the same. */

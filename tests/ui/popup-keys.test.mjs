@@ -25,13 +25,15 @@ async function open({ keys = {}, isMac = false, ms = 350, clips = [clip(1), clip
     list_groups: () => groups,
     update_clip_properties: () => [],
     list_clips: () => ({ items: clips, has_more: false, search_error: null }),
+    clip_to_edit: () => ({ text: 'text', html: null }),
+    new_clip: () => 9,
     clip_details: ({ id }) => ({ summary: clips.find((c) => c.id === id), text: 'text', files: [], formats: [], image: null, image_text: null, html: null, rtf_text: null }),
     save_settings: ({ settings: next }) => ({ settings: next, warnings: [] }),
     toggle_keep_open: () => true,
     set_ui_zoom: ({ percent }) => ({ ...settings, ui_zoom: percent }),
     set_capture_paused: ({ paused }) => paused,
   };
-  const page = makePage(['shortcuts.js', 'qr.js', 'copy_buffers.js', 'compare-hooks.js', 'friends.js', 'scripts.js', 'popup.js'], {
+  const page = makePage(['shortcuts.js', 'qr.js', 'copy_buffers.js', 'compare-hooks.js', 'friends.js', 'scripts.js', 'editor.js', 'popup.js'], {
     isMac,
     html: 'index.html',
     invoke: async (command, args) => { calls.push([command, args]); return program[command] ? program[command](args) : null; },
@@ -42,7 +44,7 @@ async function open({ keys = {}, isMac = false, ms = 350, clips = [clip(1), clip
   const p = {
     ...page, menus, settings,
     search: page.document.getElementById('search'),
-    calls: () => calls.filter(([c]) => !['app_info', 'list_groups', 'clip_details', 'context_menu_opening'].includes(c)),
+    calls: () => calls.filter(([c]) => !['app_info', 'list_groups', 'clip_details', 'context_menu_opening', 'system_fonts'].includes(c)),
     names: () => p.calls().map(([c]) => c),
     clear: () => { calls.length = 0; menus.length = 0; },
     dialog: () => (page.document.getElementById('dialog-layer').hidden ? '' : page.document.getElementById('dialog-layer').querySelector('h2').textContent),
@@ -451,4 +453,144 @@ test('damaged settings, or none from a program that knows nothing of them, leave
     await p.press('e', 'ctrl');
     assert.equal(p.dialog(), 'Edit Clip', JSON.stringify(quick_paste_keyboard));
   }
+});
+
+/** The editor, with what is in it and the buttons that can be pressed in its dialog. */
+const editor = (p) => {
+  const layer = p.document.getElementById('dialog-layer');
+  const row = () => layer.querySelectorAll('.actions').find((a) => !a.hidden);
+  return {
+    area: () => layer.querySelector('textarea'),
+    write: (text) => { layer.querySelector('textarea').value = text; },
+    asks: () => (row() && row().querySelector('.question') ? row().querySelector('.question').textContent : ''),
+    press: async (label) => { row().querySelectorAll('button').find((b) => b.textContent === label).click(); await tick(); await tick(); },
+    bar: (label) => layer.querySelectorAll('button').find((b) => b.getAttribute('aria-label') === label),
+    did: () => p.calls().filter(([c]) => ['set_editing', 'update_clip_text', 'update_clip_rich', 'new_clip', 'copy_clips'].includes(c)),
+  };
+};
+
+/** The keyboard goes to the text once the dialog is there. */
+const edit = async (p, ...key) => {
+  await p.press(...(key.length ? key : ['F2']));
+  await p.pass(0);
+};
+
+test('a clip that was not changed in the editor is not saved', async () => {
+  const p = await open();
+  const e = editor(p);
+  await edit(p);
+  assert.equal(e.area().value, 'text');
+  await p.press('Enter', 'ctrl');
+  assert.deepEqual([p.dialog(), e.did()], ['', [['set_editing', { on: true }], ['set_editing', { on: false }]]]);
+  p.clear();
+  await edit(p);
+  e.write('other');
+  await p.press('s', 'ctrl');
+  assert.deepEqual([p.dialog(), e.did()], ['', [['set_editing', { on: true }], ['update_clip_text', { id: 1, text: 'other' }], ['set_editing', { on: false }]]]);
+});
+
+test('what was written is not thrown away unasked', async () => {
+  for (const leave of [(p) => p.press('Escape'), (p) => editor(p).press('Cancel')]) {
+    const p = await open();
+    const e = editor(p);
+    await edit(p);
+    await leave(p);
+    assert.equal(p.dialog(), '', 'nothing was written');
+    await edit(p);
+    e.write('other');
+    await leave(p);
+    assert.equal(e.asks(), "Do you want to save changes to 'clip 1'");
+    await e.press('Cancel');
+    assert.deepEqual([p.dialog(), e.asks(), e.area().value, p.document.activeElement], ['Edit Clip', '', 'other', e.area()]);
+    await leave(p);
+    await p.press('Escape');
+    assert.deepEqual([p.dialog(), e.asks()], ['Edit Clip', ''], 'Esc is no answer');
+    p.clear();
+    await leave(p);
+    await e.press('No');
+    assert.deepEqual([p.dialog(), e.did()], ['', [['set_editing', { on: false }]]]);
+    await edit(p);
+    e.write('third');
+    await leave(p);
+    await e.press('Yes');
+    assert.deepEqual([p.dialog(), e.did().slice(-2)], ['', [['update_clip_text', { id: 1, text: 'third' }], ['set_editing', { on: false }]]]);
+  }
+});
+
+test('what is being edited is still there when the window comes back', async () => {
+  const p = await open();
+  const e = editor(p);
+  await edit(p);
+  e.write('half');
+  p.search.focus();
+  await p.emit('popup-shown', {});
+  await tick();
+  assert.deepEqual([p.dialog(), e.area().value, p.document.activeElement], ['Edit Clip', 'half', e.area()]);
+  // Other dialogs go, as ever.
+  await p.press('Escape');
+  await e.press('No');
+  await p.press('F7');
+  assert.equal(p.dialog(), 'New Group Selection');
+  await p.emit('popup-shown', {});
+  await tick();
+  assert.equal(p.dialog(), '');
+});
+
+test('Shift+Esc saves, closes and puts the clip on the clipboard', async () => {
+  const p = await open();
+  const e = editor(p);
+  await edit(p);
+  e.write('other');
+  await p.press('Escape', 'shift');
+  assert.deepEqual([p.dialog(), e.did().slice(1, 3)], ['', [['update_clip_text', { id: 1, text: 'other' }], ['copy_clips', { ids: [1], plain_text: false }]]]);
+  // Of a clip that was not changed, only the second.
+  p.clear();
+  await edit(p);
+  e.bar('Save, Close and place on clipboard').click();
+  await tick();
+  await tick();
+  assert.deepEqual([p.dialog(), e.did().slice(1, 2)], ['', [['copy_clips', { ids: [1], plain_text: false }]]]);
+  p.clear();
+  await edit(p, 'n', 'ctrl');
+  e.write('a new one');
+  await p.press('Escape', 'shift');
+  assert.deepEqual(e.did().slice(1, 3), [['new_clip', { text: 'a new one', html: null, group_id: null }], ['copy_clips', { ids: [9], plain_text: false }]]);
+});
+
+test('long lines wrap in the editor until they are told not to', async () => {
+  const p = await open({ edit_word_wrap: false });
+  const e = editor(p);
+  await edit(p);
+  const button = () => e.bar('Wrap Text').getAttribute('aria-pressed');
+  assert.deepEqual([e.area().wrap, button()], ['off', 'false']);
+  await p.press('w', 'ctrl');
+  assert.deepEqual([e.area().wrap, button()], ['soft', 'true']);
+  e.bar('Wrap Text').click();
+  assert.deepEqual([e.area().wrap, button()], ['off', 'false']);
+  assert.deepEqual(p.calls().filter(([c]) => c === 'save_settings').map(([, a]) => a.settings.edit_word_wrap), [true, false]);
+  // Enter presses a button of the toolbar, and does not save.
+  e.bar('Bold').focus();
+  await p.press('Enter');
+  assert.equal(p.dialog(), 'Edit Clip');
+});
+
+test('a clip that has been pasted is marked, unless that is turned off', async () => {
+  const marked = (p) => p.document.body.querySelectorAll('.clip').map((r) => r.classList.contains('pasted'));
+  const clips = [clip(1, { last_used_at: 1 }), clip(2, { last_used_at: Date.now() }), clip(3, { last_used_at: 1 })];
+  const p = await open({ clips, show_pasted_indicator: true, keys: { show_clip_was_pasted: ['Ctrl+I'] } });
+  assert.deepEqual(marked(p), [false, true, false]);
+  assert.match(p.document.body.querySelectorAll('.clip')[1].title, / - Last used: just now - /);
+  assert.doesNotMatch(p.document.body.querySelectorAll('.clip')[0].title, /Last used/);
+  await p.press('i', 'ctrl');
+  assert.deepEqual(p.calls().filter(([c]) => c === 'save_settings').map(([, a]) => a.settings.show_pasted_indicator), [false]);
+  await p.emit('settings-changed', { ...p.settings, show_pasted_indicator: false });
+  assert.deepEqual(marked(p), [false, false, false]);
+});
+
+test('a problem with a hotkey names it as the options do', async () => {
+  const p = await open();
+  await p.emit('settings-changed', p.settings);
+  assert.equal(p.Ditto.prettyProblem('Open Ditto-RS: could not register Ctrl+Backquote (another program is using it)'), 'Open Ditto-RS: could not register Ctrl+` (another program is using it)');
+  assert.equal(p.Ditto.prettyProblem('Position 1: could not register Ctrl+Alt+Digit1, Super+KeyV'), 'Position 1: could not register Ctrl+Alt+1, Win+V');
+  assert.equal(p.Ditto.prettyProblem('1 + 1 is 2, and C++ is C++'), '1 + 1 is 2, and C++ is C++');
 });

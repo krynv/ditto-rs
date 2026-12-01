@@ -24,33 +24,83 @@ pub(crate) struct Style {
     pub(crate) link: Option<String>,
 }
 
+/// One step of the editor's indent, in twips (Ditto's tab stops, `CRulerRichEditCtrl`).
+pub(crate) const STEP: u16 = 640;
+/// No paragraph is indented by more than ten inches.
+pub(crate) const MAX_INDENT: u16 = 14_400;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) enum Align {
+    /// Where the text itself starts.
+    #[default]
+    Auto,
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) enum List {
+    #[default]
+    None,
+    Bullet,
+    Number,
+}
+
+/// What a paragraph looks like as a whole.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Format {
+    pub(crate) align: Align,
+    /// In twips, as RTF counts. For an item of a list: how much more than the list itself.
+    pub(crate) indent: u16,
+    pub(crate) list: List,
+}
+
+impl Format {
+    /// How deep in a list an item is, from 1 on; 0 for what is no item.
+    pub(crate) fn depth(&self) -> usize {
+        if self.list == List::None { 0 } else { 1 + usize::from((self.indent + STEP / 2) / STEP) }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Paragraph {
     pub(crate) runs: Vec<(String, Style)>,
-    pub(crate) bullet: bool,
+    pub(crate) format: Format,
 }
 
 /// A text with its formatting.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Rich(Vec<Paragraph>);
+pub struct Rich(pub(crate) Vec<Paragraph>);
+
+/// The formats with formatting that a clip may be saved with (the capture options).
+#[derive(Debug, Clone, Copy)]
+pub struct Saved {
+    pub html: bool,
+    pub rtf: bool,
+}
 
 /// What a clip looks like in the editor, or `None` if it has no formatting to keep.
 pub fn editable(content: &ClipContent) -> Option<String> {
     let rich = content.html().map(Rich::from_html).or_else(|| content.rtf().map(Rich::from_rtf))?;
-    (!rich.0.is_empty()).then(|| rich.to_html())
+    (!rich.0.is_empty()).then(|| rich.to_editor())
 }
 
-/// A clip whose text was edited in the editor: its plain text, and its HTML and RTF if it had
-/// them. Custom formats would not match the text any more.
-pub fn edited(content: &ClipContent, html: &str) -> ClipContent {
-    let rich = Rich::from_html(html);
+/// A clip that was edited in the editor: its plain text, and its HTML and RTF if it had them. A
+/// clip that had neither gets what may be saved, once there is formatting in it. Custom formats
+/// would not match the text any more.
+pub fn edited(content: &ClipContent, html: &str, saved: Saved) -> ClipContent {
+    let rich = Rich::from_editor(html);
     let mut new = content.clone();
     crate::custom_formats::remove_all(&mut new);
     new.set(formats::TEXT, rich.to_text().into_bytes());
-    if content.html().is_some() {
+    let (had_html, had_rtf) = (content.html().is_some(), content.rtf().is_some());
+    let first = !had_html && !had_rtf && !rich.is_plain();
+    if had_html || (first && saved.html) {
         new.set(formats::HTML, rich.to_html().into_bytes());
     }
-    if content.rtf().is_some() {
+    if had_rtf || (first && saved.rtf) {
         new.set(formats::RTF, rich.to_rtf().into_bytes());
     }
     new
@@ -63,12 +113,35 @@ pub(crate) struct Builder {
     pub(crate) now: Paragraph,
     /// A space, in the style it has, that only counts if text follows in the same paragraph.
     space: Option<Style>,
+    /// What the paragraphs that start here look like.
+    pub(crate) format: Format,
+    /// The next paragraph is an item of such a list.
+    pub(crate) item: List,
+    /// How much of an item's indent is that of the list.
+    pub(crate) list_indent: u16,
+    /// In an item: the paragraphs after its first one are in line with its text.
+    in_item: bool,
 }
 
 impl Builder {
+    /// What the paragraph that starts now looks like.
+    fn start(&mut self) {
+        let Format { align, indent, .. } = self.format;
+        let list = std::mem::take(&mut self.item);
+        let indent = match list {
+            List::None if self.in_item => indent.saturating_add(STEP),
+            List::None => indent,
+            _ => indent.saturating_sub(self.list_indent),
+        };
+        self.now.format = Format { align, indent: indent.min(MAX_INDENT), list };
+    }
+
     pub(crate) fn push(&mut self, text: &str, style: &Style) {
         if text.is_empty() {
             return;
+        }
+        if self.now.runs.is_empty() {
+            self.start();
         }
         match self.now.runs.last_mut() {
             Some((last, s)) if s == style => last.push_str(text),
@@ -95,6 +168,9 @@ impl Builder {
 
     pub(crate) fn end(&mut self, always: bool) {
         self.space = None;
+        if always && self.now.runs.is_empty() {
+            self.start();
+        }
         let now = std::mem::take(&mut self.now);
         if always || !now.runs.is_empty() {
             self.done.push(now);
@@ -148,7 +224,8 @@ fn css_color(value: &str) -> Option<[u8; 3]> {
 pub(crate) fn font_name(value: &str) -> Option<String> {
     let first = value.split(',').next()?.trim().trim_matches(['"', '\'']).trim();
     let clean: String = first.chars().filter(|c| c.is_alphanumeric() || " -_.".contains(*c)).take(64).collect();
-    (!clean.is_empty() && clean != "inherit" && clean != "initial").then_some(clean)
+    // What is worked out somewhere else is no name.
+    (!clean.is_empty() && clean != "inherit" && clean != "initial" && !first.contains('(')).then_some(clean)
 }
 
 fn safe_link(href: &str) -> Option<String> {
@@ -157,7 +234,65 @@ fn safe_link(href: &str) -> Option<String> {
     (["http://", "https://", "mailto:", "file://"].iter().any(|p| lower.starts_with(p)) && !h.contains(char::is_control)).then(|| h.to_string())
 }
 
-/// What a `style="…"` changes. Returns whether white space is kept.
+/// A length of CSS in twips.
+fn twips(value: &str) -> Option<u16> {
+    let v = value.trim();
+    if v == "0" {
+        return Some(0);
+    }
+    let unit = v.find(|c: char| c.is_ascii_alphabetic())?;
+    let n: f32 = v[..unit].trim().parse().ok()?;
+    // What a browser indents by is one step.
+    if n == 40.0 && &v[unit..] == "px" {
+        return Some(STEP);
+    }
+    let each = match &v[unit..] {
+        "px" => 15.0,
+        "pt" => 20.0,
+        "pc" => 240.0,
+        "in" => 1440.0,
+        "cm" => 567.0,
+        "mm" => 56.7,
+        _ => return None,
+    };
+    Some((n * each).round().clamp(0.0, f32::from(MAX_INDENT)) as u16)
+}
+
+fn alignment(value: &str) -> Option<Align> {
+    Some(match value {
+        "start" | "auto" | "-webkit-auto" | "initial" => Align::Auto,
+        "left" => Align::Left,
+        "center" | "middle" | "-webkit-center" => Align::Center,
+        "right" | "end" => Align::Right,
+        "justify" => Align::Justify,
+        _ => return None,
+    })
+}
+
+/// What a `style="…"` changes of a paragraph. `margin` is how far it is indented.
+fn apply_block_css(css: &str, align: &mut Align, margin: &mut Option<u16>) {
+    for part in css.split(';') {
+        let Some((name, value)) = part.split_once(':') else { continue };
+        let value = value.trim().trim_end_matches("!important").trim().to_ascii_lowercase();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "text-align" => *align = alignment(&value).unwrap_or(*align),
+            "margin-left" | "margin-inline-start" => *margin = twips(&value).or(*margin),
+            "margin" => {
+                let sides: Vec<&str> = value.split_ascii_whitespace().collect();
+                let left = match sides.len() {
+                    1 => sides[0],
+                    2 | 3 => sides[1],
+                    4 => sides[3],
+                    _ => continue,
+                };
+                *margin = twips(left).or(*margin);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// What a `style="…"` changes of the text, and whether white space is kept.
 fn apply_css(css: &str, style: &mut Style, keep_space: &mut bool) {
     for part in css.split(';') {
         let Some((name, value)) = part.split_once(':') else { continue };
@@ -224,101 +359,199 @@ fn tag_end(rest: &str) -> Option<usize> {
     None
 }
 
+/// An element that is open while HTML is read.
+#[derive(Clone, Default)]
+struct Open {
+    name: String,
+    style: Style,
+    /// White space counts.
+    keep: bool,
+    format: Format,
+    /// The kind of the innermost list, and how many lists it is in.
+    list: List,
+    lists: usize,
+    item: bool,
+    table: bool,
+}
+
+fn read_html(html: &str, keep: bool) -> Rich {
+    let mut out = Builder::default();
+    let mut open: Vec<Open> = vec![Open { keep, ..Open::default() }];
+    let mut rest = html;
+    while !rest.is_empty() {
+        let now = open.last().cloned().unwrap_or_default();
+        (out.format, out.in_item) = (now.format, now.item);
+        let Some(at) = rest.find('<') else {
+            add_text(&mut out, rest, &now.style, now.keep);
+            break;
+        };
+        add_text(&mut out, &rest[..at], &now.style, now.keep);
+        rest = &rest[at..];
+        if let Some(comment) = rest.strip_prefix("<!--") {
+            rest = comment.find("-->").map_or("", |e| &comment[e + 3..]);
+            continue;
+        }
+        let after = rest[1..].chars().next().unwrap_or(' ');
+        if !(after.is_ascii_alphabetic() || after == '/' || after == '!' || after == '?') {
+            add_text(&mut out, "<", &now.style, now.keep);
+            rest = &rest[1..];
+            continue;
+        }
+        let Some(end) = tag_end(rest) else { break };
+        let tag = rest[1..end].trim();
+        rest = &rest[end + 1..];
+        let closing = tag.starts_with('/');
+        let name = tag.trim_start_matches('/').split(|c: char| c.is_ascii_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
+        let block = matches!(name.as_str(), "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "ul" | "ol" | "blockquote" | "center" | "tr" | "table" | "pre" | "section" | "article" | "header" | "footer" | "dl" | "dt" | "dd" | "body" | "html");
+        if matches!(name.as_str(), "script" | "style" | "head" | "title" | "template" | "noscript" | "svg" | "iframe" | "object") && !closing && !tag.ends_with('/') {
+            let lower = rest.to_ascii_lowercase();
+            rest = lower.find(&format!("</{name}")).map_or("", |e| &rest[e..]);
+            continue;
+        }
+        match name.as_str() {
+            "br" => {
+                out.end(true);
+                continue;
+            }
+            "hr" | "" | "!doctype" | "meta" | "link" | "img" | "input" | "wbr" | "col" => continue,
+            "td" | "th" if closing => {
+                out.push("\t", &now.style);
+                continue;
+            }
+            _ => {}
+        }
+        if block {
+            out.end(false);
+        }
+        if closing {
+            if let Some(i) = open.iter().rposition(|o| o.name == name).filter(|i| *i > 0) {
+                open.truncate(i);
+            }
+            if name == "li" {
+                out.item = List::None;
+            }
+            continue;
+        }
+        if tag.ends_with('/') || open.len() >= MAX_DEPTH {
+            continue;
+        }
+        let mut new = Open { name, ..now };
+        let mut margin = None;
+        let name = new.name.as_str();
+        match name {
+            "b" | "strong" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "th" => new.style.bold = true,
+            "i" | "em" | "cite" | "var" => new.style.italic = true,
+            "u" | "ins" => new.style.underline = true,
+            "s" | "strike" | "del" => new.style.strike = true,
+            "code" | "kbd" | "samp" | "tt" | "pre" => {
+                new.style.font = Some("Courier New".into());
+                new.keep |= name == "pre";
+            }
+            "a" => new.style.link = attribute(tag, "href").and_then(|h| safe_link(&h)).or(new.style.link),
+            "font" => {
+                new.style.color = attribute(tag, "color").and_then(|c| css_color(&c)).or(new.style.color);
+                new.style.font = attribute(tag, "face").and_then(|f| font_name(&f)).or(new.style.font);
+            }
+            "ul" | "ol" => {
+                new.list = if name == "ol" { List::Number } else { List::Bullet };
+                margin = (new.lists > 0).then_some(STEP);
+                new.lists += 1;
+            }
+            "li" => {
+                out.item = if new.list == List::None { List::Bullet } else { new.list };
+                new.item = true;
+            }
+            "blockquote" => margin = Some(STEP),
+            "center" => new.format.align = Align::Center,
+            "table" => new.table = true,
+            _ => {}
+        }
+        let css = attribute(tag, "style");
+        // What a table's cells look like says nothing about a row of them, which is a paragraph here.
+        if block && !new.table {
+            if let Some(a) = attribute(tag, "align").and_then(|a| alignment(&a.to_ascii_lowercase())) {
+                new.format.align = a;
+            }
+            let mut own = margin;
+            apply_block_css(css.as_deref().unwrap_or(""), &mut new.format.align, &mut own);
+            // The margin of a list makes room for its bullets.
+            let margin = if new.list != List::None && matches!(name, "ul" | "ol") { margin } else { own };
+            new.format.indent = new.format.indent.saturating_add(margin.unwrap_or(0)).min(MAX_INDENT);
+        }
+        if let Some(css) = css {
+            apply_css(&css, &mut new.style, &mut new.keep);
+        }
+        open.push(new);
+    }
+    out.finish()
+}
+
 impl Rich {
     pub fn from_html(html: &str) -> Rich {
-        let mut out = Builder::default();
-        let mut open: Vec<(String, Style, bool)> = vec![(String::new(), Style::default(), false)];
-        let mut rest = html;
-        while !rest.is_empty() {
-            let (style, keep) = open.last().map(|(_, s, k)| (s.clone(), *k)).unwrap_or_default();
-            let Some(at) = rest.find('<') else {
-                add_text(&mut out, rest, &style, keep);
-                break;
-            };
-            add_text(&mut out, &rest[..at], &style, keep);
-            rest = &rest[at..];
-            if let Some(comment) = rest.strip_prefix("<!--") {
-                rest = comment.find("-->").map_or("", |e| &comment[e + 3..]);
-                continue;
-            }
-            let after = rest[1..].chars().next().unwrap_or(' ');
-            if !(after.is_ascii_alphabetic() || after == '/' || after == '!' || after == '?') {
-                add_text(&mut out, "<", &style, keep);
-                rest = &rest[1..];
-                continue;
-            }
-            let Some(end) = tag_end(rest) else { break };
-            let tag = rest[1..end].trim();
-            rest = &rest[end + 1..];
-            let closing = tag.starts_with('/');
-            let name = tag.trim_start_matches('/').split(|c: char| c.is_ascii_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
-            let block = matches!(name.as_str(), "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "ul" | "ol" | "blockquote" | "tr" | "table" | "pre" | "section" | "article" | "header" | "footer" | "dl" | "dt" | "dd" | "body" | "html");
-            if matches!(name.as_str(), "script" | "style" | "head" | "title" | "template" | "noscript" | "svg" | "iframe" | "object") && !closing && !tag.ends_with('/') {
-                let lower = rest.to_ascii_lowercase();
-                rest = lower.find(&format!("</{name}")).map_or("", |e| &rest[e..]);
-                continue;
-            }
-            match name.as_str() {
-                "br" => {
-                    out.end(true);
-                    continue;
-                }
-                "hr" | "" | "!doctype" | "meta" | "link" | "img" | "input" | "wbr" | "col" => continue,
-                "td" | "th" if closing => {
-                    out.push("\t", &style);
-                    continue;
-                }
-                _ => {}
-            }
-            // A paragraph in an item of a list is the item.
-            if block && !(out.now.bullet && out.now.runs.is_empty() && !closing) {
-                out.end(false);
-            }
-            if closing {
-                if let Some(i) = open.iter().rposition(|(n, ..)| *n == name).filter(|i| *i > 0) {
-                    open.truncate(i);
-                }
-                continue;
-            }
-            if tag.ends_with('/') || open.len() >= MAX_DEPTH {
-                continue;
-            }
-            let (mut style, mut keep) = (style, keep);
-            match name.as_str() {
-                "b" | "strong" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "th" => style.bold = true,
-                "i" | "em" | "cite" | "var" => style.italic = true,
-                "u" | "ins" => style.underline = true,
-                "s" | "strike" | "del" => style.strike = true,
-                "code" | "kbd" | "samp" | "tt" | "pre" => {
-                    style.font = Some("Courier New".into());
-                    keep |= name == "pre";
-                }
-                "a" => style.link = attribute(tag, "href").and_then(|h| safe_link(&h)).or(style.link),
-                "font" => {
-                    style.color = attribute(tag, "color").and_then(|c| css_color(&c)).or(style.color);
-                    style.font = attribute(tag, "face").and_then(|f| font_name(&f)).or(style.font);
-                }
-                "li" => out.now.bullet = true,
-                _ => {}
-            }
-            if let Some(css) = attribute(tag, "style") {
-                apply_css(&css, &mut style, &mut keep);
-            }
-            open.push((name, style, keep));
-        }
-        out.finish()
+        read_html(html, false)
+    }
+
+    /// What the editor holds: white space counts there, as it does in a text.
+    pub fn from_editor(html: &str) -> Rich {
+        read_html(html, true)
+    }
+
+    /// No formatting at all: what is left is its text.
+    pub fn is_plain(&self) -> bool {
+        self.0.iter().all(|p| p.format == Format::default() && p.runs.iter().all(|(_, s)| *s == Style::default()))
     }
 
     /// HTML that only has what this module knows.
     pub fn to_html(&self) -> String {
+        self.write_html(false)
+    }
+
+    /// The same for the editor: white space counts there anyway, and what is indented is so in
+    /// the way that the editor's own commands indent.
+    pub fn to_editor(&self) -> String {
+        self.write_html(true)
+    }
+
+    fn write_html(&self, editor: bool) -> String {
+        let tag = |l: &List| if *l == List::Number { "ol" } else { "ul" };
         let mut out = String::new();
-        let mut in_list = false;
+        let mut lists: Vec<List> = Vec::new();
         for p in &self.0 {
-            if p.bullet != in_list {
-                out.push_str(if p.bullet { "<ul>" } else { "</ul>" });
-                in_list = p.bullet;
+            let Format { align, indent, list } = p.format;
+            let depth = p.format.depth();
+            while lists.len() > depth || (depth > 0 && lists.len() == depth && lists[depth - 1] != list) {
+                out.push_str(&format!("</{}>", tag(&lists.pop().unwrap_or_default())));
             }
-            out.push_str(if p.bullet { "<li>" } else { "<div>" });
+            while lists.len() < depth {
+                lists.push(list);
+                out.push_str(&format!("<{}>", tag(&list)));
+            }
+            let mut css = String::from(match align {
+                Align::Auto => "",
+                Align::Left => "text-align:left;",
+                Align::Center => "text-align:center;",
+                Align::Right => "text-align:right;",
+                Align::Justify => "text-align:justify;",
+            });
+            let mut quotes = 0;
+            if depth == 0 && indent > 0 {
+                if editor {
+                    let step = |px: f32| format!("<blockquote style=\"margin:0 0 0 {px}px;border:none;padding:0px;\">");
+                    out.push_str(&step(40.0).repeat(usize::from(indent / STEP)));
+                    quotes = usize::from(indent / STEP);
+                    if indent % STEP > 0 {
+                        out.push_str(&step(f32::from(indent % STEP) / 15.0));
+                        quotes += 1;
+                    }
+                } else {
+                    css.push_str(&format!("margin-left:{}pt;", f32::from(indent) / 20.0));
+                }
+            }
+            out.push_str(if depth > 0 { "<li" } else { "<div" });
+            if !css.is_empty() {
+                out.push_str(&format!(" style=\"{css}\""));
+            }
+            out.push('>');
             let (mut spaced, last) = (true, p.runs.len().saturating_sub(1));
             for (i, (text, s)) in p.runs.iter().enumerate() {
                 let mut css = String::new();
@@ -335,7 +568,7 @@ impl Rich {
                     css.push_str(&format!("font-family:{font};"));
                 }
                 // Spaces and tabs count, in the editor and in what is pasted.
-                if text.contains("  ") || text.contains('\t') || (spaced && text.starts_with(' ')) || (i == last && text.ends_with(' ')) {
+                if !editor && (text.contains("  ") || text.contains('\t') || (spaced && text.starts_with(' ')) || (i == last && text.ends_with(' '))) {
                     css.push_str("white-space:pre-wrap;");
                 }
                 spaced = text.ends_with([' ', '\t']);
@@ -354,10 +587,11 @@ impl Rich {
             if p.runs.is_empty() {
                 out.push_str("<br>");
             }
-            out.push_str(if p.bullet { "</li>" } else { "</div>" });
+            out.push_str(if depth > 0 { "</li>" } else { "</div>" });
+            out.push_str(&"</blockquote>".repeat(quotes));
         }
-        if in_list {
-            out.push_str("</ul>");
+        while let Some(list) = lists.pop() {
+            out.push_str(&format!("</{}>", tag(&list)));
         }
         out
     }
@@ -368,60 +602,7 @@ impl Rich {
     }
 
     pub fn to_rtf(&self) -> String {
-        let mut fonts: Vec<&str> = vec!["Arial"];
-        let mut colors: Vec<[u8; 3]> = Vec::new();
-        for (_, s) in self.0.iter().flat_map(|p| &p.runs) {
-            if let Some(f) = s.font.as_deref().filter(|f| !fonts.contains(f)) {
-                fonts.push(f);
-            }
-            for c in [s.color, s.back].into_iter().flatten() {
-                if !colors.contains(&c) {
-                    colors.push(c);
-                }
-            }
-        }
-        let mut out = String::from("{\\rtf1\\ansi\\deff0{\\fonttbl");
-        for (i, f) in fonts.iter().enumerate() {
-            out.push_str(&format!("{{\\f{i} {};}}", crate::multi_paste::rtf_of(f)));
-        }
-        out.push_str("}{\\colortbl;");
-        for c in &colors {
-            out.push_str(&format!("\\red{}\\green{}\\blue{};", c[0], c[1], c[2]));
-        }
-        out.push('}');
-        let color = |c: [u8; 3]| colors.iter().position(|o| *o == c).map_or(0, |i| i + 1);
-        for (n, p) in self.0.iter().enumerate() {
-            if n > 0 {
-                out.push_str("\\par");
-            }
-            out.push_str("\\pard ");
-            if p.bullet {
-                out.push_str("{\\pntext\\bullet\\tab}");
-            }
-            for (text, s) in &p.runs {
-                out.push_str("{\\plain");
-                if let Some(f) = &s.font {
-                    out.push_str(&format!("\\f{}", fonts.iter().position(|o| o == f).unwrap_or(0)));
-                }
-                out.push_str(&format!("\\fs{}", s.size.unwrap_or(24)));
-                for (on, word) in [(s.bold, "\\b"), (s.italic, "\\i"), (s.underline, "\\ul"), (s.strike, "\\strike")] {
-                    if on {
-                        out.push_str(word);
-                    }
-                }
-                if let Some(c) = s.color {
-                    out.push_str(&format!("\\cf{}", color(c)));
-                }
-                if let Some(c) = s.back {
-                    out.push_str(&format!("\\highlight{0}\\cb{0}", color(c)));
-                }
-                out.push(' ');
-                out.push_str(&crate::multi_paste::rtf_of(text));
-                out.push('}');
-            }
-        }
-        out.push('}');
-        out
+        crate::rich_rtf::write(self)
     }
 
     pub fn from_rtf(rtf: &str) -> Rich {
@@ -469,7 +650,7 @@ mod tests {
         assert_eq!(again.to_text(), rich.to_text(), "{rtf}");
         let styles = |r: &Rich| r.0.iter().flat_map(|p| &p.runs).map(|(t, s)| (t.clone(), s.bold, s.italic, s.underline, s.strike, s.color, s.back, s.font.clone())).collect::<Vec<_>>();
         assert_eq!(styles(&again), styles(&rich));
-        assert_eq!(again.0.iter().map(|p| p.bullet).collect::<Vec<_>>(), vec![false, true, true, false]);
+        assert_eq!(again.0.iter().map(|p| p.format.list).collect::<Vec<_>>(), vec![List::None, List::Bullet, List::Bullet, List::None]);
     }
 
     #[test]
@@ -505,15 +686,73 @@ mod tests {
     fn an_edited_clip_keeps_the_formats_it_had() {
         let clip = ClipContent::from_text("old").with(formats::HTML, b"<b>old</b>".to_vec()).with(formats::RTF, b"{\\rtf1 {\\b old}}".to_vec());
         assert_eq!(editable(&clip).unwrap(), "<div><b>old</b></div>");
-        let new = edited(&clip, "<b>new</b> text<div>line</div>");
+        let both = Saved { html: true, rtf: true };
+        let new = edited(&clip, "<b>new</b> text<div>line</div>", both);
         assert_eq!(new.text().unwrap().replace("\r\n", "\n"), "new text\nline");
         assert!(new.html().unwrap().contains("<b>new</b>"));
         assert!(Rich::from_rtf(new.rtf().unwrap()).to_html().contains("<b>"));
         let rtf_only = ClipContent::from_text("old").with(formats::RTF, b"{\\rtf1 {\\i old}}".to_vec());
         assert_eq!(editable(&rtf_only).unwrap(), "<div><i>old</i></div>");
-        assert!(edited(&rtf_only, "<i>new</i>").html().is_none());
+        assert!(edited(&rtf_only, "<i>new</i>", both).html().is_none());
         assert_eq!(editable(&ClipContent::from_text("plain")), None);
         // White space that was typed is kept.
-        assert_eq!(edited(&clip, "<div>a&nbsp; b</div><div><br></div><div>c</div>").text().unwrap().replace("\r\n", "\n"), "a  b\n\nc");
+        assert_eq!(edited(&clip, "<div>a  b</div><div><br></div><div>\tc</div>", both).text().unwrap().replace("\r\n", "\n"), "a  b\n\n\tc");
+    }
+
+    #[test]
+    fn a_plain_clip_only_gets_formats_with_formatting() {
+        let plain = ClipContent::from_text("a  b");
+        let both = Saved { html: true, rtf: true };
+        let same = edited(&plain, "<div>a  b</div><div>c</div>", both);
+        assert!(same.html().is_none() && same.rtf().is_none());
+        assert_eq!(same.text().unwrap().replace("\r\n", "\n"), "a  b\nc");
+        let bold = edited(&plain, "<div>a  <b>b</b></div>", both);
+        assert_eq!(bold.html().unwrap(), "<div><span style=\"white-space:pre-wrap;\">a  </span><b>b</b></div>");
+        assert!(bold.rtf().unwrap().contains("\\b b"));
+        assert_eq!(bold.text(), Some("a  b"));
+        assert!(edited(&plain, "<div align=center>a</div>", both).html().is_some(), "a paragraph's format is formatting too");
+        let html_only = edited(&plain, "<b>a</b>", Saved { html: true, rtf: false });
+        assert!(html_only.html().is_some() && html_only.rtf().is_none());
+        let none = edited(&plain, "<b>a</b>", Saved { html: false, rtf: false });
+        assert!(none.html().is_none() && none.rtf().is_none());
+    }
+
+    /// A paragraph in short: what its list is, how it is aligned, how far it is indented.
+    fn formats_of(r: &Rich) -> Vec<(String, List, Align, u16)> {
+        r.0.iter().map(|p| (p.runs.iter().map(|(t, _)| t.as_str()).collect(), p.format.list, p.format.align, p.format.indent)).collect()
+    }
+
+    #[test]
+    fn paragraphs_keep_their_format() {
+        use {Align::*, List::*};
+        let html = "<p align=\"right\">right</p><div style=\"text-align:center\">centre</div><center>old</center><p style=\"text-align: justify; margin: 0cm 0cm 8pt 36pt\">word</p>\
+            <blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\"><div>in</div><blockquote style=\"margin:0 0 0 40px\">twice</blockquote></blockquote>\
+            <ul style=\"margin-left:1em\"><li>a<ul><li style=\"text-align:center\">b</li></ul></li><li>c<br>line</li></ul><ol><li>one</li><li>two</li></ol><p>plain</p><ol><li>again</li></ol>";
+        let rich = Rich::from_html(html);
+        let wanted = vec![
+            ("right".to_string(), None, Right, 0), ("centre".into(), None, Center, 0), ("old".into(), None, Center, 0), ("word".into(), None, Justify, 720), ("in".into(), None, Auto, 640), ("twice".into(), None, Auto, 1280),
+            ("a".into(), Bullet, Auto, 0), ("b".into(), Bullet, Center, 640), ("c".into(), Bullet, Auto, 0), ("line".into(), None, Auto, 640), ("one".into(), Number, Auto, 0), ("two".into(), Number, Auto, 0), ("plain".into(), None, Auto, 0), ("again".into(), Number, Auto, 0),
+        ];
+        assert_eq!(formats_of(&rich), wanted);
+        assert_eq!(formats_of(&Rich::from_html(&rich.to_html())), wanted, "{}", rich.to_html());
+        assert_eq!(formats_of(&Rich::from_editor(&rich.to_editor())), wanted, "{}", rich.to_editor());
+        let rtf = rich.to_rtf();
+        assert_eq!(formats_of(&Rich::from_rtf(&rtf)), wanted, "{rtf}");
+        // The two numbered lists count for themselves.
+        assert!(rtf.contains("{\\listtext\\f0 2.\\tab}") && rtf.matches("{\\listtext\\f0 1.\\tab}").count() == 2 && rtf.contains("\\ls2\\ilvl0") && rtf.contains("\\ls3\\ilvl0"), "{rtf}");
+        assert!(rich.to_html().contains("<ul><li>a</li><ul><li style=\"text-align:center;\">b</li></ul><li>c</li></ul>"), "{}", rich.to_html());
+        // In the editor an indent is what its own commands make of it.
+        assert!(rich.to_editor().contains("<blockquote style=\"margin:0 0 0 40px;border:none;padding:0px;\"><blockquote style=\"margin:0 0 0 40px;border:none;padding:0px;\"><div>twice</div></blockquote></blockquote>"), "{}", rich.to_editor());
+        // Without lists there are no tables of them.
+        assert!(!Rich::from_html("<p>x</p>").to_rtf().contains("list"));
+        // A row of a table is one paragraph, whatever its cells look like.
+        assert_eq!(formats_of(&Rich::from_html("<table><tr><td align=right>1</td><td style=\"text-align:center\">2</td></tr></table>")), vec![("1\t2\t".into(), None, Auto, 0)]);
+        assert_eq!(formats_of(&Rich::from_rtf("{\\rtf1\\trowd\\pard\\intbl\\qr 1\\cell\\pard\\intbl\\qc 2\\cell\\row\\pard\\qc end\\par}")), vec![("1\t2\t".into(), None, Auto, 0), ("end".into(), None, Center, 0)]);
+        // Lists of other programs.
+        let word = "{\\rtf1{\\listtext\\pard\\plain\\f3 \\'b7\\tab}\\pard\\plain\\fi-360\\li720\\ls1 dot\\par{\\listtext\\pard\\plain o\\tab}\\pard\\fi-360\\li1440\\ls1\\ilvl1 deeper\\par{\\listtext\\pard\\plain a)\\tab}\\pard\\fi-360\\li720\\ls2 letter\\line more\\par\\pard end}";
+        assert_eq!(formats_of(&Rich::from_rtf(word)), vec![("dot".into(), Bullet, Auto, 0), ("deeper".into(), Bullet, Auto, 720), ("letter".into(), Number, Auto, 0), ("more".into(), None, Auto, 720), ("end".into(), None, Auto, 0)]);
+        // Too many lists are no more than so many.
+        let many: String = (0..1000).map(|i| format!("<ol><li>{i}</li></ol><p>x</p>")).collect();
+        assert!(Rich::from_html(&many).to_rtf().len() < 600_000);
     }
 }
