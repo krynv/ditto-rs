@@ -13,7 +13,7 @@ const settled = async () => { for (let i = 0; i < 4; i++) await tick(); };
 /** As window_look.rs in ditto-core has them. The field names are read out of it below. */
 const DEFAULTS = {
   transparency: false, transparency_percent: 14, caption: 'top', caption_double_click: 'always_on_top', auto_roll_up: false, stay_on_deactivate: false,
-  theme: '', font_family: '', font_bold: false, font_italic: false, at_caret: false, centre_below: false, ensure_visible: true, draw_swatches: false,
+  theme: '', font_family: '', font_bold: false, font_italic: false, at_caret: false, centre_below: false, ensure_visible: true, draw_swatches: true,
   always_show_scroll_bar: true, modern_scroll_bar: true, first_ten_start: 1, first_ten_font_size: 11, revert_to_top_group: false,
   maintain_search_view: false, open_to_active_group: false, show_in_taskbar: false, hide_taskbar_icon_on_close: true,
 };
@@ -30,7 +30,7 @@ async function open(look = {}, { isMac = false, clips = [clip(1), clip(2), clip(
   let settings = {
     theme: 'light', language: 'en', font_size: 13, lines_per_clip: 2, search_mode: 'wildcard', search_scopes: {}, find_as_you_type: true, prompt_on_delete: true, show_quick_paste_numbers: true, show_thumbnails: true,
     keep_open_on_blur: false, ui_zoom: 100, hotkey_activate: '', popup_position: 'at_cursor', network: { friends: [], custom_friends: [] }, scripts: { on_paste: [], on_copy: [] },
-    quick_paste_keyboard: { keys, double_keystroke_timeout_ms: 350 }, ...more, ...(look ? { window: { ...DEFAULTS, ...look } } : {}),
+    quick_paste_keyboard: { keys, double_keystroke_timeout_ms: 350 }, ...more, ...(look ? { window: { ...DEFAULTS, draw_swatches: false, ...look } } : {}),
   };
   const themes = { ...THEMES };
   const program = {

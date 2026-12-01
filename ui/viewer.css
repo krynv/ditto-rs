@@ -10,6 +10,12 @@
 .preview-body.picture img { max-width: none; cursor: zoom-out; user-select: none; -webkit-user-select: none; }
 .preview-body.picture.scaled img { cursor: zoom-in; width: 100%; }
 
+/* Formatted text in the dark theme: black on white becomes light on dark, as in the editor. */
+:root[data-theme="dark"] .preview-body.html-mode iframe { filter: invert(1) hue-rotate(180deg); background: #e0e1e6; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .preview-body.html-mode iframe { filter: invert(1) hue-rotate(180deg); background: #e0e1e6; }
+}
+
 /* For measuring a text: drawn like one, and not to be seen. */
 .viewer-ruler {
   position: absolute;

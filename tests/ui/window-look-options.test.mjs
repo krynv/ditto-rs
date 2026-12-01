@@ -8,7 +8,7 @@ import { makePage } from './fake-page.mjs';
 const settled = async () => { for (let i = 0; i < 3; i++) await new Promise((done) => setImmediate(done)); };
 const LOOK = {
   transparency: false, transparency_percent: 14, caption: 'top', caption_double_click: 'always_on_top', auto_roll_up: false, stay_on_deactivate: false,
-  theme: '', font_family: '', font_bold: false, font_italic: false, at_caret: false, centre_below: false, ensure_visible: true, draw_swatches: false,
+  theme: '', font_family: '', font_bold: false, font_italic: false, at_caret: false, centre_below: false, ensure_visible: true, draw_swatches: true,
   always_show_scroll_bar: true, modern_scroll_bar: true, first_ten_start: 1, first_ten_font_size: 11, revert_to_top_group: false,
   maintain_search_view: false, open_to_active_group: false, show_in_taskbar: false, hide_taskbar_icon_on_close: true,
 };

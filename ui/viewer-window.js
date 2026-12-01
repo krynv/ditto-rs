@@ -217,11 +217,12 @@
     listen('groups-changed', () => S.shown && show({ ...S.shown }));
     listen('settings-changed', async (e) => {
       const before = V.options(S.settings);
+      const wasDark = V.isDark();
       S.settings = e.payload;
       D.applyAppearance(S.settings);
       await D.setLanguage(S.settings.language);
       const now = V.options(S.settings);
-      if (S.details && (before.wrap_text !== now.wrap_text || before.scale_images !== now.scale_images)) drawBody();
+      if (S.details && (before.wrap_text !== now.wrap_text || before.scale_images !== now.scale_images || wasDark !== V.isDark())) drawBody();
     });
   }
 

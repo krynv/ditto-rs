@@ -44,11 +44,21 @@
 
   // ---- drawing it -------------------------------------------------------------------------------
 
-  /** HTML that is the clip's own: nothing in it runs, and nothing is loaded from anywhere. */
+  /** Whether the page is dark now. */
+  const isDark = () => {
+    const { theme } = document.documentElement.dataset;
+    return theme === 'dark' || (theme === 'system' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  };
+
+  /**
+   * HTML that is the clip's own: nothing in it runs, and nothing is loaded from anywhere. In the dark
+   * theme its colours are turned round as they are in the editor (viewer.css), but not its pictures.
+   */
   function frameOf(html, wrap) {
     const frame = el('iframe');
     frame.setAttribute('sandbox', '');
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;font-size:13px;margin:10px;color:#111${wrap}}img{max-width:100%}</style>${html}`;
+    const pictures = isDark() ? 'html{background:#e0e1e6}img,video,picture{filter:invert(1) hue-rotate(180deg)}picture img{filter:none}' : '';
+    frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;font-size:13px;margin:10px;color:#111${wrap}}img{max-width:100%}${pictures}</style>${html}`;
     return frame;
   }
 
@@ -263,5 +273,5 @@
   /** What is searched for in the list, as it stands in a clip. */
   const searchedText = (query) => String(query || '').replace(/^[/\\][qf] /i, '').trim();
 
-  D.viewer = { tabs, firstTab, isText, draw, markHits, find, size, footer, menu, change, options, searchedText };
+  D.viewer = { tabs, firstTab, isText, isDark, draw, markHits, find, size, footer, menu, change, options, searchedText };
 })();

@@ -457,7 +457,11 @@
     } else if (found.html) {
       const frame = el('iframe');
       frame.setAttribute('sandbox', '');
-      frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;font-size:13px;margin:10px;color:#111}img{max-width:100%}</style>${found.html}`;
+      // Turned round in the dark theme, as in viewer.js.
+      const { theme } = document.documentElement.dataset;
+      const dark = theme === 'dark' || (theme === 'system' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const pictures = dark ? 'html{background:#e0e1e6}img,video,picture{filter:invert(1) hue-rotate(180deg)}picture img{filter:none}' : '';
+      frame.srcdoc = `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;font-size:13px;margin:10px;color:#111}img{max-width:100%}${pictures}</style>${found.html}`;
       body.replaceChildren(frame);
     } else {
       body.replaceChildren(el('pre', null, found.text + (found.text_truncated ? '\n…' : '')));

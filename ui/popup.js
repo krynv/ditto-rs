@@ -1157,6 +1157,14 @@
 
   let dialogClose = null;
 
+  /** What is behind a dialog: the Tab key does not lead there while it is open. */
+  function behind(inert) {
+    for (const name of ['.titlebar', '.searchbar', '#list', '#banner', '#preview']) {
+      const part = document.querySelector(name);
+      if (part) part.inert = inert;
+    }
+  }
+
   /**
    * `keys` is asked about a key first and returns whether it took it, `mayClose` is asked before
    * Esc closes the dialog, and `onClose` is told when it is gone.
@@ -1186,9 +1194,11 @@
     question.hidden = true;
     box.append(actions, question);
     dialogLayer.append(box);
+    behind(true);
     dialogLayer.hidden = false;
     const close = () => {
       dialogLayer.hidden = true;
+      behind(false);
       dialogLayer.textContent = '';
       dialogClose = null;
       onClose();
