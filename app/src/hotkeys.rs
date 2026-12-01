@@ -187,8 +187,11 @@ pub fn register_all(app: &AppHandle) -> Vec<String> {
             let hotkey = match place_of(hotkey.key, ditto_platform::keyboard_layout::virtual_key_at) {
                 Place::Named(code) => HotKey::new(Some(hotkey.mods), code),
                 Place::Raw(virtual_key) => {
-                    let has = |m: Modifiers| u32::from(hotkey.mods.contains(m));
-                    let modifiers = has(Modifiers::ALT) | has(Modifiers::CONTROL) << 1 | has(Modifiers::SHIFT) << 2 | has(Modifiers::SUPER) << 3;
+                    let has = |m: Modifiers| u32::from(hotkey.mods.intersects(m));
+                    // Either name of the Windows key.
+                    #[allow(deprecated)]
+                    let windows_key = Modifiers::META | Modifiers::SUPER;
+                    let modifiers = has(Modifiers::ALT) | (has(Modifiers::CONTROL) << 1) | (has(Modifiers::SHIFT) << 2) | (has(windows_key) << 3);
                     raw.push((ditto_platform::keyboard_layout::RawHotkey { id: hotkey.id(), modifiers, virtual_key }, action, label, accelerator));
                     continue;
                 }
