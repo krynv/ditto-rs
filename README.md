@@ -1,18 +1,22 @@
 <div align="center">
 
-<img src="app/icons/128x128@2x.png" width="112" alt="Ditto-RS icon">
+<img src="app/icons/128x128@2x.png" width="128" alt="Ditto-RS icon">
 
 # Ditto-RS
 
-**A fast, keyboard-first clipboard manager for Windows, macOS and Linux.**<br>
+**Everything you copy, one keystroke away.**
+
+A fast, keyboard-first clipboard manager for Windows, macOS and Linux.<br>
 A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), written in Rust.
+
+<a href="https://github.com/krynv/ditto-rs/releases/latest"><img src="docs/screenshots/button-download.svg" height="46" alt="Download"></a>
+&nbsp;
+<a href="https://krynv.github.io/ditto-rs/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/button-demo-dark.svg"><img src="docs/screenshots/button-demo-light.svg" height="46" alt="Website and live demo"></picture></a>
 
 [![Latest release](https://img.shields.io/github/v/release/krynv/ditto-rs?style=flat-square&color=5a57d6&label=release)](https://github.com/krynv/ditto-rs/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/krynv/ditto-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/krynv/ditto-rs/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%2C%20macOS%20and%20Linux-5a57d6?style=flat-square)
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
-
-[**⬇ Download**](https://github.com/krynv/ditto-rs/releases/latest) &nbsp;-&nbsp; [**Website and live demo**](https://krynv.github.io/ditto-rs/) &nbsp;-&nbsp; [Features](#features) &nbsp;-&nbsp; [Keyboard](#keyboard) &nbsp;-&nbsp; [Build from source](#build-from-source)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.gif">
@@ -21,52 +25,114 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 
 </div>
 
-Ditto-RS keeps a searchable history of everything you copy (text, rich text, images and
-files). Press **Ctrl + \`** anywhere, type a few letters and hit **Enter**: the clip is pasted
-straight into the app you were using. If you have used Ditto on Windows you already know how
-it works. Now it works on your Mac and your Linux box too.
+<br>
 
-## Download
+Ditto-RS keeps a searchable history of everything you copy: text, rich text, images and files.
+Press <kbd>Ctrl</kbd> + <kbd>`</kbd> anywhere, type a few letters and hit <kbd>Enter</kbd>: the clip
+is pasted straight into the app you were using. It even finds pictures by the words in them.
 
-Grab the latest build from the **[Releases page](https://github.com/krynv/ditto-rs/releases/latest)**:
+If you have used Ditto on Windows you already know how it works. Now it works on your Mac and your
+Linux box too.
 
-| Platform | Download | First launch |
-|---|---|---|
-| **macOS** 10.15+ (Apple silicon & Intel) | `Ditto-RS_<version>_universal.dmg` | The app is not notarised yet. After the first launch attempt, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Ditto-RS.app`). Allow **Accessibility** access when asked so it can paste for you. |
-| **Windows** 10/11 | `Ditto-RS_<version>_x64-setup.exe` or `.msi` | SmartScreen may warn about an unknown publisher: **More info → Run anyway**. |
-| **Linux** | `.AppImage`, `.deb` or `.rpm` | Needs WebKitGTK 4.1 and an AppIndicator-capable tray. See [Wayland notes](#platform-notes). |
-
-Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick-paste window.
+<br>
 
 ## Features
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/special-paste.png" alt="The menu of a clip with the Special Paste list open beside it and UPPER CASE chosen"></td>
-<td width="50%"><img src="docs/screenshots/organise.png" alt="The list in the dark theme: one clip pinned to the top, two in a group and one with its own hotkey"></td>
-</tr>
-<tr>
-<td align="center">Right-click a clip for Special Paste</td>
-<td align="center">Pinned clips, groups and hotkeys, in the dark theme</td>
-</tr>
-<tr>
-<td colspan="2"><picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark.png">
-<img src="docs/screenshots/compare-light.png" alt="The compare window with two versions of a travel plan side by side: the changed words are marked, one line was removed and one was added">
-</picture></td>
-</tr>
-<tr>
-<td align="center" colspan="2">Two clips compared, with the words that changed marked</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/qr-code.png" alt="A clip shown as a QR code in the dark theme, with the buttons Copy Image, Save Image and Close"></td>
-<td width="50%"><img src="docs/screenshots/ukrainian.png" alt="The list of clips and the Special Paste menu in Ukrainian"></td>
-</tr>
-<tr>
-<td align="center">A clip as a QR code (go on, scan it)</td>
-<td align="center">28 languages besides English: here Ukrainian</td>
-</tr>
-</table>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/paste-dark.gif">
+  <img src="docs/screenshots/paste-light.gif" align="right" width="480" alt="A clip is pasted in capitals with Special Paste. Then two clips are selected and pasted together into a note.">
+</picture>
+
+### Paste it your way
+
+<kbd>Enter</kbd> pastes a clip into the app you came from. <kbd>Shift</kbd> + <kbd>Enter</kbd> pastes it as plain text.
+
+Right-click for **Special Paste**: UPPER CASE, trimmed, as a web-address slug and a dozen more. Select several clips and they are pasted together.
+
+<br clear="all">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/edit-dark.gif">
+  <img src="docs/screenshots/edit-light.gif" align="left" width="480" alt="A clip in the editor: words are made bold and orange, the line becomes a list item and a second one is typed.">
+</picture>
+
+### Edit before you paste
+
+<kbd>F2</kbd> opens a clip with fonts, sizes, colours, lists and alignment.
+
+What was formatted stays formatted. A plain clip stays plain until you format it.
+
+<br clear="all">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/organise-dark.gif">
+  <img src="docs/screenshots/organise-light.gif" align="right" width="480" alt="A clip is pinned to the top of the list. Two others are selected and put into a new group called Work.">
+</picture>
+
+### Keep what matters
+
+Pin a clip to the top. Put clips in groups and sub-groups. Give one its own global hotkey.
+
+A small bar marks the clips you have already pasted.
+
+<br clear="all">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark.gif">
+  <img src="docs/screenshots/compare-light.gif" align="left" width="480" alt="Two versions of a travel plan compared, stepping from one difference to the next.">
+</picture>
+
+### See what changed
+
+Select two clips and press <kbd>Ctrl</kbd> + <kbd>F2</kbd>. They open together with the words that changed marked.
+
+Would you rather use your own diff program? Name it in the options.
+
+<br clear="all">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/qr-dark.gif">
+  <img src="docs/screenshots/qr-light.gif" align="right" width="480" alt="A clip is shown as a QR code and a phone reads the link in it.">
+</picture>
+
+### Take it to your phone
+
+Any text as a QR code, made on your own computer.
+
+Go on, scan it.
+
+<br clear="all">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/yours-dark.gif">
+  <img src="docs/screenshots/yours-light.gif" align="left" width="480" alt="The window changes to the other theme, grows to 150 per cent and is shown in Ukrainian, Japanese, Portuguese and Hebrew.">
+</picture>
+
+### Make it yours
+
+Light and dark themes, 29 languages and an interface from 75% to 300%.
+
+More than a hundred commands take the keys you like.
+
+<br clear="all">
+
+### And there is more
+
+| | |
+|:--|:--|
+| **Finds pictures by their text** | Screenshots are read on your own computer, so a word in a picture finds it. |
+| **Send To** | Send clips to your other computers or pass every copy on. Ditto on Windows can be one of them. |
+| **Copied files** | Copy files on one computer and paste them on another. |
+| **Copy buffers** | Five extra clipboards, each with its own hotkeys. |
+| **Scripts** | Small programs that change a clip as it is copied or pasted. Ditto's run here too. |
+| **Import and export** | Clips in files that Ditto reads and writes as well. |
+| **Custom formats** | Keeps what else a program copies, such as spreadsheet cells with their formulas. |
+| **Private by design** | Your history stays on your own disk. Nothing is sent anywhere unless you set it up. |
+| **Moving from Ditto?** | Brings over your clips, groups, sticky clips and hotkeys from `Ditto.db`. |
+
+<details>
+<summary><b>Every feature in detail</b></summary>
+<br>
 
 - **Everything you copy, kept**: plain text, HTML, RTF, images (with thumbnails) and file lists,
   stored locally in SQLite. Copy something again and it simply jumps back to the top.
@@ -130,55 +196,83 @@ Ditto-RS lives in the system tray / menu bar. Launching it again opens the quick
 - Light & dark themes, adjustable lines per clip and font size, portable mode, tray menu, statistics,
   backup and compact.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/options-dark.png">
-  <img src="docs/screenshots/options-light.png" width="760" alt="The Options window on its Quick Paste page: theme, interface size, text size and where the window opens">
-</picture>
-</p>
+</details>
+
+## Download
+
+Get the latest build from the **[Releases page](https://github.com/krynv/ditto-rs/releases/latest)**.
+Ditto-RS lives in the system tray or menu bar. Launching it again opens the quick-paste window.
+
+| | File | |
+|:--|:--|:--|
+| **macOS** | `Ditto-RS_<version>_universal.dmg` | 10.15 or later, Apple silicon and Intel |
+| **Windows** | `Ditto-RS_<version>_x64-setup.exe` or `.msi` | Windows 10 and 11 |
+| **Linux** | `.AppImage`, `.deb` or `.rpm` | Needs WebKitGTK 4.1 and an AppIndicator-capable tray |
+
+<details>
+<summary><b>First launch on a Mac</b></summary>
+<br>
+
+The app is not notarised yet. After the first launch attempt, open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Ditto-RS.app`). Allow **Accessibility** access when asked so it can paste for you.
+
+Pasting needs *Accessibility* access (System Settings → Privacy & Security → Accessibility). Until it is granted, clips are copied and you paste with ⌘V yourself. Text in images is read with Apple Vision. The first time you send a clip to another computer, macOS asks whether Ditto-RS may reach devices on your local network.
+
+</details>
+
+<details>
+<summary><b>First launch on Windows</b></summary>
+<br>
+
+SmartScreen may warn about an unknown publisher: **More info → Run anyway**.
+
+Behaves like Ditto. Focus is restored with `SetForegroundWindow`, with `AttachThreadInput` as a fallback. Text in images is read with Windows' built-in text recognition, in the languages whose packs are installed (Settings → Time & language → Language & region).
+
+</details>
+
+<details>
+<summary><b>Notes for Linux</b></summary>
+<br>
+
+On **X11** everything works. **Wayland**: apps cannot register global hotkeys or move focus, so bind `ditto-rs --show` to a shortcut in your desktop's keyboard settings. Clipboard history works where the compositor supports the data-control protocol. To search the text in images, install [Tesseract](https://github.com/tesseract-ocr/tesseract) (`sudo apt install tesseract-ocr`, `sudo dnf install tesseract`); without it everything else still works.
+
+</details>
 
 ## Keyboard
 
-| In the quick-paste window | |
-|---|---|
+| | |
+|:--|:--|
 | <kbd>Enter</kbd> / double-click | Paste the selected clip(s) |
 | <kbd>Shift</kbd> + <kbd>Enter</kbd> | Paste as plain text |
 | <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>0</kbd> | Paste clip 1 to 10 |
-| <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy the selected clip(s) without pasting; in the preview, copy the text you have selected |
 | <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Ctrl</kbd>/<kbd>Shift</kbd> + click | Select several clips |
 | <kbd>F3</kbd> | View the whole clip (text, HTML, RTF, image, files, info) |
 | <kbd>F2</kbd> / <kbd>Ctrl</kbd> + <kbd>E</kbd> | Edit the clip |
+| <kbd>Ctrl</kbd> + <kbd>G</kbd> | Switch group |
+| <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Keep the window open |
+
+<details>
+<summary><b>More keys</b></summary>
+<br>
+
+| | |
+|:--|:--|
+| <kbd>Ctrl</kbd> + <kbd>C</kbd> | Copy the selected clip(s) without pasting; in the preview, copy the text you have selected |
 | <kbd>Alt</kbd> + <kbd>Enter</kbd> | Clip properties |
 | <kbd>Ctrl</kbd> + <kbd>N</kbd> | New clip |
 | <kbd>Ctrl</kbd> + <kbd>F2</kbd> | Compare the two selected clips |
 | <kbd>F7</kbd> / <kbd>Ctrl</kbd> + <kbd>F7</kbd> | New group from the selection / new group |
-| <kbd>Ctrl</kbd> + <kbd>G</kbd> | Switch group |
-| <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Keep the window open |
 | <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> | Make the interface larger / smaller |
 | <kbd>Del</kbd> | Delete the selected clip(s) |
 | <kbd>Esc</kbd> | Clear the search, then close |
+
+</details>
 
 These are the keys it comes with. Most of them can be changed in *Options → Keyboard*. On macOS,
 <kbd>⌘</kbd> works wherever <kbd>Ctrl</kbd> is listed. Right-click a clip for everything
 else: Special Paste, Compare, View as QRCode, Send To, clip order, sticky clips, groups and quick
 properties.
 
-## Platform notes
-
-- **macOS**: pasting needs *Accessibility* access (System Settings → Privacy & Security →
-  Accessibility). Until it is granted, clips are copied and you paste with ⌘V yourself.
-  Text in images is read with Apple Vision. The first time you send a clip to another computer,
-  macOS asks whether Ditto-RS may reach devices on your local network.
-- **Linux (X11)**: everything works. **Wayland**: apps cannot register global hotkeys or move
-  focus, so bind `ditto-rs --show` to a shortcut in your desktop's keyboard settings. Clipboard
-  history works where the compositor supports the data-control protocol. To search the text in
-  images, install [Tesseract](https://github.com/tesseract-ocr/tesseract)
-  (`sudo apt install tesseract-ocr`, `sudo dnf install tesseract`); without it everything else
-  still works.
-- **Windows**: behaves like Ditto. Focus is restored with `SetForegroundWindow`, with
-  `AttachThreadInput` as a fallback. Text in images is read with Windows' built-in text
-  recognition, in the languages whose packs are installed (Settings → Time & language →
-  Language & region).
+## Where it keeps things
 
 Data lives in `%APPDATA%\Ditto-RS`, `~/Library/Application Support/Ditto-RS` or
 `~/.local/share/Ditto-RS`. Put an empty file named `portable` next to the executable to keep it
@@ -222,7 +316,9 @@ Installers are built with the Tauri CLI: `cargo install tauri-cli --version "^2"
 (`git tag v0.2.0 && git push origin v0.2.0`). The [release workflow](.github/workflows/release.yml)
 builds every platform and attaches the installers to a draft GitHub Release for you to publish.
 
-## Project layout
+<details>
+<summary><b>Project layout</b></summary>
+<br>
 
 ```
 crates/ditto-core      clip model, SQLite history, search, Special Paste, settings, Ditto.db import,
@@ -235,6 +331,8 @@ tests/                 tests of the interface scripts and of the translation too
 tools/                 website build, icons and the tools that make ui/lang from Ditto's language files
 site/                  the website; its live demo runs the files in ui/ (tools/build-site.sh)
 ```
+
+</details>
 
 ## Roadmap
 

@@ -396,8 +396,18 @@
     system_fonts: () => ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Trebuchet MS', 'Verdana'],
     update_clip_rich: ({ id, html }) => {
       const c = find(id);
-      const lines = [...new DOMParser().parseFromString(html, 'text/html').body.childNodes].map((node) => node.textContent);
-      if (c) Object.assign(c, { html, text: lines.join('\n'), description: lines.join('\n'), formats: ['html', 'text'] });
+      let text = '';
+      const walk = (node) => node.childNodes.forEach((child) => {
+        const block = /^(DIV|P|LI|UL|OL|BLOCKQUOTE)$/.test(child.tagName || '');
+        if (block && text && !text.endsWith('\n')) text += '\n';
+        if (child.nodeType === 3) text += child.data;
+        else if (child.tagName === 'BR') text += '\n';
+        else walk(child);
+        if (block && !text.endsWith('\n')) text += '\n';
+      });
+      walk(new DOMParser().parseFromString(html, 'text/html').body);
+      text = text.replace(/\n$/, '');
+      if (c) Object.assign(c, { html, text, description: text, formats: ['html', 'text'] });
       changed();
       return null;
     },
