@@ -19,6 +19,8 @@
   const primaryMod = (e) => (isMac ? e.metaKey : e.ctrlKey);
   const keyName = (key, shift) => (isMac ? `${shift ? '⇧' : ''}⌘${key}` : `Ctrl+${shift ? 'Shift+' : ''}${key}`);
   /** What a tab is called: as much of the text as Ditto takes for it. */
+  /** The text of HTML, read without loading anything that is named in it. */
+  const textOf = (html) => (html && typeof DOMParser === 'function' ? new DOMParser().parseFromString(html, 'text/html').body.textContent : '');
   const nameOf = (text) => [...String(text || '').trim().split('\n')[0]].slice(0, 15).join('');
 
   function icon(name) {
@@ -206,7 +208,8 @@
           saved();
           renamed = update.checked;
         }
-        if (renamed) tab.name = nameOf(text);
+        // A formatted clip's text is in its HTML.
+        if (renamed) tab.name = nameOf(text || textOf(html));
         drawStrip();
         return true;
       } catch (e) {
