@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "“{name}” கடவுச்சொற்கள் போன்ற, சேமிக்கக் கூடாத நகல்களைக் குறிக்கிறது. அதை ஒருபோதும் சேர்க்க முடியாது.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "“{name}” நகலை உருவாக்கிய செயலிக்கு மட்டுமே பொருள்படும், எனவே அதைச் சேமிக்க முடியாது.",
     "“{text}” is not a port number (1 to 65535).": "“{text}” ஒரு துறை எண் அல்ல (1 முதல் 65535 வரை).",
-    "⋯ {count} more characters ⋯": "⋯ மேலும் {count} எழுத்துகள் ⋯",
-    "● Not saving copies": "● நகல்கள் சேமிக்கப்படவில்லை"
+    "⋯ {count} more characters ⋯": "⋯ மேலும் {count} எழுத்துகள் ⋯"
   }
 }

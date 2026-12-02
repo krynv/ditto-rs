@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "”{name}” merkitsee kopiot, joita ei pidä tallentaa, kuten salasanat. Sitä ei voi koskaan lisätä.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "”{name}” merkitsee jotakin vain kopion tehneelle ohjelmalle, joten sitä ei voi tallentaa.",
     "“{text}” is not a port number (1 to 65535).": "”{text}” ei ole portin numero (1-65535).",
-    "⋯ {count} more characters ⋯": "⋯ vielä {count} merkkiä ⋯",
-    "● Not saving copies": "● Kopioita ei tallenneta"
+    "⋯ {count} more characters ⋯": "⋯ vielä {count} merkkiä ⋯"
   }
 }

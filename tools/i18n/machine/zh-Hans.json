@@ -845,7 +845,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "“{name}”用于标记不应保存的复制内容，例如密码。任何情况下都无法添加。",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "“{name}”只对执行复制的程序有意义，因此无法保存。",
     "“{text}” is not a port number (1 to 65535).": "“{text}”不是端口号(1 至 65535)。",
-    "⋯ {count} more characters ⋯": "⋯ 另有 {count} 个字符 ⋯",
-    "● Not saving copies": "● 不保存复制内容"
+    "⋯ {count} more characters ⋯": "⋯ 另有 {count} 个字符 ⋯"
   }
 }

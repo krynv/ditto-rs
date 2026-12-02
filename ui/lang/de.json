@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "„{name}“ kennzeichnet Kopien, die nicht gespeichert werden sollen, zum Beispiel Passwörter. Das Format kann nie hinzugefügt werden.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "„{name}“ hat nur für das Programm eine Bedeutung, aus dem die Kopie stammt, und kann daher nicht gespeichert werden.",
     "“{text}” is not a port number (1 to 65535).": "„{text}“ ist keine Portnummer (1 bis 65535).",
-    "⋯ {count} more characters ⋯": "⋯ {count} weitere Zeichen ⋯",
-    "● Not saving copies": "● Kopien werden nicht gespeichert"
+    "⋯ {count} more characters ⋯": "⋯ {count} weitere Zeichen ⋯"
   }
 }

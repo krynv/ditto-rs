@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "”{name}” märker kopior som inte ska sparas, till exempel lösenord. Det kan aldrig läggas till.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "”{name}” betyder bara något för programmet som gjorde kopian, så det kan inte sparas.",
     "“{text}” is not a port number (1 to 65535).": "”{text}” är inte ett portnummer (1 till 65535).",
-    "⋯ {count} more characters ⋯": "⋯ {count} tecken till ⋯",
-    "● Not saving copies": "● Kopior sparas inte"
+    "⋯ {count} more characters ⋯": "⋯ {count} tecken till ⋯"
   }
 }

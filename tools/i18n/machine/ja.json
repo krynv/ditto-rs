@@ -853,7 +853,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "「{name}」は、パスワードなど保存してはならないコピーに付く目印です。追加することは決してできません。",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "「{name}」はコピー元のプログラムにしか意味がないため、保存できません。",
     "“{text}” is not a port number (1 to 65535).": "「{text}」はポート番号(1 から 65535)ではありません。",
-    "⋯ {count} more characters ⋯": "⋯ ほか {count} 文字 ⋯",
-    "● Not saving copies": "● コピーを保存していません"
+    "⋯ {count} more characters ⋯": "⋯ ほか {count} 文字 ⋯"
   }
 }

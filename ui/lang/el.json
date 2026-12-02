@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "Το «{name}» επισημαίνει αντίγραφα που δεν πρέπει να αποθηκευτούν, όπως συνθηματικά. Δεν μπορεί να προστεθεί ποτέ.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "Το «{name}» σημαίνει κάτι μόνο για το πρόγραμμα που έκανε την αντιγραφή, γι' αυτό δεν μπορεί να αποθηκευτεί.",
     "“{text}” is not a port number (1 to 65535).": "Το «{text}» δεν είναι αριθμός θύρας (1 έως 65535).",
-    "⋯ {count} more characters ⋯": "⋯ άλλοι {count} χαρακτήρες ⋯",
-    "● Not saving copies": "● Τα αντίγραφα δεν αποθηκεύονται"
+    "⋯ {count} more characters ⋯": "⋯ άλλοι {count} χαρακτήρες ⋯"
   }
 }

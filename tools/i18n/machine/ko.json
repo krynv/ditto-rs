@@ -887,7 +887,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "“{name}”은(는) 비밀번호처럼 저장하면 안 되는 복사본을 표시합니다. 절대 추가할 수 없습니다.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "“{name}”은(는) 복사한 프로그램에서만 의미가 있으므로 저장할 수 없습니다.",
     "“{text}” is not a port number (1 to 65535).": "“{text}”은(는) 포트 번호(1~65535)가 아닙니다.",
-    "⋯ {count} more characters ⋯": "⋯ 글자 {count}자 더 있음 ⋯",
-    "● Not saving copies": "● 복사본을 저장하지 않음"
+    "⋯ {count} more characters ⋯": "⋯ 글자 {count}자 더 있음 ⋯"
   }
 }

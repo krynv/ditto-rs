@@ -17,7 +17,7 @@
     "1 when the whole description (the text shown in the list) matches, otherwise 0.": ["crates/ditto-core/src/script/reference.rs"],
     "1 when the whole text matches the regular expression, otherwise 0. Use .* at either end to look for a part.": ["crates/ditto-core/src/script/reference.rs"],
     "[Always on top]": ["ui/viewer-window.js"],
-    "[Disconnected]": ["app/src/tray.rs"],
+    "[Disconnected]": ["app/src/tray.rs", "ui/popup.js"],
     "[LF] = new line, [TAB] = tab, [CR] = carriage return.": ["ui/settings.js"],
     "[Starred clips]": ["ui/popup.js"],
     "^ stands for Ctrl, % for Alt, + for Shift and @ for {win}, each with the key that follows. ~ is Enter. {insert} and {f5} are keys by their names, {vkey} is the key V on every keyboard and {delay} waits a tenth of a second.": ["ui/copy_paste.js"],
@@ -1175,7 +1175,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": ["crates/ditto-core/src/custom_formats.rs"],
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": ["crates/ditto-core/src/custom_formats.rs"],
     "“{text}” is not a port number (1 to 65535).": ["crates/ditto-core/src/net/settings.rs"],
-    "⋯ {count} more characters ⋯": ["ui/compare.js"],
-    "● Not saving copies": ["ui/popup.js"]
+    "⋯ {count} more characters ⋯": ["ui/compare.js"]
   }
 }

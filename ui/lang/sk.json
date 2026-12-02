@@ -1250,7 +1250,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "„{name}“ označuje kópie, ktoré sa nemajú ukladať, napríklad heslá. Tento formát nemožno nikdy pridať.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "„{name}“ má význam iba pre program, v ktorom kópia vznikla, preto ho nemožno uložiť.",
     "“{text}” is not a port number (1 to 65535).": "„{text}“ nie je číslo portu (1 až 65535).",
-    "⋯ {count} more characters ⋯": "⋯ ďalších znakov: {count} ⋯",
-    "● Not saving copies": "● Kópie sa neukladajú"
+    "⋯ {count} more characters ⋯": "⋯ ďalších znakov: {count} ⋯"
   }
 }

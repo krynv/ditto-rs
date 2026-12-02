@@ -926,7 +926,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "A(z) „{name}” olyan másolatokat jelöl, amelyeket nem szabad menteni, például jelszavakat. Soha nem adható hozzá.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "A(z) „{name}” csak annak a programnak jelent valamit, amelyben a másolat készült, ezért nem menthető.",
     "“{text}” is not a port number (1 to 65535).": "„{text}” nem portszám (1 és 65535 között).",
-    "⋯ {count} more characters ⋯": "⋯ még {count} karakter ⋯",
-    "● Not saving copies": "● A másolatok nem mentődnek"
+    "⋯ {count} more characters ⋯": "⋯ még {count} karakter ⋯"
   }
 }

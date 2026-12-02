@@ -1154,7 +1154,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "„{name}“ označava kopije koje se ne spremaju, npr. zaporke. Nikada se ne može dodati.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "„{name}“ ima značenje samo za program koji je izradio kopiju, pa se ne može spremiti.",
     "“{text}” is not a port number (1 to 65535).": "„{text}“ nije broj priključka (od 1 do 65535).",
-    "⋯ {count} more characters ⋯": "⋯ još {count} znakova ⋯",
-    "● Not saving copies": "● Kopije se ne spremaju"
+    "⋯ {count} more characters ⋯": "⋯ još {count} znakova ⋯"
   }
 }

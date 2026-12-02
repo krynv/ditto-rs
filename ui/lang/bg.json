@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "„{name}“ отбелязва копия, които не трябва да се запазват, например пароли. Никога не може да се добави.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "„{name}“ означава нещо само за програмата, направила копието, затова не може да се запази.",
     "“{text}” is not a port number (1 to 65535).": "„{text}“ не е номер на порт (от 1 до 65535).",
-    "⋯ {count} more characters ⋯": "⋯ още {count} знака ⋯",
-    "● Not saving copies": "● Копията не се запазват"
+    "⋯ {count} more characters ⋯": "⋯ още {count} знака ⋯"
   }
 }

@@ -904,7 +904,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "«{name}» contrassegna le copie da non salvare, come le password. Non può mai essere aggiunto.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "«{name}» ha significato solo per il programma che ha fatto la copia, quindi non può essere salvato.",
     "“{text}” is not a port number (1 to 65535).": "«{text}» non è un numero di porta (da 1 a 65535).",
-    "⋯ {count} more characters ⋯": "⋯ altri {count} caratteri ⋯",
-    "● Not saving copies": "● Copie non salvate"
+    "⋯ {count} more characters ⋯": "⋯ altri {count} caratteri ⋯"
   }
 }

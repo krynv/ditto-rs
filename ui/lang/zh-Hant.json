@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "「{name}」用來標記不應儲存的複製內容，例如密碼。永遠無法加入。",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "「{name}」只對進行複製的程式有意義，因此無法儲存。",
     "“{text}” is not a port number (1 to 65535).": "「{text}」不是連接埠號碼(1 到 65535)。",
-    "⋯ {count} more characters ⋯": "⋯ 另有 {count} 個字元 ⋯",
-    "● Not saving copies": "● 不儲存複製內容"
+    "⋯ {count} more characters ⋯": "⋯ 另有 {count} 個字元 ⋯"
   }
 }

@@ -928,7 +928,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "«{name}» позначає копії, які не слід зберігати, наприклад паролі. Цей формат ніколи не можна додати.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "«{name}» має сенс лише для програми, у якій зроблено копію, тому зберегти його не можна.",
     "“{text}” is not a port number (1 to 65535).": "«{text}» - не номер порту (від 1 до 65535).",
-    "⋯ {count} more characters ⋯": "⋯ ще символів: {count} ⋯",
-    "● Not saving copies": "● Копії не зберігаються"
+    "⋯ {count} more characters ⋯": "⋯ ще символів: {count} ⋯"
   }
 }

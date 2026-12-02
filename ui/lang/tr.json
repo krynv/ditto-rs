@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "“{name}” parolalar gibi kaydedilmemesi gereken kopyaları işaretler. Hiçbir zaman eklenemez.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "“{name}” yalnızca kopyayı yapan program için anlam taşır, bu yüzden kaydedilemez.",
     "“{text}” is not a port number (1 to 65535).": "“{text}” bir bağlantı noktası numarası değil (1 ile 65535 arası).",
-    "⋯ {count} more characters ⋯": "⋯ {count} karakter daha ⋯",
-    "● Not saving copies": "● Kopyalar kaydedilmiyor"
+    "⋯ {count} more characters ⋯": "⋯ {count} karakter daha ⋯"
   }
 }

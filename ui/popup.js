@@ -605,7 +605,8 @@
     const status = $('status');
     status.textContent = '';
     if (S.capturePaused) {
-      status.append(el('span', 'paused', t('● Not saving copies')));
+      // Ditto's title says so in its own words (QPasteWnd: "[Disconnected]").
+      status.append(el('span', 'paused', t('[Disconnected]')));
       status.title = t('Copies are not being saved. Choose "Connect to Clipboard" in the menu.');
     } else if (S.targetApp) {
       status.append(el('span', null, `→ ${S.targetApp}`));

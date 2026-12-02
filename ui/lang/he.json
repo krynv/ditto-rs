@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "\u200f\"{name}\" מסמן העתקים שאין לשמור, כגון סיסמאות. לעולם לא ניתן להוסיף אותו.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "ל-\"{name}\" יש משמעות רק עבור התוכנית שיצרה את ההעתק, ולכן לא ניתן לשמור אותו.",
     "“{text}” is not a port number (1 to 65535).": "\u200f\"{text}\" אינו מספר פורט (1 עד 65535).",
-    "⋯ {count} more characters ⋯": "⋯ עוד {count} תווים ⋯",
-    "● Not saving copies": "● העתקים אינם נשמרים"
+    "⋯ {count} more characters ⋯": "⋯ עוד {count} תווים ⋯"
   }
 }

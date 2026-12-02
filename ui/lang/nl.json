@@ -1190,7 +1190,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "‘{name}’ markeert kopieën die niet mogen worden opgeslagen, zoals wachtwoorden. Deze indeling kan nooit worden toegevoegd.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "‘{name}’ heeft alleen betekenis voor het programma waarin de kopie is gemaakt en kan dus niet worden opgeslagen.",
     "“{text}” is not a port number (1 to 65535).": "‘{text}’ is geen poortnummer (1 tot 65535).",
-    "⋯ {count} more characters ⋯": "⋯ nog {count} tekens ⋯",
-    "● Not saving copies": "● Kopieën worden niet opgeslagen"
+    "⋯ {count} more characters ⋯": "⋯ nog {count} tekens ⋯"
   }
 }

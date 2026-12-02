@@ -949,7 +949,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "\u200f«{name}» نسخه\u200cهایی را علامت می\u200cزند که نباید ذخیره شوند، مانند رمزها. هرگز نمی\u200cتوان آن را افزود.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "\u200f«{name}» فقط برای برنامه\u200cای معنا دارد که نسخه را گرفته است، پس نمی\u200cتوان آن را ذخیره کرد.",
     "“{text}” is not a port number (1 to 65535).": "\u200f«{text}» شمارهٔ درگاه نیست (1 تا 65535).",
-    "⋯ {count} more characters ⋯": "⋯ {count} نویسهٔ دیگر ⋯",
-    "● Not saving copies": "● نسخه\u200cها ذخیره نمی\u200cشوند"
+    "⋯ {count} more characters ⋯": "⋯ {count} نویسهٔ دیگر ⋯"
   }
 }

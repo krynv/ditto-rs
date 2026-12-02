@@ -75,9 +75,10 @@ jobs:
           $version = (Get-Content app/tauri.conf.json -Raw | ConvertFrom-Json).version
           # Named like the installers beside it, "Ditto-RS_<version>_x64-setup.exe".
           $zip = "Ditto-RS_${version}_x64-portable.zip"
-          $folder = Join-Path $env:RUNNER_TEMP 'ditto-rs-portable'
+          # One folder inside the zip, as Ditto's holds Ditto\ with everything in it.
+          $folder = Join-Path $env:RUNNER_TEMP 'Ditto-RS'
           New-Item -ItemType Directory -Path $folder -Force | Out-Null
           Copy-Item target/release/ditto-rs.exe $folder
           New-Item -ItemType File -Path (Join-Path $folder 'portable') -Force | Out-Null
-          Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip -Force
+          Compress-Archive -Path $folder -DestinationPath $zip -Force
           gh release upload $env:TAG $zip --clobber --repo $env:REPO

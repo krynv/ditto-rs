@@ -1070,7 +1070,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "\"{name}\" mærker kopier, der ikke skal gemmes, f.eks. adgangskoder. Det kan aldrig tilføjes.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "\"{name}\" betyder kun noget for det program, der lavede kopien, så det kan ikke gemmes.",
     "“{text}” is not a port number (1 to 65535).": "\"{text}\" er ikke et portnummer (1 til 65535).",
-    "⋯ {count} more characters ⋯": "⋯ {count} tegn mere ⋯",
-    "● Not saving copies": "● Kopier gemmes ikke"
+    "⋯ {count} more characters ⋯": "⋯ {count} tegn mere ⋯"
   }
 }

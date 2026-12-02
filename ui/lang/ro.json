@@ -1253,7 +1253,6 @@
     "“{name}” marks copies that are not to be saved, such as passwords. It can never be added.": "„{name}” marchează copierile care nu trebuie salvate, de exemplu parolele. Nu poate fi adăugat niciodată.",
     "“{name}” only means something to the program that made the copy, so it cannot be saved.": "„{name}” înseamnă ceva numai pentru programul care a făcut copierea, deci nu poate fi salvat.",
     "“{text}” is not a port number (1 to 65535).": "„{text}” nu este un număr de port (1 - 65535).",
-    "⋯ {count} more characters ⋯": "⋯ încă {count} caractere ⋯",
-    "● Not saving copies": "● Copierile nu sunt salvate"
+    "⋯ {count} more characters ⋯": "⋯ încă {count} caractere ⋯"
   }
 }
