@@ -19,8 +19,8 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.gif">
-  <img src="docs/screenshots/hero-light.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark-06.gif">
+  <img src="docs/screenshots/hero-light-06.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from the preview and Enter pastes it into a note. Ctrl + ` brings the window back.">
 </picture>
 
 </div>
@@ -39,8 +39,8 @@ Linux box too.
 ## Features
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/paste-dark.gif">
-  <img src="docs/screenshots/paste-light.gif" align="right" width="480" vspace="14" alt="A clip is pasted in capitals with Special Paste. Then two clips are selected and pasted together into a note.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/paste-dark-06.gif">
+  <img src="docs/screenshots/paste-light-06.gif" align="right" width="480" vspace="14" alt="A clip is pasted in capitals with Special Paste. Then two clips are selected and pasted together into a note.">
 </picture>
 
 ### Paste it your way
@@ -52,8 +52,8 @@ Right-click for **Special Paste**: UPPER CASE, trimmed, as a web-address slug an
 <br clear="all"><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/edit-dark.gif">
-  <img src="docs/screenshots/edit-light.gif" align="left" width="480" vspace="14" alt="A clip in the editor: words are made bold and orange, the line becomes a list item and a second one is typed.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/edit-dark-06.gif">
+  <img src="docs/screenshots/edit-light-06.gif" align="left" width="480" vspace="14" alt="A clip in the editor: words are made bold and orange, the line becomes a list item and a second one is typed.">
 </picture>
 
 ### Edit before you paste
@@ -65,8 +65,8 @@ What was formatted stays formatted. A plain clip stays plain until you format it
 <br clear="all"><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/organise-dark.gif">
-  <img src="docs/screenshots/organise-light.gif" align="right" width="480" vspace="14" alt="A clip is pinned to the top of the list. Two others are selected and put into a new group called Work.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/organise-dark-06.gif">
+  <img src="docs/screenshots/organise-light-06.gif" align="right" width="480" vspace="14" alt="A clip is pinned to the top of the list. Two others are selected and put into a new group called Work.">
 </picture>
 
 ### Keep what matters
@@ -78,8 +78,8 @@ A small bar marks the clips you have already pasted.
 <br clear="all"><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark.gif">
-  <img src="docs/screenshots/compare-light.gif" align="left" width="480" vspace="14" alt="Two versions of a travel plan compared, stepping from one difference to the next.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/compare-dark-06.gif">
+  <img src="docs/screenshots/compare-light-06.gif" align="left" width="480" vspace="14" alt="Two versions of a travel plan compared, stepping from one difference to the next.">
 </picture>
 
 ### See what changed
@@ -91,8 +91,8 @@ Would you rather use your own diff program? Name it in the options.
 <br clear="all"><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/qr-dark.gif">
-  <img src="docs/screenshots/qr-light.gif" align="right" width="480" vspace="14" alt="A clip is shown as a QR code and a phone reads the link in it.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/qr-dark-06.gif">
+  <img src="docs/screenshots/qr-light-06.gif" align="right" width="480" vspace="14" alt="A clip is shown as a QR code and a phone reads the link in it.">
 </picture>
 
 ### Take it to your phone
@@ -104,8 +104,8 @@ Go on, scan it.
 <br clear="all"><br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/yours-dark.gif">
-  <img src="docs/screenshots/yours-light.gif" align="left" width="480" vspace="14" alt="The window changes to the other theme, grows to 150 per cent and is shown in Ukrainian, Japanese, Portuguese and Hebrew.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/yours-dark-06.gif">
+  <img src="docs/screenshots/yours-light-06.gif" align="left" width="480" vspace="14" alt="The window changes to the other theme, grows to 150 per cent and is shown in Ukrainian, Japanese, Portuguese and Hebrew.">
 </picture>
 
 ### Make it yours
