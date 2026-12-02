@@ -352,6 +352,10 @@
       return { items: page.map(summary), has_more: hasMore, groups: counted, search_error: null };
     },
     clip_thumbnail: ({ id }) => (find(id) && find(id).image ? picture.thumbnail : null),
+    // The dates in a row's tooltip, which the app has the system write (app/src/clip_tooltip.rs).
+    format_dates: ({ times }) => times.map((ms) => new Date(ms).toLocaleString()),
+    // The group open in the window, for the paste positions' hot keys (app/src/last_ten.rs).
+    window_group: () => null,
     clip_details: ({ id }) => {
       const c = find(id);
       if (!c) throw new Error(`clip ${id} not found`);
@@ -594,6 +598,7 @@
     qr_code: () => { tell('note', 'In the app, this shows the clip as a QR code for a phone to scan.'); return null; },
     global_hotkeys_show: () => { tell('note', 'In the app, this lists the hot keys that work everywhere.'); return null; },
     save_current_clipboard: () => { tell('note', 'In the app, this saves what is on the clipboard right now.'); return null; },
+    open_help: () => { tell('note', 'In the app, this opens the help of Ditto-RS in your browser.'); return null; },
     compare_clips: () => { tell('note', 'In the app, this shows the differences between the two clips.'); return null; },
     network_send: () => { tell('note', 'In the app, this sends the clip to another computer.'); return null; },
     network_clear_send_to_list: () => null,

@@ -15,7 +15,7 @@ use ditto_core::rich::Rich;
 use ditto_core::viewer::{Area, DESCRIPTION_MIN, cut_to_screen, kept_on_screen, size_for};
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Emitter, Listener, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Listener, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WindowEvent,
 };
 
 use crate::popup::{self, POPUP};
@@ -140,7 +140,7 @@ fn open(app: &AppHandle, content: &Place) -> CmdResult<()> {
     let monitor = monitor_at(app, at).ok_or("no screen")?;
     let scale = monitor.scale_factor();
     let area = place(&settings.viewer, at, content, scale * zoom, area_of(&monitor));
-    let built = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("viewer.html".into()))
+    let built = crate::web_view::window(app, WINDOW, WebviewUrl::App("viewer.html".into()))
         .title("Ditto-RS")
         .position(area.x / scale, area.y / scale)
         .inner_size(area.w / scale, area.h / scale)
@@ -158,6 +158,7 @@ fn open(app: &AppHandle, content: &Place) -> CmdResult<()> {
         .build()
         .map_err(|e| e.to_string())?;
     popup::apply_zoom(&built, zoom);
+    crate::snapping::attach(&built);
     let _ = built.set_min_size(Some(LogicalSize::new(120.0 * zoom, 80.0 * zoom)));
     put(&built, area);
     let handle = app.clone();

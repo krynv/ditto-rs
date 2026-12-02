@@ -1,11 +1,14 @@
 // Release builds on Windows should not open a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod balloon;
 mod capture;
 mod cli;
 mod clip_data;
+mod clip_order;
 mod clip_tools;
 mod clip_formats;
+mod clip_tooltip;
 mod commands;
 mod copy_buffers;
 mod copy_paste;
@@ -19,6 +22,7 @@ mod hotkeys;
 mod i18n;
 mod image_text;
 mod import_export;
+mod last_ten;
 mod network;
 mod paste;
 mod paths;
@@ -26,9 +30,12 @@ mod popup;
 mod qr;
 mod remote_files;
 mod scripts;
+mod shell;
+mod snapping;
 mod state;
 mod tray;
 mod viewer;
+mod web_view;
 mod window_look;
 
 use ditto_core::settings::Settings;
@@ -49,13 +56,14 @@ fn main() {
     let paths = Paths::resolve();
     match cli::parse(&args) {
         // Always start through Tauri: if Ditto-RS is already running, the single-instance
-        // plugin forwards these flags to it and this process exits.
-        Ok(Command::Gui { show, options, background, quit, zoom }) => run_gui(paths, show || !background, options, quit, zoom),
+        // plugin forwards these flags to it and this process exits. As Ditto, a start opens no
+        // window (the start-up message says where it is): only --show does.
+        Ok(Command::Gui { show, options, background: _, quit, zoom, switch }) => run_gui(paths, show, options, quit, zoom, switch),
         // A file of exported clips goes to the clipboard, which it has to be there for: the app
         // is the one that holds it, so if it is not running it starts, in the tray.
         Ok(Command::Open(file)) => {
             import_export::open_when_started(file);
-            run_gui(paths, false, false, false, None)
+            run_gui(paths, false, false, false, None, None)
         }
         Ok(cmd) => std::process::exit(cli::run(cmd, &paths)),
         Err(e) => {
@@ -70,10 +78,8 @@ fn load_settings(paths: &Paths) -> Settings {
     let first_run = !paths.settings.exists();
     let mut settings = Settings::load(&paths.settings);
     if first_run {
-        if paths.portable {
-            // Ditto's portable build keeps fewer clips by default.
-            settings.max_entries = 100;
-        }
+        // A portable copy keeps fewer clips, as Ditto's portable build does.
+        settings = paths.fresh_settings();
         if let Err(e) = settings.save(&paths.settings) {
             log::warn!("could not write {}: {e}", paths.settings.display());
         }
@@ -81,7 +87,7 @@ fn load_settings(paths: &Paths) -> Settings {
     settings
 }
 
-fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zoom: Option<u32>) {
+fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zoom: Option<u32>, switch: Option<cli::Switch>) {
     let settings = load_settings(&paths);
     let (store, database) = database::open_at_start(&paths);
     let state = AppState::new(paths, store, settings);
@@ -126,6 +132,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             commands::app_info,
             commands::stats,
             commands::compact_database,
+            clip_order::reset_clip_order,
             database::backup_database,
             database::restore_database,
             database::database_look,
@@ -134,6 +141,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             database::database_browse,
             database::more_stats,
             database::reset_trip,
+            database::remove_all,
             clip_formats::clip_format_md5,
             clip_formats::delete_clip_formats,
             external_edit::edit_clips,
@@ -200,6 +208,8 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             clip_tools::forget_searches,
             clip_tools::set_drag_file_name,
             dragging::drag_clips,
+            clip_tooltip::format_dates,
+            last_ten::window_group,
             clip_data::clip_data_open,
             clip_data::clip_data_close,
             clip_data::clip_data_items,
@@ -212,10 +222,16 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             window_look::window_theme,
             window_look::preview_theme,
             window_look::roll_window,
+            shell::open_help,
+            balloon::balloon_message,
+            balloon::balloon_fit,
+            balloon::balloon_hover,
+            balloon::balloon_clicked,
+            balloon::balloon_close,
         ])
         .setup(move |app| {
-            if quit {
-                // `--quit` with no instance running: nothing to do.
+            if quit || switch.is_some_and(shell::needs_a_running_instance) {
+                // `--quit`, and most of Ditto's switches, with no instance running: nothing to do.
                 app.handle().exit(0);
                 return Ok(());
             }
@@ -239,6 +255,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
                 }
             }
             hotkey_extras::init(&handle);
+            shell::start(&handle, switch);
             tray::create(&handle)?;
             if let Err(e) = hotkeys::init(&handle) {
                 log::error!("global hotkeys are unavailable: {e}");
@@ -258,10 +275,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             remote_files::init(&handle);
             clip_tools::init(&handle);
             clip_data::init(&handle);
-            let settings = handle.state::<AppState>().settings();
-            if let Err(e) = commands::apply_autostart(&handle, settings.start_on_login) {
-                log::warn!("start on login: {e}");
-            }
+            commands::autostart_at_start(&handle);
             if open_options {
                 popup::open_settings(&handle);
             } else if show_on_start {
@@ -271,6 +285,7 @@ fn run_gui(paths: Paths, show_on_start: bool, open_options: bool, quit: bool, zo
             viewer::init(&handle);
             external_edit::init(&handle);
             database::init(&handle);
+            shell::init(&handle);
             Ok(())
         })
         .on_window_event(popup::on_window_event)

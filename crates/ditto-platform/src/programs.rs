@@ -11,6 +11,20 @@ pub fn open(program: &str, file: &Path) -> io::Result<()> {
     imp::open(program.trim(), file)
 }
 
+/// Open a web page in the browser of the system (Ditto: `CHyperLink::GotoURL`, which hands it to
+/// `ShellExecute` as a file is). Only a link to a web page is opened: nothing else is started this way.
+pub fn open_link(url: &str) -> io::Result<()> {
+    if !is_web_page(url) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("not a link to a web page: {url}")));
+    }
+    imp::open("", Path::new(url))
+}
+
+fn is_web_page(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")) && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
 #[cfg(not(windows))]
 fn start(command: &[&std::ffi::OsStr]) -> io::Result<()> {
     use std::process::{Command, Stdio};
@@ -119,6 +133,23 @@ mod tests {
     #[cfg(not(windows))]
     fn words(program: &str, file: &str) -> Vec<String> {
         imp::command(program, Path::new(file)).into_iter().map(|w| w.to_string_lossy().into_owned()).collect()
+    }
+
+    /// Only what is refused is tried here: a link that is opened would open a browser.
+    #[test]
+    fn only_a_link_to_a_web_page_is_opened() {
+        for page in ["https://github.com/krynv/ditto-rs#readme", "HTTP://example.org/a?b=c"] {
+            assert!(super::is_web_page(page), "{page}");
+        }
+        for other in ["file:///etc/passwd", "/usr/bin/vim", "C:\\Windows\\notepad.exe", "javascript:alert(1)", "https://a b", "https://a\nb", "", "https:"] {
+            assert!(!super::is_web_page(other), "{other}");
+            assert_eq!(super::open_link(other).unwrap_err().kind(), std::io::ErrorKind::InvalidInput, "{other}");
+        }
+        // It is handed to the system as a file would be, and the system's own program opens it.
+        #[cfg(target_os = "macos")]
+        assert_eq!(words("", "https://github.com/krynv/ditto-rs#readme"), ["/usr/bin/open", "https://github.com/krynv/ditto-rs#readme"]);
+        #[cfg(all(unix, not(target_os = "macos")))]
+        assert_eq!(words("", "https://github.com/krynv/ditto-rs#readme"), ["xdg-open", "https://github.com/krynv/ditto-rs#readme"]);
     }
 
     #[cfg(target_os = "macos")]

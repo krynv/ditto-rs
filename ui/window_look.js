@@ -538,6 +538,8 @@
 
   D.windowLook = {
     start, apply, header, row, opened, again, entering, escape, pasting, keepsList,
+    /** The group that the window goes back to when it is opened next, if it was opened to the one of a program. */
+    returnsTo: () => before,
     setTransparency, moreTransparency, toggleTransparency, toggleTaskbar,
     transparencyMenu, captionMenu, windowMenu, position, withPosition, positions, groupMenuPlace,
   };

@@ -273,7 +273,7 @@ test('they are in the menu of the quick-paste window, where Ditto has them', asy
   const items = p.menus.at(-1);
   const names = items.map((i) => (i.item === 'Separator' ? '-' : i.text));
   const at = names.indexOf('Backup Database');
-  assert.deepEqual(names.slice(at - 2, at + 4), ['Quick Options', '-', 'Backup Database', 'Restore Database', '-', 'Connect To Clipboard']);
+  assert.deepEqual(names.slice(at - 2, at + 4), ['Quick Options', '-', 'Backup Database', 'Restore Database', '-', 'Import Ditto Database…']);
   await items[at].action();
   await tick();
   assert.deepEqual([p.all('backup_database').length, p.toast()], [1, 'Backup written to /x.zdb']);
@@ -302,6 +302,79 @@ test('the trip odometer and what there is since the last start', async () => {
   await o.press('Reset');
   assert.equal(o.all('reset_trip').length, 1);
   assert.deepEqual(figures('Trip Odometer'), [['Copies', '0'], ['Pastes', '0']]);
+});
+
+/** The Stats page with a history of three clips and a group, and what "Remove All" does to it as the app does. */
+async function stats({ removeAll = null } = {}) {
+  const history = { saved: { copies: 4, copy_data: 9 }, db_bytes: 2048000, database: 1 };
+  const o = await options({
+    program: {
+      stats: () => ({ clips: history.saved.copies - 1, groups: 1, data_bytes: 1, db_bytes: history.db_bytes, total_copies: 7, total_pastes: 3, since: 1, oldest_clip: 1 }),
+      more_stats: () => ({ trip: { copies: 12, pastes: 34, since: 86400000 }, saved: { ...history.saved }, database: history.database, last_started: Date.now(), clips_sent: 5, clips_received: 6 }),
+      remove_all: async () => {
+        if (removeAll) return removeAll();
+        Object.assign(history, { saved: { copies: 0, copy_data: 0 }, db_bytes: 45000 });
+        // The app tells the windows before it answers.
+        await o.emit('database-changed');
+        return null;
+      },
+    },
+  });
+  const sections = () => o.pageEl.querySelectorAll('.section');
+  const titled = (s) => (s.querySelector('h2') ? s.querySelector('h2').textContent : '');
+  const figures = (s) => s.querySelectorAll('.stat').map((f) => [f.querySelector('.name').textContent, f.querySelector('.value').textContent]);
+  return Object.assign(o, { history, titles: () => sections().map(titled), figures: (title) => figures(sections().find((s) => titled(s) === title)), saved: () => figures(sections().find((s) => s.querySelector('.stat') && !titled(s))) });
+}
+
+test("Ditto's Stats page: the odometer, the trip odometer, what is saved and what there is since the last start", async () => {
+  const o = await stats();
+  assert.deepEqual(o.titles(), ['Odometer', 'Trip Odometer', '', 'Since Last Start', 'Location', '']);
+  assert.deepEqual(o.figures('Odometer'), [['Copies', '7'], ['Pastes', '3']]);
+  assert.match(o.pageEl.querySelectorAll('.section')[0].textContent, /Counting since/);
+  // Ditto counts the groups among the copies: they are rows of the same table there.
+  assert.deepEqual(o.saved(), [['Saved Copies', '4'], ['Saved Copy Data', '9'], ['Database Size', '2.0 MB']]);
+  assert.deepEqual(o.figures('Since Last Start'), [['Clips Sent', '5'], ['Clips Received', '6']]);
+  // "Clear History" is not Ditto's: "Delete All Non Used Clips" in the tray menu and the window does what it did.
+  assert.deepEqual([o.button('Clear History'), o.titles().includes('Statistics')], [undefined, false]);
+});
+
+test('Remove All asks as Ditto does, and only OK removes anything', async () => {
+  const o = await stats();
+  await o.press('Remove All');
+  assert.equal(o.asks(), 'This will remove all Copy Entries!\n\nContinue?');
+  assert.deepEqual([o.choices(), o.document.activeElement.textContent], [['OK', 'Cancel'], 'OK']);
+  await o.press('Cancel');
+  o.button('Remove All').click();
+  await tick(6);
+  o.key('Escape');
+  await tick(6);
+  assert.deepEqual([o.question(), o.all('remove_all'), o.saved()[0]], [null, [], ['Saved Copies', '4']]);
+
+  await o.press('Remove All');
+  await o.press('OK');
+  assert.equal(o.all('remove_all').length, 1);
+  // As in Ditto: the two figures are emptied and the size of the file, small again, is given in KB.
+  assert.deepEqual(o.saved(), [['Saved Copies', ''], ['Saved Copy Data', ''], ['Database Size', '43 KB']]);
+  assert.deepEqual(o.figures('Odometer'), [['Copies', '7'], ['Pastes', '3']], 'what was counted stays');
+  // They stay empty while the window is open, after another page has been shown as well.
+  await o.go('about');
+  await o.go('database');
+  assert.deepEqual(o.saved()[0], ['Saved Copies', '']);
+  // Until another history is open.
+  o.history.database = 2;
+  await o.emit('database-changed');
+  await tick(6);
+  assert.deepEqual(o.saved(), [['Saved Copies', '0'], ['Saved Copy Data', '0'], ['Database Size', '44 KB']]);
+});
+
+test('Remove All that cannot be done says why, and the figures stay', async () => {
+  // The app's answer is the text of the error.
+  const o = await stats({ removeAll: () => { throw 'Close the editor first: what is in it is a clip of this database.'; } });
+  await o.press('Remove All');
+  await o.press('OK');
+  assert.equal(o.toast(), 'Close the editor first: what is in it is a clip of this database.');
+  assert.deepEqual(o.saved(), [['Saved Copies', '4'], ['Saved Copy Data', '9'], ['Database Size', '2.0 MB']]);
+  assert.equal(o.button('Remove All').disabled, false);
 });
 
 test('how long that is, as Ditto writes it', async () => {

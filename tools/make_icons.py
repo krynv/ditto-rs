@@ -119,6 +119,54 @@ def render_tray(size, rgb):
     return out
 
 
+# Ditto's dot (Ditto2_NoCopyCb.ico, yellow, while it is not connected to the clipboard, and
+# Ditto2_NoDb.ico, red, while its database cannot be opened): a disc in the lower right corner,
+# nearly a third of the icon across, its centre and its radius as shares of the icon's side.
+DOT_CENTRE = 0.82
+DOT_RADIUS = 0.155
+
+
+def dot_distance(px, py, s):
+    return math.hypot(px - s * DOT_CENTRE, py - s * DOT_CENTRE) - s * DOT_RADIUS
+
+
+def with_dot(rgba, size, rgb):
+    """The icon with Ditto's dot over it, in `rgb`."""
+    s = float(size)
+    out = bytearray(rgba)
+    for y in range(size):
+        for x in range(size):
+            a = coverage(dot_distance(x + 0.5, y + 0.5, s), 1.0)
+            if a > 0:
+                o = (y * size + x) * 4
+                dst = tuple(v / 255.0 for v in out[o:o + 4])
+                col = over(dst, tuple(v / 255.0 for v in rgb), a)
+                out[o:o + 4] = bytes(int(v * 255 + 0.5) for v in col)
+    return out
+
+
+def template_with_dot(size, problem):
+    """The menu bar icon of macOS with the dot. Its menu bar draws a picture of one colour, so the dot
+    is a shape: the sheets are cut away around it, and while the database cannot be opened an
+    exclamation mark is cut out of it."""
+    s = float(size)
+    out = bytearray(render_tray(size, (0, 0, 0)))
+    cx = cy = s * DOT_CENTRE
+    for y in range(size):
+        for x in range(size):
+            px, py = x + 0.5, y + 0.5
+            d = dot_distance(px, py, s)
+            o = (y * size + x) * 4
+            glyph = out[o + 3] / 255.0 * (1 - coverage(d - s * 0.06, 1.0))
+            dot = coverage(d, 1.0)
+            if problem:
+                bar = sd_round_rect(px, py, cx, cy - s * 0.035, s * 0.022, s * 0.065, s * 0.02)
+                point = math.hypot(px - cx, py - (cy + s * 0.075)) - s * 0.026
+                dot *= 1 - coverage(min(bar, point), 1.0)
+            out[o:o + 4] = bytes((0, 0, 0, int(max(glyph, dot) * 255 + 0.5)))
+    return out
+
+
 def write(path, size, data):
     with open(path, "wb") as f:
         f.write(png_bytes(size, size, data))
@@ -168,6 +216,11 @@ def main():
     write(os.path.join(out, "tray-template.png"), 44, render_tray(44, (0, 0, 0)))
     write(os.path.join(out, "tray.png"), 64, render_tray(64, (255, 255, 255)))
     write(os.path.join(out, "tray-dark.png"), 64, render_tray(64, (40, 40, 48)))
+    # The tray icon while copies are not saved, and while the database cannot be opened.
+    write(os.path.join(out, "tray-disconnected.png"), 64, with_dot(render_app(64), 64, (255, 255, 0)))
+    write(os.path.join(out, "tray-no-db.png"), 64, with_dot(render_app(64), 64, (255, 0, 0)))
+    write(os.path.join(out, "tray-template-disconnected.png"), 44, template_with_dot(44, False))
+    write(os.path.join(out, "tray-template-no-db.png"), 44, template_with_dot(44, True))
     print("ok", sorted(os.listdir(out)))
 
 

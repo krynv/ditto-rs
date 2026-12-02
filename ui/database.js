@@ -1,5 +1,5 @@
 // The Database page of the options as far as the place of the history goes (Ditto: "Database Path" of
-// its General page), "Backup Database" and "Restore Database", and the rest of Ditto's Stats page.
+// its General page), "Backup Database" and "Restore Database", and Ditto's Stats page.
 // settings.js only calls in here; popup.js has the two commands in its menu.
 'use strict';
 
@@ -203,10 +203,53 @@
     return `${Math.floor(minutes / 1440)}.${Math.floor(minutes / 60) % 24}.${minutes % 60} (D.H.M)`;
   }
 
-  /** The trip odometer and what there is since the program was started. `stat` builds one figure. */
+  /**
+   * The history that "Remove All" has emptied while this window is open ({ database }). Ditto empties
+   * "Saved Copies" and "Saved Copy Data" then and gives the size of the file in KB until its options
+   * are opened again.
+   */
+  let removed = null;
+
+  /** Ditto's figures of what is saved, its "Remove All" beside them and the size of the history. */
+  function savedSection({ section, stat, redraw }, all, more) {
+    const emptied = !!removed && removed.database === more.database;
+    const grid = el('div', 'stats');
+    grid.append(
+      stat(t('Saved Copies'), emptied ? '' : String(more.saved.copies)),
+      stat(t('Saved Copy Data'), emptied ? '' : String(more.saved.copy_data)),
+      stat(t('Database Size'), emptied ? `${Math.floor(all.db_bytes / 1024)} KB` : D.formatBytes(all.db_bytes)),
+    );
+    const removeAll = el('button', 'btn danger', t('Remove All'));
+    removeAll.addEventListener('click', async () => {
+      const sure = await ask(t('This will remove all Copy Entries!\n\nContinue?'), [{ id: 'ok', label: t('OK'), primary: true }, { id: null, label: t('Cancel') }]);
+      if (sure !== 'ok') return;
+      removeAll.disabled = true;
+      const before = removed;
+      // Already now: the page is drawn again when the windows are told, which may be before the answer.
+      removed = { database: more.database };
+      try {
+        await invoke('remove_all');
+      } catch (e) {
+        removed = before;
+        toast(String(e), 'error');
+      }
+      redraw();
+    });
+    const buttons = el('div', 'buttons');
+    buttons.append(removeAll);
+    return section(null, grid, buttons);
+  }
+
+  /**
+   * Ditto's Stats page: the odometer, the trip odometer, what is saved and what there is since the
+   * program was started. `stat` builds one figure.
+   */
   async function statistics({ section, stat, redraw }) {
-    const more = await invoke('more_stats');
-    if (!more) return [];
+    const [all, more] = await Promise.all([invoke('stats'), invoke('more_stats')]);
+    const counted = el('div', 'stats');
+    counted.append(stat(t('Copies'), String(all.total_copies)), stat(t('Pastes'), String(all.total_pastes)));
+    const odometer = section(t('Odometer'), counted, el('p', 'hint', t('Counting since {since}.', { since: D.formatDate(all.since) })));
+    if (!more) return [odometer];
     const { trip } = more;
     const grid = el('div', 'stats');
     grid.append(stat(t('Copies'), String(trip.copies)), stat(t('Pastes'), String(trip.pastes)));
@@ -226,7 +269,12 @@
     const start = el('div', 'stats');
     start.append(stat(t('Clips Sent'), String(more.clips_sent)), stat(t('Clips Received'), String(more.clips_received)));
     const started = el('p', 'hint', `${t('Last Started')}: ${D.formatDate(more.last_started)}  -  ${span(Date.now() - more.last_started)}`);
-    return [section(t('Trip Odometer'), grid, since, buttons), section(t('Since Last Start'), start, started)];
+    return [
+      odometer,
+      section(t('Trip Odometer'), grid, since, buttons),
+      more.saved ? savedSection({ section, stat, redraw }, all, more) : null,
+      section(t('Since Last Start'), start, started),
+    ];
   }
 
   D.database = { backup, restore, inText, menuItems, location, beforeSave, move, adoptApplied, statistics, span, shownPath };

@@ -14,7 +14,7 @@ use std::time::Duration;
 use ditto_core::database::{self, BACKUP_EXTENSION, Found};
 use ditto_core::i18n::{Message, Translator, mark};
 use ditto_core::settings::Settings;
-use ditto_core::statistics::Trip;
+use ditto_core::statistics::{Saved, Trip};
 use ditto_core::store::Store;
 use ditto_core::{Error, now_ms};
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,8 @@ use crate::paths::Paths;
 use crate::popup;
 use crate::state::{EVENT_SETTINGS_CHANGED, emit_clips_changed, emit_groups_changed, state};
 
-/// Tells the windows that another history is open. What they know about clips is not about its.
+/// Tells the windows that another history is open, or that "Remove All" has emptied this one. What
+/// they know about clips and groups is not about any that are there.
 pub const EVENT_DATABASE_CHANGED: &str = "database-changed";
 /// How often a history that cannot be opened is tried again (Ditto: `TIMER_OPEN_DB`).
 const TRY_AGAIN: Duration = Duration::from_secs(15);
@@ -439,6 +440,9 @@ pub fn restore_from_tray(app: &AppHandle) {
 #[derive(Debug, Serialize)]
 pub struct MoreStats {
     trip: Trip,
+    saved: Saved,
+    /// Which history the figures are of (see [`number`]).
+    database: u64,
     /// When the program was started, in milliseconds since the Unix epoch, and since then:
     last_started: i64,
     clips_sent: u64,
@@ -447,15 +451,54 @@ pub struct MoreStats {
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn more_stats(app: AppHandle) -> CmdResult<MoreStats> {
-    let trip = state(&app).store().trip().map_err(|e| e.to_string())?;
+    let st = state(&app);
+    let (trip, saved, database) = {
+        let store = st.store();
+        (store.trip().map_err(|e| e.to_string())?, store.saved().map_err(|e| e.to_string())?, number(&app))
+    };
     let (clips_sent, clips_received) = crate::network::node(&app).map(|node| node.status()).map_or((0, 0), |s| (s.clips_sent, s.clips_received));
-    Ok(MoreStats { trip, last_started: app.state::<Database>().started, clips_sent, clips_received })
+    Ok(MoreStats { trip, saved, database, last_started: app.state::<Database>().started, clips_sent, clips_received })
 }
 
 /// Ditto: the "Reset" button of the trip odometer.
 #[tauri::command(rename_all = "snake_case")]
 pub fn reset_trip(app: AppHandle) -> CmdResult<()> {
     state(&app).store().reset_trip().map_err(|e| e.to_string())
+}
+
+/// Why "Remove All" is not done now, if it is not. The windows let go of every clip they show
+/// afterwards, the editor as well: what is in it would be lost.
+fn cannot_remove_all(waiting: bool, editing: bool) -> Option<&'static str> {
+    if waiting {
+        Some(NOT_OPEN)
+    } else if editing {
+        Some(EDITING)
+    } else {
+        None
+    }
+}
+
+/// Ditto's "Remove All" on its Stats page, once the options window has had the answer to Ditto's
+/// warning (`COptionsStats::OnRemoveAll`). The windows are told as they are of another history: no
+/// clip or group they know of is there any more. Async: a large history takes a moment.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn remove_all(app: AppHandle) -> CmdResult<()> {
+    let tr = crate::i18n::translator(&app);
+    let st = state(&app);
+    // No other history takes the place of this one meanwhile.
+    let db = app.state::<Database>();
+    let _moving = lock(&db.moving);
+    if let Some(why) = cannot_remove_all(is_waiting(&app), st.editing.load(Ordering::SeqCst)) {
+        return Err(tr.t(why).into());
+    }
+    st.store().remove_all().map_err(|e| e.translated(&tr))?;
+    log::info!("removed every clip and group");
+    // Their hot keys go with them.
+    crate::hotkeys::register_all(&app);
+    let _ = app.emit(EVENT_DATABASE_CHANGED, ());
+    emit_groups_changed(&app);
+    emit_clips_changed(&app);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -572,6 +615,15 @@ mod tests {
         std::fs::write(&paths.db, "dear reader").unwrap();
         assert!(lock(&open_at_start(&paths).1.problem).is_some());
         assert_eq!(std::fs::read_to_string(&paths.db).unwrap(), "dear reader");
+    }
+
+    #[test]
+    fn remove_all_waits_for_the_history_and_for_the_editor() {
+        let said = |waiting, editing| cannot_remove_all(waiting, editing).map(|why| Translator::new("en").t(why));
+        assert_eq!(said(false, false), None);
+        assert_eq!(said(true, false), Some("The database is not open."));
+        assert_eq!(said(false, true), Some("Close the editor first: what is in it is a clip of this database."));
+        assert_eq!(said(true, true), Some("The database is not open."));
     }
 
     #[test]

@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "balloon",
+  "description": "What the message beside the tray icon may do; its commands are defined in src/balloon.rs.",
+  "windows": ["balloon"],
+  "permissions": [
+    "core:default"
+  ]
+}

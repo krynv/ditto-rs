@@ -15,7 +15,7 @@ use ditto_core::i18n::Translator;
 use ditto_core::model::ClipSummary;
 use ditto_core::store::Store;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, WebviewUrl};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::popup;
@@ -193,7 +193,7 @@ fn open_window(app: &AppHandle) -> CmdResult<()> {
     // Larger at a larger interface size, but never larger than the screen (less its title bar).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(popup::screen_of).map(|(w, h)| (w, h - 40.0));
     let (layout, (width, height), (min_width, min_height)) = Layout::new(zoom, screen);
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("compare.html".into()))
+    let window = crate::web_view::window(app, WINDOW, WebviewUrl::App("compare.html".into()))
         .title(crate::i18n::translator(app).t("Ditto-RS Compare"))
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)

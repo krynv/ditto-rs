@@ -401,13 +401,6 @@
       "reason": "The Finnish file says \"shortcut icons\" (\"pikakuvakkeet\")."
     },
     {
-      "source": "Hotkey",
-      "languages": [
-        "fi"
-      ],
-      "reason": "Misspelt in the Finnish file (\"Pikänäppäin\" for \"Pikanäppäin\")."
-    },
-    {
       "source": "Edit Clip",
       "languages": [
         "fi"
@@ -570,7 +563,7 @@
       "reason": "The Tamil file took the lines for drawn ones (\"கோடுகள்\"). They are lines of text."
     },
     {
-      "source": "Connect To Clipboard",
+      "source": "Connect to Clipboard",
       "languages": [
         "ta"
       ],
@@ -1794,6 +1787,35 @@
         "zh-Hant"
       ],
       "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Show Startup Message",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "[Disconnected]",
+      "languages": [
+        "zh-Hant"
+      ],
+      "reason": "zh-Hant: Simplified Chinese."
+    },
+    {
+      "source": "Connect to Clipboard",
+      "languages": [
+        "da"
+      ],
+      "reason": "The Danish file says \"Activate Ditto\": another program's name and not what is done."
+    },
+    {
+      "source": "Disconnect from Clipboard",
+      "languages": [
+        "da",
+        "fa"
+      ],
+      "reason": "da: says \"Deactivate Ditto\": another program's name and not what is done. fa: says \"from the clipboard of Windows\", where Ditto-RS runs on macOS and Linux too."
     }
   ],
   "not_from": [
@@ -1829,6 +1851,17 @@
         "32805"
       ],
       "reason": "This file's item starts with a stray \"O\", the letter of a menu accelerator that lost its & mark."
+    },
+    {
+      "source": "Show Startup Message",
+      "languages": [
+        "de"
+      ],
+      "item": [
+        "Ditto_Right_Click_Menu",
+        "32959"
+      ],
+      "reason": "This file's item in the menu of the window says \"show the backup message\" (\"Backup-Nachricht anzeigen\"). Its item in the tray menu says \"Start-Nachricht anzeigen\"."
     }
   ],
   "same_as": [

@@ -20,7 +20,7 @@ use ditto_core::text::truncate_chars;
 use ditto_platform::{focus, input};
 use global_hotkey::hotkey::HotKey;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, WebviewUrl, WebviewWindow};
 
 use crate::hotkeys::{self, HotkeyAction};
 use crate::state::{EVENT_SETTINGS_CHANGED, emit_groups_changed, state};
@@ -496,7 +496,7 @@ fn open_list(app: &AppHandle) -> CmdResult<()> {
     // Larger at a larger interface size, but never larger than the screen (less its title bar).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(popup::screen_of).map(|(w, h)| (w, h - 40.0));
     let ((width, height), (min_width, min_height)) = popup::scaled_size(SIZE, MIN, zoom, screen);
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("global_hotkeys.html".into()))
+    let window = crate::web_view::window(app, WINDOW, WebviewUrl::App("global_hotkeys.html".into()))
         .title(tr.t("Global Hot Keys"))
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)

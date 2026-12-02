@@ -1,0 +1,38 @@
+/* A message beside the tray icon (balloon.js). The window is as wide as the message and as high as
+   it is: the program sizes it to what the page measures. */
+html, body { height: auto; overflow: hidden; }
+
+.balloon {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 360px;
+  padding: 12px 8px 12px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.balloon.opens { cursor: pointer; }
+.balloon-icon { flex: none; width: 32px; height: 32px; background: url("icon.png") center / contain no-repeat; }
+.balloon-text { flex: 1; min-width: 0; }
+.balloon-title { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.balloon-message { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.balloon-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.balloon-close:hover { background: var(--surface-2); color: var(--text); }
+.balloon-close svg.icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

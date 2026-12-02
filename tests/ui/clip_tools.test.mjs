@@ -461,7 +461,7 @@ test('the entries are in the menus Ditto has them in', async () => {
   const system = await p.menu('F9');
   const names = p.labels(system);
   const options = names.findIndex((l) => l[0] === 'Quick Options');
-  assert.deepEqual(names.slice(options + 1, options + 7), ['-', 'Delete Clip Data', '-', 'Delete All Non Used Clips', '-', 'Connect To Clipboard']);
+  assert.deepEqual(names.slice(options + 1, options + 7), ['-', 'Delete Clip Data', '-', 'Delete All Non Used Clips', '-', 'Import Ditto Database…']);
   const search = find(system, 'Search Options').items;
   const starred = search.findIndex((i) => i.text === 'Show Starred Clips');
   assert.deepEqual([search[starred - 1].text, search[starred].checked, search[starred + 1].item], ['Search Quick Paste', true, 'Separator']);

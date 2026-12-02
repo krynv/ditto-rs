@@ -18,7 +18,7 @@ use ditto_core::net::received::KEEP_FOR;
 use ditto_core::net::remote::{FORMAT, RemoteFiles};
 use ditto_platform::focus::{self, ForeignWindow};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Listener, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Listener, Manager, RunEvent, WebviewUrl, WindowEvent};
 
 use crate::network::{self, EVENT_NETWORK_MESSAGE, FetchError, Notice, Stage, Watch};
 use crate::paste::{self, PasteRequest};
@@ -489,7 +489,7 @@ fn show_window(app: &AppHandle, job: &Arc<Job>) {
     let screen = app.primary_monitor().ok().flatten().as_ref().map(popup::screen_of).map(|(w, h)| (w, h - 40.0));
     let ((width, height), (min_width, min_height)) = popup::scaled_size(SIZE, MIN, zoom, screen);
     // On top, as Ditto's is, but the keyboard stays where the user is typing.
-    let built = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("transfer.html".into()))
+    let built = crate::web_view::window(app, WINDOW, WebviewUrl::App("transfer.html".into()))
         .title("Ditto-RS")
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)

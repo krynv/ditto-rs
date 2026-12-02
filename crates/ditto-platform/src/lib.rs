@@ -18,6 +18,7 @@
 //! | `COleDataSource::DoDragDrop`        | [`drag`]                                          |
 //! | `IAccessible` / `GetGUIThreadInfo`  | [`caret::caret`]                                  |
 //! | `SetLayeredWindowAttributes`        | [`opacity::set`]                                  |
+//! | `SnapWindow` (`WM_MOVING`)          | [`snap::attach`] (Windows only)                   |
 //!
 //! [`ocr`] has no counterpart in Ditto: it reads the text in image clips so they can be searched.
 
@@ -38,6 +39,7 @@ pub mod netinfo;
 pub mod ocr;
 pub mod programs;
 pub mod opacity;
+pub mod snap;
 pub mod sound;
 pub mod window_title;
 

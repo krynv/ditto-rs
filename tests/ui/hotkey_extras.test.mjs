@@ -14,7 +14,7 @@ const tick = () => new Promise((done) => setImmediate(done));
 const GROUPS = [{ id: 7, name: 'Work', parent_id: null, clip_count: 2 }, { id: 8, name: 'Home', parent_id: null, clip_count: 0 }];
 
 /** The quick-paste window, open on five clips. `hotkeys` are those of clips and groups. */
-async function open({ hotkeys = [], keys = {}, mouse = {}, isMac = false, os = isMac ? 'macos' : 'windows', clips = [1, 2, 3, 4, 5].map((id) => clip(id)), found = [], ms = 350, answer = {}, ...more } = {}) {
+async function open({ hotkeys = [], keys = {}, mouse = {}, isMac = false, os = isMac ? 'macos' : 'windows', clips = [1, 2, 3, 4, 5].map((id) => clip(id)), found = [], ms = 350, answer = {}, tooltip = false, ...more } = {}) {
   const calls = [];
   const menus = [];
   const settings = {
@@ -35,7 +35,8 @@ async function open({ hotkeys = [], keys = {}, mouse = {}, isMac = false, os = i
     set_group_properties: () => [],
     ...answer,
   };
-  const page = makePage(['shortcuts.js', 'hotkey_extras.js', 'editor.js', 'editor-tabs.js', 'viewer.js', 'clip-formats.js', 'popup.js'], {
+  // With the tooltips of the rows, which say a clip's hot key (clip_tooltip.js), if asked for.
+  const page = makePage(['shortcuts.js', 'hotkey_extras.js', 'editor.js', 'editor-tabs.js', 'viewer.js', 'clip-formats.js', ...(tooltip ? ['clip_tooltip.js'] : []), 'popup.js'], {
     isMac,
     html: 'index.html',
     invoke: async (command, args) => { calls.push([command, args]); return program[command] ? program[command](args) : null; },
@@ -49,6 +50,8 @@ async function open({ hotkeys = [], keys = {}, mouse = {}, isMac = false, os = i
     ...page, calls, menus, settings, program,
     search: el('search'),
     row: (index) => page.document.body.querySelectorAll('.clip')[index],
+    /** What a row's tooltip says under its text, as screen readers have it. */
+    said: (index) => { const id = p.row(index).getAttribute('aria-describedby'); return id ? page.document.getElementById(id).textContent : null; },
     selected: () => page.document.body.querySelectorAll('.clip.selected').map((r) => Number(r.dataset.index)),
     cursor: () => Number(page.document.body.querySelector('.clip.cursor').dataset.index),
     names: () => calls.map(([c]) => c).filter((c) => !['app_info', 'list_groups', 'clip_details', 'context_menu_opening', 'window_hotkeys'].includes(c)),
@@ -452,16 +455,16 @@ test('whether a hot key works everywhere is not changed when it could not be ask
 test('the list and the Info tab say which hot keys work everywhere', async () => {
   // A group may have the number of a clip.
   const hotkeys = [key('clip', 1, 'Ctrl+F9'), key('clip', 2, 'F8'), key('group', 2, 'F7', true)];
-  const p = await open({ hotkeys, clips: [clip(1, { hotkey: 'Ctrl+F9' }), clip(2, { hotkey: 'F8' }), clip(3)] });
-  assert.match(p.row(0).title, /Hotkey: Ctrl\+F9$/);
+  const p = await open({ tooltip: true, hotkeys, clips: [clip(1, { hotkey: 'Ctrl+F9' }), clip(2, { hotkey: 'F8' }), clip(3)] });
+  assert.match(p.said(0), /, Ctrl\+F9$/);
   // The rows are drawn again when it has changed.
   hotkeys[0] = { ...hotkeys[0], global: true };
   await p.tell('clips-changed');
   await p.pass(40);
-  assert.match(p.row(0).title, /Hotkey: Ctrl\+F9 - Global Shortcut Key/);
-  assert.match(p.row(1).title, /Hotkey: F8/);
-  assert.doesNotMatch(p.row(1).title, /Global/);
-  assert.doesNotMatch(p.row(2).title, /Hotkey/);
+  assert.match(p.said(0), /, Ctrl\+F9 - Global Shortcut Key$/);
+  assert.match(p.said(1), /, F8$/);
+  assert.doesNotMatch(p.said(1), /Global/);
+  assert.doesNotMatch(p.said(2), /F8|F9/);
   await p.press('F3');
   await tick();
   p.document.getElementById('preview-tabs').querySelectorAll('button').find((b) => b.textContent === 'Info').click();
@@ -528,9 +531,9 @@ test('the properties of a group that a search has found, by its menu and by Alt+
 
 test('a group that was found shows its hot key, and Remove Hot Key takes both from it', async () => {
   const hotkeys = [key('group', 8, 'Ctrl+F9', true), key('move_to_group', 7, 'F8')];
-  const p = await open({ hotkeys, keys: { remove_hot_key: ['Alt+F9'] }, clips: [], found: GROUPS });
+  const p = await open({ tooltip: true, hotkeys, keys: { remove_hot_key: ['Alt+F9'] }, clips: [], found: GROUPS });
   const icons = (index) => p.row(index).querySelectorAll('svg').length;
-  assert.deepEqual([p.row(0).title, p.row(1).title], ['', 'Hotkey: Ctrl+F9 - Global Shortcut Key']);
+  assert.deepEqual([p.said(0), p.said(1)], ['Database ID: 7', 'Database ID: 8, Ctrl+F9 - Global Shortcut Key']);
   assert.deepEqual([icons(0), icons(1)], [2, 2], 'one that only moves counts as well');
   await p.right(1);
   p.menus.at(-1).find((i) => i.text === 'Remove Hot Key').action();
@@ -544,7 +547,7 @@ test('a group that was found shows its hot key, and Remove Hot Key takes both fr
   hotkeys.splice(0, 2, key('clip', 8, 'Ctrl+F9', true));
   await p.tell('groups-changed');
   await p.pass(40);
-  assert.deepEqual([icons(0), icons(1), p.row(1).title], [1, 1, '']);
+  assert.deepEqual([icons(0), icons(1), p.said(1)], [1, 1, 'Database ID: 8']);
   p.clear();
   await p.press('F9', 'alt');
   assert.deepEqual(p.names(), []);

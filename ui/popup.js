@@ -70,6 +70,10 @@
 
   // What clip_tools.js does for this window, once it is there.
   let tools = null;
+  // The tooltips of the rows (clip_tooltip.js) and what the program is told of the group that is open
+  // here (last_ten.js), once they are there.
+  let tooltip = null;
+  let lastTen = null;
 
   // Translated where they are shown: t(MODE_LABELS[mode]).
   const MODE_LABELS = { wildcard: mark('Wildcard'), contains: mark('Contains'), regex: mark('Regex') };
@@ -169,7 +173,6 @@
       const badges = el('div', 'badges');
       if (X && X.groupHasKey(clip.group.id)) badges.append(icon('keyboard'));
       badges.append(el('span', 'count', String(clip.group.clip_count)), icon('folder'));
-      if (X && X.shownKeyOfGroup(clip.group.id)) row.title = `${t('Hotkey')}: ${X.shownKeyOfGroup(clip.group.id)}`;
       row.append(el('span', 'num', S.settings.show_quick_paste_numbers && index < 10 ? String((index + 1) % 10) : ''), body, badges);
       row.setAttribute('aria-label', `${t('Group')}: ${clip.group.name}`);
       return row;
@@ -231,16 +234,6 @@
     if (clip.never_auto_delete) badges.append(icon('lock'));
     if ((!inGroup() || S.starred) && clip.group_id != null) badges.append(icon('folder'));
     if (badges.childNodes.length) row.append(badges);
-
-    const parts = [];
-    if (clip.source_app) parts.push(t('Copied in {app}', { app: clip.source_app }));
-    parts.push(D.timeAgo(clip.created_at));
-    if (pasted) parts.push(`${t('Last used')}: ${D.timeAgo(clip.last_used_at)}`);
-    parts.push(D.formatBytes(clip.size_bytes));
-    if (clip.group_id != null && groupName(clip.group_id)) parts.push(`${t('Group')}: ${groupName(clip.group_id)}`);
-    if (clip.hotkey) parts.push(`${t('Hotkey')}: ${shownHotkey(clip)}`);
-    if (clip.quick_paste_text) parts.push(`${t('Quick Paste Text')}: ${clip.quick_paste_text}`);
-    row.title = parts.join(' - ');
     return row;
   }
 
@@ -261,6 +254,7 @@
       words.textContent = fromFound(words.textContent, search);
       D.viewer.markHits(words, search);
     }
+    if (tooltip) tooltip.describe(row, clip, index);
     return row;
   }
 
@@ -385,6 +379,7 @@
     S.cursor = cursor;
     S.anchor = cursor;
     renderList();
+    if (lastTen) lastTen.tell();
     if (resetCursor) listEl.scrollTop = 0;
     scrollToCursor();
     if (S.preview.open) refreshPreview();
@@ -611,7 +606,7 @@
     status.textContent = '';
     if (S.capturePaused) {
       status.append(el('span', 'paused', t('● Not saving copies')));
-      status.title = t('Copies are not being saved. Turn "Connect To Clipboard" back on in the menu.');
+      status.title = t('Copies are not being saved. Choose "Connect to Clipboard" in the menu.');
     } else if (S.targetApp) {
       status.append(el('span', null, `→ ${S.targetApp}`));
       status.title = t('Pastes into {app}', { app: S.targetApp });
@@ -1074,23 +1069,31 @@
         ],
       },
       '-',
+      // From here on in the order of Ditto's menu, with "Import Ditto Database…" beside "Import Clip(s)".
+      ...(st.shell ? [{ label: t('Show Startup Message'), checked: !!st.shell.show_startup_message, action: toggleStartupMessage }] : []),
       ...(X ? [{ label: t('Global Hot Keys'), shortcut: keys('global_hotkeys'), action: () => invoke('global_hotkeys_show') }] : []),
-      ...(tools ? [...tools.systemItems(), '-'] : X ? ['-'] : []),
+      ...(tools ? [...tools.systemItems(), '-'] : X || st.shell ? ['-'] : []),
       ...(D.database ? [...D.database.menuItems(), '-'] : []),
+      { label: t('Import Ditto Database…'), shortcut: keys('import_ditto_database'), action: importDitto },
+      ...(D.importExport ? [D.importExport.importItem(keys)] : []),
+      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => newClip().catch(() => {}) },
+      '-',
+      { label: t('Help'), action: () => call('open_help').catch(() => {}) },
+      '-',
+      // Named after what it does, as in Ditto.
       {
-        label: t('Connect To Clipboard'),
+        label: S.capturePaused ? t('Connect to Clipboard') : t('Disconnect from Clipboard'),
         shortcut: keys('toggle_clipboard_connection'),
-        checked: !S.capturePaused,
         action: toggleCapture,
       },
       { label: t('Save Current Clipboard'), shortcut: keys('save_current_clipboard'), action: saveCurrentClipboard },
-      ...(D.importExport ? [D.importExport.importItem(keys)] : []),
-      { label: t('New Clip'), shortcut: keys('new_clip'), action: () => newClip().catch(() => {}) },
-      { label: t('Import Ditto Database…'), shortcut: keys('import_ditto_database'), action: importDitto },
       '-',
       { label: t('Exit'), shortcut: keys('exit'), action: () => invoke('quit') },
     ];
   }
+
+  /** "Show Startup Message" (Ditto: `OnFirstShowstartupmessage`). */
+  const toggleStartupMessage = () => saveSettings({ shell: { ...S.settings.shell, show_startup_message: !S.settings.shell.show_startup_message } });
 
   const setMode = (mode) => saveSettings({ search_mode: mode }).then(() => { updateModeButton(); reload({ resetCursor: true }); });
   const toggleScope = (name) => saveSettings({ search_scopes: { ...S.settings.search_scopes, [name]: !S.settings.search_scopes[name] } }).then(() => reload({ resetCursor: true }));
@@ -1913,6 +1916,18 @@
       await shown;
       propertiesDialog(e.payload).catch(() => {});
     });
+    // The tray's "New Clip", and a clip the command line asks to edit (app/src/shell.rs).
+    listen('edit-clips', async (e) => {
+      await shown;
+      const { clips = [], new_clip: fresh } = e.payload || {};
+      const open = fresh ? [{}] : [];
+      for (const { id, name } of clips) {
+        // One that cannot be edited is said, and left out.
+        const content = await call('clip_to_edit', { id }).catch(() => null);
+        if (content) open.push({ id, name, text: content.text, html: content.html });
+      }
+      if (open.length) D.editorTabs.edit(editorHost, open);
+    });
     listen('popup-hotkey-again', () => moveCursor(S.cursor + 1));
     // The hotkey's modifiers, held since it opened the window, were let go of: what it moved to is pasted.
     listen('popup-keys-released', () => { if (dialogLayer.hidden) paste(); });
@@ -2054,6 +2069,8 @@
         titleWithKeys: (id, text, more) => K.titleWithKeys(S.settings, S.commands.get(id), text, { more }),
       });
     }
+    if (D.clipTooltip) tooltip = D.clipTooltip.attach({ S, listEl, X, shownHotkey, rowIndexOf: rowIndexFromEvent });
+    if (D.lastTen) lastTen = D.lastTen.attach({ S, X });
     await loadGroups();
     updateHeader();
     updateModeButton();

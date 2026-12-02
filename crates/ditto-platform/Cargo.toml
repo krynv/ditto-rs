@@ -23,6 +23,8 @@ rustix.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", features = ["NSPasteboard", "NSRunningApplication", "NSWorkspace", "libc"] }
 objc2 = "0.6"
+# The local time of a moment (datetime.rs).
+libc = "0.2"
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDate", "NSDateFormatter", "NSDictionary", "NSError", "NSProcessInfo", "NSString"] }
 # Text recognition (ocr.rs). Only the classes used, to keep the build small.
 objc2-vision = { version = "0.3", default-features = false, features = [
@@ -42,7 +44,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_Threading",
+    "Win32_System_Time",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 # WinRT text recognition (ocr.rs), OLE for dragging (drag) and the text caret (caret.rs); the same version Tauri uses.

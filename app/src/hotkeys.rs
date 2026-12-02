@@ -30,7 +30,7 @@ use crate::state::{EVENT_HOTKEYS_CHANGED, state};
 pub enum HotkeyAction {
     ShowPopup,
     TextOnlyPaste,
-    /// 0-based position in the main list.
+    /// 0-based position in the main list, or in the group that the window has open (last_ten.rs).
     PastePosition(usize),
     PasteClip(i64),
     /// The Copy, Paste or Cut hot key of a copy buffer (0-based).
@@ -394,14 +394,18 @@ fn on_hotkey(app: &AppHandle, id: u32) {
             crate::hotkey_extras::call_off(app);
             let st = state(app);
             let settings = st.settings();
-            let id = st.store().clip_at(ListScope::Main, settings.show_grouped_in_main, position).ok().flatten();
+            // The group open in the window, if its clips are to be taken (last_ten.rs): a paste
+            // from it moves the clip in that group's order.
+            let group = crate::last_ten::group(app, &settings);
+            let scope = group.map_or(ListScope::Main, ListScope::Group);
+            let id = st.store().clip_at(scope, settings.show_grouped_in_main, position).ok().flatten();
             if let Some(id) = id {
-                run_paste(app, id, Some(settings.position_hotkeys_send_paste), !settings.position_hotkeys_move_to_top);
+                run_paste(app, id, Some(settings.position_hotkeys_send_paste), !settings.position_hotkeys_move_to_top, group.is_some());
             }
         }
         HotkeyAction::PasteClip(id) => {
             crate::hotkey_extras::call_off(app);
-            run_paste(app, id, Some(true), false);
+            run_paste(app, id, Some(true), false, false);
         }
         HotkeyAction::CopyBuffer(buffer, action) => crate::copy_buffers::on_hotkey(app, buffer, action),
         HotkeyAction::SaveClipboard | HotkeyAction::CopyAndSaveClipboard | HotkeyAction::OpenGroup(_) | HotkeyAction::SaveToGroup(_) => {
@@ -410,8 +414,8 @@ fn on_hotkey(app: &AppHandle, id: u32) {
     }
 }
 
-fn run_paste(app: &AppHandle, id: i64, send_paste: Option<bool>, keep_order: bool) {
-    let req = PasteRequest { ids: vec![id], send_paste, keep_order, ..Default::default() };
+fn run_paste(app: &AppHandle, id: i64, send_paste: Option<bool>, keep_order: bool, from_group: bool) {
+    let req = PasteRequest { ids: vec![id], send_paste, keep_order, from_group, ..Default::default() };
     if let Err(e) = paste::paste(app, req) {
         log::warn!("hotkey paste failed: {e}");
     }

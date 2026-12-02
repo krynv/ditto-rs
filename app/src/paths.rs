@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use ditto_core::database;
+use ditto_core::settings::Settings;
 use ditto_core::store::Store;
 
 const OWN_DB: &str = "history.db";
@@ -57,5 +58,23 @@ impl Paths {
 
     pub fn backups_dir(&self) -> PathBuf {
         self.data_dir.join("backups")
+    }
+
+    /// The settings a new user of this copy begins with and "Reset to Defaults" leads back to.
+    pub fn fresh_settings(&self) -> Settings {
+        if self.portable { Settings::fresh_portable() } else { Settings::fresh() }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_portable_copy_begins_with_fewer_clips() {
+        let dir = tempfile::tempdir().unwrap();
+        let installed = Paths::in_dir(dir.path().join("installed"), false).fresh_settings();
+        let portable = Paths::in_dir(dir.path().join("Ditto-RS Data"), true).fresh_settings();
+        assert_eq!((installed, portable), (Settings::fresh(), Settings::fresh_portable()));
     }
 }

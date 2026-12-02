@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ditto-RS</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="balloon.css">
+</head>
+<body>
+  <main id="balloon" class="balloon" role="status">
+    <span class="balloon-icon" aria-hidden="true"></span>
+    <div class="balloon-text">
+      <p class="balloon-title" translate="no">Ditto-RS</p>
+      <p id="balloon-message" class="balloon-message"></p>
+    </div>
+    <button id="balloon-close" class="balloon-close" aria-label="Close" data-i18n-aria-label><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+  </main>
+  <script src="common.js"></script>
+  <script src="i18n.js"></script>
+  <script src="balloon.js"></script>
+</body>
+</html>

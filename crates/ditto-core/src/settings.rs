@@ -54,10 +54,11 @@ pub struct Settings {
     // ---- General -------------------------------------------------------------------
     /// "Start Ditto on System Startup".
     pub start_on_login: bool,
-    /// "Maximum Number of Saved Copies" checkbox. Ditto enables it only for the portable
-    /// build; we enable it everywhere so the history cannot grow without bound.
+    /// "Maximum Number of Saved Copies" checkbox, ticked from the start. `GetCheckForMaxEntries` says
+    /// off (on in the portable build), but Ditto's first run ticks it for every new user
+    /// (`CGetSetOptions::LoadSettings`: no database yet and no copy counted).
     pub limit_entries: bool,
-    /// Ditto default: 500.
+    /// Ditto default: 500, and 100 in a portable copy (`GetMaxEntries`, [`Settings::fresh_portable`]).
     pub max_entries: u32,
     /// "Paste Entries Expire after N Days" (off by default, 5 days).
     pub expire_entries: bool,
@@ -97,6 +98,8 @@ pub struct Settings {
     /// Move a clip to the top when one of those hotkeys pastes it (Ditto `MoveClipsOnGlobal10` =
     /// FALSE: they are for the last items copied, so what they paste stays where it is).
     pub position_hotkeys_move_to_top: bool,
+    /// "Use currently selected group in Ditto's UI for last ten copies".
+    pub last_ten: crate::last_ten::LastTenSettings,
     /// Move a clip to the top when it is pasted (Ditto `UpdateTimeOnPaste` = TRUE).
     pub move_to_top_on_paste: bool,
     /// The activation hotkey pressed again, with its modifiers still held, moves the selection
@@ -179,6 +182,8 @@ pub struct Settings {
     pub window: crate::window_look::WindowSettings,
     /// What Ditto has in its "Advanced" dialog and nowhere else.
     pub advanced: crate::advanced::AdvancedSettings,
+    /// Connect To Clipboard as it was last, and the message at start-up.
+    pub shell: crate::shell::ShellSettings,
 }
 
 impl Default for Settings {
@@ -204,6 +209,7 @@ impl Default for Settings {
             position_hotkeys: vec![String::new(); 10],
             position_hotkeys_send_paste: true,
             position_hotkeys_move_to_top: false,
+            last_ten: Default::default(),
             move_to_top_on_paste: true,
             hotkey_again_moves_selection: true,
             popup_position: PopupPosition::AtCursor,
@@ -244,6 +250,7 @@ impl Default for Settings {
             viewer: Default::default(),
             window: Default::default(),
             advanced: Default::default(),
+            shell: Default::default(),
         }
     }
 }
@@ -277,6 +284,13 @@ impl Settings {
         let mut settings = Settings::default();
         settings.window.at_caret = cfg!(any(target_os = "windows", target_os = "macos"));
         settings
+    }
+
+    /// [`Settings::fresh`] for a portable copy (a file named `portable` beside the program): it keeps
+    /// 100 clips, as Ditto's portable build does. That build also starts without receiving clips
+    /// from friends (`GetDisableRecieve`), as every copy of Ditto-RS does.
+    pub fn fresh_portable() -> Settings {
+        Settings { max_entries: 100, ..Settings::fresh() }
     }
 
     /// Save atomically (write a temp file, then rename over the old one).
@@ -313,6 +327,7 @@ impl Settings {
         self.viewer.normalize();
         self.window.normalize();
         self.advanced.normalize();
+        self.shell.normalize();
     }
 
     /// Whether a copy made in `app` should be saved (Ditto `CopyAppInclude`/`CopyAppExclude`).
@@ -381,6 +396,18 @@ mod tests {
         let mut s = Settings { window_width: 2400, window_height: 3000, ui_zoom: 300, ..Default::default() };
         s.normalize();
         assert_eq!((s.window_width, s.window_height), (2400, 3000));
+    }
+
+    #[test]
+    fn a_new_user_keeps_as_many_clips_as_in_ditto() {
+        // Ditto's first run ticks "Maximum Number of Saved Copies", with 500 in its box.
+        let fresh = Settings::fresh();
+        assert_eq!((fresh.limit_entries, fresh.max_entries), (true, 500));
+        // Its portable build has 100 there.
+        let portable = Settings::fresh_portable();
+        assert_eq!((portable.limit_entries, portable.max_entries), (true, 100));
+        assert!(!portable.network.receive, "and receives no clips until that is switched on");
+        assert_eq!(Settings { max_entries: 500, ..portable }, fresh, "nothing else differs");
     }
 
     #[test]

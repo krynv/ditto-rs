@@ -122,6 +122,23 @@
   --ft-edge: var(--ft-border-not-connected);
   --ft-ink: var(--ft-caption-right-not-connected-ink);
 }
+/* Not connected without a theme file: as Ditto's window shows it without one. Light, the part of the
+   caption with the buttons is yellow (its CaptionRightNotConnected); dark, which is its DarkerDitto,
+   the border is red (BorderNotConnected). */
+:root:not([data-file-theme])[data-not-connected] .titlebar { background: linear-gradient(to left, #ffff00 var(--ft-buttons, 68px), var(--surface) 0); }
+:root:not([data-file-theme])[data-not-connected][dir="rtl"] .titlebar { background: linear-gradient(to right, #ffff00 var(--ft-buttons, 68px), var(--surface) 0); }
+:root:not([data-file-theme])[data-not-connected][data-caption="left"] .titlebar, :root:not([data-file-theme])[data-not-connected][data-caption="right"] .titlebar {
+  background: linear-gradient(to bottom, #ffff00 var(--ft-buttons, 68px), var(--surface) 0);
+}
+:root:not([data-file-theme])[data-not-connected] .titlebar .icon-button:not([aria-pressed="true"]) { color: #454545; }
+:root:not([data-file-theme])[data-not-connected][data-theme="dark"] .titlebar { background: var(--surface); }
+:root:not([data-file-theme])[data-not-connected][data-theme="dark"] .titlebar .icon-button:not([aria-pressed="true"]) { color: var(--muted); }
+:root:not([data-file-theme])[data-not-connected][data-theme="dark"] .popup { border-color: #ff0000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-file-theme])[data-not-connected][data-theme="system"] .titlebar { background: var(--surface); }
+  :root:not([data-file-theme])[data-not-connected][data-theme="system"] .titlebar .icon-button:not([aria-pressed="true"]) { color: var(--muted); }
+  :root:not([data-file-theme])[data-not-connected][data-theme="system"] .popup { border-color: #ff0000; }
+}
 :root[data-file-theme] body { background: var(--ft-main-window-bg); }
 :root[data-file-theme] .popup { --border: var(--ft-edge); background: var(--ft-main-window-bg); }
 :root[data-file-theme]:not([data-caption]) .empty, :root[data-file-theme]:not([data-caption]) .preview { inset: var(--caption) 0 40px 0; }

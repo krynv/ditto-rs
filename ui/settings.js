@@ -279,7 +279,8 @@
     imageText.append(imageTextStatus());
     return [
       header(t('General'), t('What Ditto-RS saves and for how long.')),
-      section(null, languagePicker(), check('start_on_login', t('Start Ditto-RS when you log in')), ...advanced(() => [check('advanced.show_tray_icon', t('Display Icon in System Tray'))])),
+      // "Show startup tooltip message" is the Advanced option of Ditto's that the menus call "Show Startup Message".
+      section(null, languagePicker(), check('start_on_login', t('Start Ditto-RS when you log in')), ...advanced(() => [check('advanced.show_tray_icon', t('Display Icon in System Tray'))]), ...(draft.shell ? [check('shell.show_startup_message', t('Show startup tooltip message'))] : [])),
       section(
         t('History'),
         checkNumber('limit_entries', t('Maximum number of saved copies'), 'max_entries', { min: 1, max: 1000000 }),
@@ -335,6 +336,7 @@
         grid,
         check('position_hotkeys_send_paste', t('Paste right away (otherwise only put the clip on the clipboard)')),
         check('position_hotkeys_move_to_top', t('Move clips to the top of the list on paste')),
+        ...(draft.last_ten ? [check('last_ten.use_ui_group', t("Use currently selected group in Ditto's UI for last ten copies"))] : []),
       ),
       // Ditto's "Quick Paste Keyboard" page, and what the keys do (shortcuts-options.js).
       ...D.shortcutOptions.sections({ saved, draft, changed, section, number }),
@@ -364,6 +366,7 @@
         interfaceSize(),
         number('font_size', t('Clip text size'), { min: 9, max: 24, suffix: 'px' }),
         number('lines_per_clip', t('Lines per clip'), { min: 1, max: 5 }),
+        ...advanced(() => (D.clipTooltip ? D.clipTooltip.options({ draft, number }) : [])),
         look ? look.position(page) : select('popup_position', t('Open the window'), [['at_cursor', t('At the mouse cursor')], ['at_previous_position', t('Where it was last')], ['center_of_screen', t('In the middle of the screen')]]),
         check('show_quick_paste_numbers', t('Show numbers for the first ten clips')),
         check('show_pasted_indicator', t('Show indicator a clip has been pasted')),
@@ -413,22 +416,9 @@
   }
 
   async function pageDatabase() {
-    const stats = await invoke('stats');
-    const grid = el('div', 'stats');
-    grid.append(
-      stat(t('Clips'), String(stats.clips)),
-      stat(t('Groups'), String(stats.groups)),
-      stat(t('Clip data'), D.formatBytes(stats.data_bytes)),
-      stat(t('Database file'), D.formatBytes(stats.db_bytes)),
-      stat(t('Copies saved'), String(stats.total_copies)),
-      stat(t('Pastes'), String(stats.total_pastes)),
-    );
-    const since = el('p', 'hint', stats.oldest_clip
-      ? t('Counting since {since} - oldest clip from {oldest}.', { since: D.formatDate(stats.since), oldest: D.formatDate(stats.oldest_clip) })
-      : t('Counting since {since}.', { since: D.formatDate(stats.since) }));
-
     const where = D.database.location({ draft, saved, info, changed, moved: afterMove });
-    const more = await D.database.statistics({ section, stat, redraw: render });
+    // Ditto's Stats page, "Remove All" with it (database.js).
+    const statistics = await D.database.statistics({ section, stat, redraw: render });
 
     const buttons = el('div', 'buttons');
     const run = (b, fn) => async () => {
@@ -441,10 +431,9 @@
         b.disabled = false;
       }
     };
-    const button = (label, fn, { cls, confirm } = {}) => {
-      const b = el('button', `btn${cls ? ` ${cls}` : ''}`, label);
-      if (confirm) confirmClick(b, run(b, fn));
-      else b.addEventListener('click', run(b, fn));
+    const button = (label, fn) => {
+      const b = el('button', 'btn', label);
+      b.addEventListener('click', run(b, fn));
       buttons.append(b);
     };
     button(t('Compact Database'), async () => {
@@ -461,18 +450,13 @@
         render();
       }
     });
-    button(t('Clear History'), async () => {
-      const n = await invoke('clear_history');
-      toast(t('Deleted {count} clip(s); sticky, grouped, hot-keyed and protected clips were kept', { count: n }));
-      render();
-    }, { cls: 'danger', confirm: true });
 
     const portable = info.portable ? el('span', 'badge', t('Portable mode')) : null;
     return [
       header(t('Database'), t('Your clips are stored locally in a SQLite database.')),
-      section(t('Statistics'), grid, since),
-      ...more,
+      ...statistics,
       section(t('Location'), ...where, portable, el('p', 'hint', t('Data folder: {path}', { path: info.data_dir })), buttons),
+      ...advanced(() => (D.clipOrder ? [D.clipOrder.section(section)] : [])),
       section(null, el('p', 'hint', t('Moving from Ditto on Windows? “Import Ditto Database…” reads Ditto.db (usually in %APPDATA%\\Ditto) and brings over clips, groups, sticky clips, quick paste text and hot keys.'))),
     ];
   }

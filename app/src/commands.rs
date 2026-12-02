@@ -436,6 +436,7 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> CmdResult<SaveSettin
     let old_language = st.settings().language;
     let old_copy_paste = st.settings().copy_paste;
     let settings = Settings { viewer: settings.viewer.clone().saved_by_options(&st.settings().viewer), ..settings };
+    let settings = Settings { shell: settings.shell.clone().saved_by_options(&st.settings().shell), ..settings };
     let mut saved = st.set_settings(settings).map_err(err)?;
     if saved.language != old_language {
         // The windows follow through the settings-changed event; the tray menu and the title of
@@ -488,19 +489,47 @@ pub fn set_ui_zoom(app: AppHandle, percent: u32) -> CmdResult<Settings> {
 pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
     let launcher = app.autolaunch();
     let current = launcher.is_enabled().unwrap_or(false);
-    if enabled && !current {
-        launcher.enable().map_err(err)?;
-    } else if !enabled && current {
-        launcher.disable().map_err(err)?;
+    match autostart_change(enabled, current, state(app).paths.portable) {
+        Some(true) => launcher.enable().map_err(err)?,
+        Some(false) => launcher.disable().map_err(err)?,
+        None => {}
     }
     Ok(())
+}
+
+/// What becomes of the system's entry that starts Ditto-RS at login: it is written (`Some(true)`),
+/// removed (`Some(false)`) or left. One of the same name may be another copy's, so a portable copy
+/// writes its own place each time, as Ditto does with "OK" (`SetRunOnStartUp`).
+fn autostart_change(wanted: bool, there: bool, portable: bool) -> Option<bool> {
+    match (wanted, there) {
+        (true, false) => Some(true),
+        (true, true) => portable.then_some(true),
+        (false, true) => Some(false),
+        (false, false) => None,
+    }
+}
+
+/// At start the system is made to do what the options say. A portable copy only reads whether the
+/// system starts one, as Ditto reads it for its options (`GetRunOnStartUp`), and writes nothing
+/// before its options are saved: the entry may be that of a copy installed on this computer.
+pub fn autostart_at_start(app: &AppHandle) {
+    let st = state(app);
+    if st.paths.portable {
+        let there = app.autolaunch().is_enabled().unwrap_or(false);
+        if there != st.settings().start_on_login {
+            st.update_settings(|s| s.start_on_login = there);
+        }
+    } else if let Err(e) = apply_autostart(app, st.settings().start_on_login) {
+        log::warn!("start on login: {e}");
+    }
 }
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn reset_settings(app: AppHandle) -> CmdResult<SaveSettingsResult> {
     // The scripts are the user's own work, not an option: a reset leaves them alone.
     let scripts = state(&app).settings().scripts;
-    save_settings(app, Settings { scripts, ..Settings::fresh() })
+    let fresh = state(&app).paths.fresh_settings();
+    save_settings(app, Settings { scripts, ..fresh })
 }
 
 // ---- app / database -----------------------------------------------------------------
@@ -705,4 +734,21 @@ pub fn request_paste_permission() -> bool {
 #[tauri::command(rename_all = "snake_case")]
 pub fn quit(app: AppHandle) {
     app.exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::autostart_change;
+
+    #[test]
+    fn a_portable_copy_puts_its_own_place_in_the_entry() {
+        for portable in [false, true] {
+            assert_eq!(autostart_change(true, false, portable), Some(true));
+            assert_eq!(autostart_change(false, true, portable), Some(false));
+            assert_eq!(autostart_change(false, false, portable), None);
+        }
+        // An entry that is there may be that of an installed copy: only a portable one takes it over.
+        assert_eq!(autostart_change(true, true, false), None);
+        assert_eq!(autostart_change(true, true, true), Some(true));
+    }
 }

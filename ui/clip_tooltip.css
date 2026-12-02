@@ -1,0 +1,27 @@
+/* The tooltip of a clip in the list (clip_tooltip.js): where the pointer is, inside the window. Its
+   lines wrap at 500 pixels, as Ditto has the list's tooltip do (TTM_SETMAXTIPWIDTH). When the window
+   is too low for all of it, the text gives way and what is written under it stays. */
+.clip-tooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  max-width: min(500px, calc(100vw - 4px));
+  max-height: calc(100vh - 4px);
+  overflow: hidden;
+  padding: 3px 7px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(15, 17, 26, 0.16);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.clip-tooltip .tip-text { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.clip-tooltip .tip-facts { flex: none; }

@@ -182,6 +182,8 @@
       goTo,
       /** Somebody went somewhere else, and that is where the window stays. */
       stay() { before = null; },
+      /** Where the window goes back to when it is opened next, if a group's hot key took it elsewhere. */
+      returnsTo: () => before,
       isGlobal: (clip) => stored.some((h) => h.of === 'clip' && h.id === clip.id && h.global),
       shownKey,
       /** The hot key that opens a group. */

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use ditto_core::settings::{PopupPosition, Settings};
 use ditto_platform::focus;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, WebviewUrl, WebviewWindow,
     Window, WindowEvent,
 };
 
@@ -90,7 +90,7 @@ pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     // Sized again for the screen it opens on, each time it is shown (`position`).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(screen_of);
     let (size, min) = scaled_size(popup_base(&s), POPUP_MIN, zoom, screen);
-    let window = WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("index.html".into()))
+    let window = crate::web_view::window(app, POPUP, WebviewUrl::App("index.html".into()))
         .title("Ditto-RS")
         .inner_size(size.0, size.1)
         .min_inner_size(min.0, min.1)
@@ -104,6 +104,7 @@ pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()?;
     apply_zoom(&window, zoom);
     window_look::apply(&window, &s);
+    crate::snapping::attach(&window);
     Ok(window)
 }
 
@@ -323,6 +324,13 @@ pub fn show_for_hotkey(app: &AppHandle) {
     open(app, false);
 }
 
+/// Ditto's `/open` (`CMainFrame::OnOpenCloseWindow`): the window opens as the activation hotkey opens
+/// it, but one that is open is not closed.
+pub fn open_as_by_hotkey(app: &AppHandle) {
+    watch_held_keys(app);
+    open(app, true);
+}
+
 /// Show the quick-paste window (tray).
 pub fn show(app: &AppHandle) {
     state(app).held_keys.end();
@@ -514,7 +522,7 @@ pub fn open_settings(app: &AppHandle) {
     // Larger at a larger interface size, but never larger than the screen (less its title bar).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(screen_of).map(|(w, h)| (w, h - 40.0));
     let ((width, height), (min_width, min_height)) = scaled_size(SETTINGS_SIZE, SETTINGS_MIN, zoom, screen);
-    let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("settings.html".into()))
+    let built = crate::web_view::window(app, SETTINGS, WebviewUrl::App("settings.html".into()))
         .title(crate::i18n::translator(app).t("Ditto-RS Options"))
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)

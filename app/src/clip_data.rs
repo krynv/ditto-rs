@@ -11,7 +11,7 @@ use ditto_core::i18n::{Translator, mark};
 use ditto_core::model::{ClipContent, ClipSummary, formats};
 use ditto_core::store::Store;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Listener, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Listener, Manager, WebviewUrl};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::popup::{self, POPUP};
@@ -69,7 +69,7 @@ fn open(app: &AppHandle) -> CmdResult<()> {
     // Larger at a larger interface size, but never larger than the screen (less its title bar).
     let screen = app.primary_monitor().ok().flatten().as_ref().map(popup::screen_of).map(|(w, h)| (w, h - 40.0));
     let ((width, height), (min_width, min_height)) = popup::scaled_size(SIZE, MIN, zoom, screen);
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("clip_data.html".into()))
+    let window = crate::web_view::window(app, WINDOW, WebviewUrl::App("clip_data.html".into()))
         .title(i18n::translator(app).t("Delete Clip Data"))
         .inner_size(width, height)
         .min_inner_size(min_width, min_height)

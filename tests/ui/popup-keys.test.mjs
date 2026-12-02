@@ -581,8 +581,6 @@ test('a clip that has been pasted is marked, unless that is turned off', async (
   const clips = [clip(1, { last_used_at: 1 }), clip(2, { last_used_at: Date.now() }), clip(3, { last_used_at: 1 })];
   const p = await open({ clips, show_pasted_indicator: true, keys: { show_clip_was_pasted: ['Ctrl+I'] } });
   assert.deepEqual(marked(p), [false, true, false]);
-  assert.match(p.document.body.querySelectorAll('.clip')[1].title, / - Last used: just now - /);
-  assert.doesNotMatch(p.document.body.querySelectorAll('.clip')[0].title, /Last used/);
   await p.press('i', 'ctrl');
   assert.deepEqual(p.calls().filter(([c]) => c === 'save_settings').map(([, a]) => a.settings.show_pasted_indicator), [false]);
   await p.emit('settings-changed', { ...p.settings, show_pasted_indicator: false });

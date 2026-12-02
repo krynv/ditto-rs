@@ -52,8 +52,32 @@ jobs:
             Download the installer for your system below.
 
             - **macOS** (Apple silicon & Intel): `.dmg`. The app is not notarised yet: after the first launch attempt, choose System Settings → Privacy & Security → Open Anyway, then allow Accessibility access when asked.
-            - **Windows**: `-setup.exe` or `.msi`. SmartScreen may ask you to confirm: More info → Run anyway.
+            - **Windows**: `-setup.exe` or `.msi`. To run it without installing, unzip `-portable.zip` anywhere: it keeps its clips and settings in a folder beside the program. SmartScreen may ask you to confirm: More info → Run anyway.
             - **Linux**: `.AppImage`, `.deb` or `.rpm`.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      # Ditto's portable download: the program and an empty file named `portable` beside it, which
+      # keeps the history and the settings in a folder next to the program (app/src/paths.rs). The
+      # installers put nothing else beside the program: the web pages are inside it and the C
+      # runtime is linked in. The WebView2 Runtime it needs comes with Windows 10 and 11; the
+      # installers fetch it where it is missing, the zip cannot.
+      - name: Portable zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The release that the step above made or found.
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          $version = (Get-Content app/tauri.conf.json -Raw | ConvertFrom-Json).version
+          # Named like the installers beside it, "Ditto-RS_<version>_x64-setup.exe".
+          $zip = "Ditto-RS_${version}_x64-portable.zip"
+          $folder = Join-Path $env:RUNNER_TEMP 'ditto-rs-portable'
+          New-Item -ItemType Directory -Path $folder -Force | Out-Null
+          Copy-Item target/release/ditto-rs.exe $folder
+          New-Item -ItemType File -Path (Join-Path $folder 'portable') -Force | Out-Null
+          Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip -Force
+          gh release upload $env:TAG $zip --clobber --repo $env:REPO

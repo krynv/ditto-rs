@@ -29,6 +29,7 @@ pub mod hash;
 pub mod hotkey_extras;
 pub mod i18n;
 pub mod imaging;
+pub mod last_ten;
 pub mod model;
 pub mod multi_paste;
 pub mod picture_file;
@@ -41,6 +42,7 @@ pub mod script;
 pub mod search;
 pub mod send_keys;
 pub mod settings;
+pub mod shell;
 pub mod slugify;
 pub mod text;
 pub mod theme_file;
@@ -50,6 +52,8 @@ pub mod window_look;
 
 #[cfg(feature = "store")]
 pub mod clip_file;
+#[cfg(feature = "store")]
+pub mod clip_order;
 #[cfg(feature = "store")]
 pub mod clip_formats;
 #[cfg(feature = "store")]
