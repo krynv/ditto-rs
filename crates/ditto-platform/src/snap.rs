@@ -89,11 +89,13 @@ pub unsafe fn attach(window: usize) -> bool {
 #[cfg(target_os = "windows")]
 mod imp {
     use std::cell::Cell;
+    use std::sync::OnceLock;
 
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows_sys::core::BOOL;
     use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
-    use windows_sys::Win32::UI::Shell::{DefSubclassProc, GetWindowSubclass, RemoveWindowSubclass, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetCursorPos, GetSystemMetrics, GetWindowRect, IsWindow, NONCLIENTMETRICSW, SM_CYCAPTION, SPI_GETNONCLIENTMETRICS, SystemParametersInfoW,
         WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY,
@@ -103,6 +105,49 @@ mod imp {
 
     /// Which of the window's subclasses this one is.
     const ID: usize = 0x534e_4150;
+
+    type Procedure = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM, usize, usize) -> LRESULT;
+    type Set = unsafe extern "system" fn(HWND, Option<Procedure>, usize, usize) -> BOOL;
+    type Get = unsafe extern "system" fn(HWND, Option<Procedure>, usize, *mut usize) -> BOOL;
+    type Remove = unsafe extern "system" fn(HWND, Option<Procedure>, usize) -> BOOL;
+    type PassOn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+    /// What GetProcAddress gives for any function.
+    type Found = unsafe extern "system" fn() -> isize;
+
+    /// The subclass functions of version 6 of the Common Controls, which only programs that ask for
+    /// that version get (the app does, in its manifest). They are looked up when the app runs, so
+    /// that a program without it, such as the tests of this crate, still starts: imported by name,
+    /// the older library that such a program gets would stop it from starting at all.
+    struct Subclassing {
+        set: Set,
+        get: Get,
+        remove: Remove,
+        pass_on: PassOn,
+    }
+
+    fn subclassing() -> Option<&'static Subclassing> {
+        static FOUND: OnceLock<Option<Subclassing>> = OnceLock::new();
+        FOUND
+            .get_or_init(|| {
+                let name: Vec<u16> = "comctl32.dll\0".encode_utf16().collect();
+                // SAFETY: a library of the system, loaded for good; each address found is that of the
+                // function its name says, whose signature is the one it is turned into.
+                unsafe {
+                    let library = LoadLibraryW(name.as_ptr());
+                    if library.is_null() {
+                        return None;
+                    }
+                    let find = |name: &[u8]| GetProcAddress(library, name.as_ptr());
+                    Some(Subclassing {
+                        set: std::mem::transmute::<Found, Set>(find(b"SetWindowSubclass\0")?),
+                        get: std::mem::transmute::<Found, Get>(find(b"GetWindowSubclass\0")?),
+                        remove: std::mem::transmute::<Found, Remove>(find(b"RemoveWindowSubclass\0")?),
+                        pass_on: std::mem::transmute::<Found, PassOn>(find(b"DefSubclassProc\0")?),
+                    })
+                }
+            })
+            .as_ref()
+    }
 
     /// What a window that snaps keeps (Ditto: the members of `SnapWindow`).
     struct Snap {
@@ -114,6 +159,7 @@ mod imp {
 
     pub unsafe fn attach(window: usize) -> bool {
         let hwnd = window as HWND;
+        let Some(subclassing) = subclassing() else { return false };
         // SAFETY: Win32 calls on a window that is checked first. The data lives until the window
         // is destroyed, when `on_message` takes it back.
         unsafe {
@@ -122,11 +168,11 @@ mod imp {
             }
             // Once is enough.
             let mut had = 0;
-            if GetWindowSubclass(hwnd, Some(on_message), ID, &mut had) != 0 {
+            if (subclassing.get)(hwnd, Some(on_message), ID, &mut had) != 0 {
                 return true;
             }
             let snap = Box::into_raw(Box::new(Snap { margin: caption_height(), grip: Cell::new(None) }));
-            if SetWindowSubclass(hwnd, Some(on_message), ID, snap as usize) == 0 {
+            if (subclassing.set)(hwnd, Some(on_message), ID, snap as usize) == 0 {
                 drop(Box::from_raw(snap));
                 return false;
             }
@@ -188,19 +234,21 @@ mod imp {
     }
 
     unsafe extern "system" fn on_message(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _: usize, data: usize) -> LRESULT {
+        // Found already: this is only called once `attach` has found them.
+        let Some(subclassing) = subclassing() else { return 0 };
         if message == WM_NCDESTROY {
             // SAFETY: the subclass goes, with the data that `attach` made for it.
             unsafe {
-                RemoveWindowSubclass(hwnd, Some(on_message), ID);
+                (subclassing.remove)(hwnd, Some(on_message), ID);
                 drop(Box::from_raw(data as *mut Snap));
-                return DefSubclassProc(hwnd, message, wparam, lparam);
+                return (subclassing.pass_on)(hwnd, message, wparam, lparam);
             }
         }
         // SAFETY: what `attach` gave the subclass, which is there until WM_NCDESTROY. Only shared
         // references are made, because the window's own handling below may come back in here.
         let snap = unsafe { &*(data as *const Snap) };
         // SAFETY: passes the message on to the window's own handling, unchanged.
-        let pass = || unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+        let pass = || unsafe { (subclassing.pass_on)(hwnd, message, wparam, lparam) };
         match message {
             WM_ENTERSIZEMOVE => {
                 snap.grip.set(grip(hwnd));
