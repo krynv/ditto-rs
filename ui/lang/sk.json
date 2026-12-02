@@ -323,7 +323,7 @@
     "* and ? stand for any characters.": "* a ? zastupujú ľubovoľné znaky.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* znamená všetky adresy tohto počítača. Ak zadáte jednu z nich, bude počúvať iba na nej.",
     "+{count} more": "a ďalšie: {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 je predvolená hodnota (5 sekúnd) a 0 popisy vypne.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 je predvolená hodnota a 0 popisy vypne.",
     "1 clip could not be exported": "1 výstrižok sa nepodarilo exportovať",
     "1 clip could not be imported": "1 výstrižok sa nepodarilo importovať",
     "1 clip. This cannot be undone.": "1 výstrižok. Túto akciu nemožno vrátiť späť.",

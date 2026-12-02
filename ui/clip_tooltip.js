@@ -12,10 +12,12 @@
   const DEFAULTS = { tooltip_timeout_ms: -1, tooltip_lines: 30, tooltip_chars: 1000 };
   // A tooltip of Windows that is not told otherwise waits for as long as a double click may take
   // (500 ms) with the pointer still on a row, a fifth of that from one row to the next while one is
-  // shown. It stays ten times as long: Ditto's "-1 default (5 seconds)".
+  // shown. With -1 Ditto gives it no display time of its own (QListCtrl::OnToolTipText sets one only
+  // above 0), so it keeps the one MFC gives its tooltips, SHRT_MAX: half a minute rather than the
+  // "5 seconds" of Ditto's label.
   const INITIAL_MS = 500;
   const RESHOW_MS = 100;
-  const DEFAULT_SHOW_MS = 5000;
+  const DEFAULT_SHOW_MS = 32767;
   // Windows shows it below the pointer, by about the pointer's height.
   const BELOW = 20;
   // What it keeps from the edges of the window.
@@ -322,7 +324,7 @@
   function options({ draft, number }) {
     if (!draft.advanced || !('tooltip_timeout_ms' in draft.advanced)) return [];
     const time = number('advanced.tooltip_timeout_ms', t('Tooltip display time'), { min: -1, max: 32000, suffix: 'ms' });
-    time.append(el('p', 'hint', t('-1 is the default (5 seconds) and 0 turns the tooltips off.')));
+    time.append(el('p', 'hint', t('-1 is the default and 0 turns the tooltips off.')));
     return [
       time,
       number('advanced.tooltip_lines', t('Tooltip maximum display lines'), { min: 0, max: 10000 }),

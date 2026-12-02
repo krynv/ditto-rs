@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* et ? remplacent n'importe quels caractères.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* désigne toutes les adresses de cet ordinateur. Saisissez l'une de ses adresses pour n'écouter que sur celle-ci.",
     "+{count} more": "+{count} autres",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 est la valeur par défaut (5 secondes) et 0 désactive les info-bulles.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 est la valeur par défaut et 0 désactive les info-bulles.",
     "1 clip could not be exported": "1 collage n'a pas pu être exporté",
     "1 clip could not be imported": "1 collage n'a pas pu être importé",
     "1 clip. This cannot be undone.": "1 collage. Cette action est irréversible.",

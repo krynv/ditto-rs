@@ -160,7 +160,7 @@
     "* and ? stand for any characters.": "Τα * και ? αντιστοιχούν σε οποιουσδήποτε χαρακτήρες.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "Το * σημαίνει όλες τις διευθύνσεις αυτού του υπολογιστή. Εισαγάγετε μία από αυτές για ακρόαση μόνο σε εκείνη.",
     "+{count} more": "και άλλα {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "Το -1 είναι η προεπιλογή (5 δευτερόλεπτα) και το 0 απενεργοποιεί τις επεξηγήσεις.",
+    "-1 is the default and 0 turns the tooltips off.": "Το -1 είναι η προεπιλογή και το 0 απενεργοποιεί τις επεξηγήσεις.",
     "1 clip could not be exported": "Δεν ήταν δυνατή η εξαγωγή 1 κλιπ",
     "1 clip could not be imported": "Δεν ήταν δυνατή η εισαγωγή 1 κλιπ",
     "1 clip. This cannot be undone.": "1 κλιπ. Η ενέργεια δεν αναιρείται.",

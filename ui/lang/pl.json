@@ -186,7 +186,7 @@
     "* and ? stand for any characters.": "* i ? zastępują dowolne znaki.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* oznacza każdy adres tego komputera. Wpisz jeden z jego adresów, aby nasłuchiwać tylko na nim.",
     "+{count} more": "+{count} więcej",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 to wartość domyślna (5 sekund), a 0 wyłącza podpowiedzi.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 to wartość domyślna, a 0 wyłącza podpowiedzi.",
     "1 clip could not be exported": "1 klipu nie udało się wyeksportować",
     "1 clip could not be imported": "1 klipu nie udało się zaimportować",
     "1 clip. This cannot be undone.": "1 klip. Tego nie można cofnąć.",

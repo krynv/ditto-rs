@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* a ? zastupují libovolné znaky.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* znamená všechny adresy tohoto počítače. Zadáte-li jednu z nich, bude naslouchat jen na ní.",
     "+{count} more": "a další: {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 je výchozí hodnota (5 sekund) a 0 popisky vypne.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 je výchozí hodnota a 0 popisky vypne.",
     "1 clip could not be exported": "1 klip se nepodařilo exportovat",
     "1 clip could not be imported": "1 klip se nepodařilo importovat",
     "1 clip. This cannot be undone.": "1 klip. Tuto akci nelze vrátit.",

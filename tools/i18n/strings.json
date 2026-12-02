@@ -9,7 +9,7 @@
     "* and ? stand for any characters.": ["ui/friends.js"],
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": ["ui/friends.js"],
     "+{count} more": ["ui/popup.js"],
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": ["ui/clip_tooltip.js"],
+    "-1 is the default and 0 turns the tooltips off.": ["ui/clip_tooltip.js"],
     "1 clip could not be exported": ["app/src/import_export.rs"],
     "1 clip could not be imported": ["app/src/import_export.rs"],
     "1 clip. This cannot be undone.": ["ui/popup.js"],

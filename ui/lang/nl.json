@@ -277,7 +277,7 @@
     "* and ? stand for any characters.": "* en ? staan voor willekeurige tekens.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* is elk adres van deze computer. Voer een van de adressen in om alleen daarop te luisteren.",
     "+{count} more": "+{count} meer",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 is de standaard (5 seconden) en 0 zet knopinfo uit.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 is de standaard en 0 zet knopinfo uit.",
     "1 clip could not be exported": "1 clip kon niet worden geëxporteerd",
     "1 clip could not be imported": "1 clip kon niet worden geïmporteerd",
     "1 clip. This cannot be undone.": "1 clip. Dit kan niet ongedaan worden gemaakt.",

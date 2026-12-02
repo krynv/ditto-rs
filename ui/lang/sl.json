@@ -269,7 +269,7 @@
     "* and ? stand for any characters.": "* in ? nadomeščata poljubne znake.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* pomeni vse naslove tega računalnika. Vnesite enega od njih, če naj posluša samo na njem.",
     "+{count} more": "in še {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 je privzeta vrednost (5 sekund), 0 pa izklopi opise orodij.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 je privzeta vrednost, 0 pa izklopi opise orodij.",
     "1 clip could not be exported": "1 izrezka ni bilo mogoče izvoziti",
     "1 clip could not be imported": "1 izrezka ni bilo mogoče uvoziti",
     "1 clip. This cannot be undone.": "1 izrezek. Tega ni mogoče razveljaviti.",

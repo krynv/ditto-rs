@@ -134,7 +134,7 @@
     "* and ? stand for any characters.": "* и ? заместват произволни знаци.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* означава всички адреси на този компютър. Въведете един от тях, за да се слуша само на него.",
     "+{count} more": "и още {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 е стандартната стойност (5 секунди), а 0 изключва подсказките.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 е стандартната стойност, а 0 изключва подсказките.",
     "1 clip could not be exported": "1 елемент не можа да бъде изнесен",
     "1 clip could not be imported": "1 елемент не можа да бъде внесен",
     "1 clip. This cannot be undone.": "1 елемент. Действието е необратимо.",

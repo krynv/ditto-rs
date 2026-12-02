@@ -344,7 +344,7 @@
     "* and ? stand for any characters.": "* と ? は任意の文字を表します。",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* はこのコンピュータのすべてのアドレスです。特定のアドレスだけで待ち受けるには、そのアドレスを入力します。",
     "+{count} more": "ほか {count} 件",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 が既定値（5 秒）で、0 にするとツールチップを表示しません。",
+    "-1 is the default and 0 turns the tooltips off.": "-1 が既定値で、0 にするとツールチップを表示しません。",
     "1 clip could not be exported": "1 件のクリップをエクスポートできませんでした",
     "1 clip could not be imported": "1 件のクリップをインポートできませんでした",
     "1 clip. This cannot be undone.": "クリップ 1 件。この操作は取り消せません。",

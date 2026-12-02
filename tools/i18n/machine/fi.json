@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* ja ? vastaavat mitä tahansa merkkejä.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* tarkoittaa kaikkia tämän tietokoneen osoitteita. Anna yksi niistä, jos haluat kuunnella vain sitä.",
     "+{count} more": "ja {count} muuta",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 on oletus (5 sekuntia), ja 0 poistaa työkaluvihjeet käytöstä.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 on oletus, ja 0 poistaa työkaluvihjeet käytöstä.",
     "1 clip could not be exported": "1 leikettä ei voitu viedä",
     "1 clip could not be imported": "1 leikettä ei voitu tuoda",
     "1 clip. This cannot be undone.": "1 leike. Toimintoa ei voi kumota.",

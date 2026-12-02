@@ -122,7 +122,7 @@ test('as many characters as Ditto shows: those a description keeps or fewer, wit
 
 // ---- in the window -----------------------------------------------------------------------------------
 
-test('resting on a row shows its tooltip after half a second, for five seconds', async () => {
+test('resting on a row shows its tooltip after half a second, for MFC\'s half a minute', async () => {
   const p = await open();
   assert.equal(p.shown(), false);
   await p.move(0, 40, 100);
@@ -134,7 +134,7 @@ test('resting on a row shows its tooltip after half a second, for five seconds',
   assert.equal(p.facts(), '\n\n\nDatabase ID: 1\nAdded: day 1000\nLast Used: day 1500');
   // Below the pointer, by about its height.
   assert.deepEqual([p.box.style.left, p.box.style.top], ['40px', '120px']);
-  await p.pass(4999);
+  await p.pass(32766);
   assert.equal(p.shown(), true);
   await p.pass(1);
   assert.equal(p.shown(), false);
@@ -237,7 +237,10 @@ test('its display time and 0 for none', async () => {
   await older.move(0);
   await older.pass(500);
   assert.deepEqual([older.shown(), older.text()], [true, 'clip 1']);
-  await older.pass(5000);
+  // MFC's display time for a tooltip that is given none: SHRT_MAX milliseconds.
+  await older.pass(32766);
+  assert.equal(older.shown(), true);
+  await older.pass(1);
   assert.equal(older.shown(), false);
 });
 
@@ -347,7 +350,7 @@ test('the three options are on the Quick Paste page with Ditto\'s defaults and l
   const o = await options({ selected_index: 0, tooltip_timeout_ms: -1, tooltip_lines: 30, tooltip_chars: 1000 });
   const field = (label) => o.row(label).querySelector('input');
   assert.deepEqual([field('Tooltip display time').value, field('Tooltip display time').min, field('Tooltip display time').max], ['-1', '-1', '32000']);
-  assert.ok(o.row('Tooltip display time').textContent.endsWith('ms-1 is the default (5 seconds) and 0 turns the tooltips off.'));
+  assert.ok(o.row('Tooltip display time').textContent.endsWith('ms-1 is the default and 0 turns the tooltips off.'));
   assert.deepEqual([field('Tooltip maximum display lines').value, field('Tooltip maximum display lines').min], ['30', '0']);
   assert.deepEqual([field('Tooltip display characters').value, field('Tooltip display characters').max], ['1000', '100000']);
   // After "Lines per clip", as they follow "Text lines per clip" in Ditto's Advanced options.

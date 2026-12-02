@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "A * és a ? tetszőleges karaktereket helyettesít.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "A * a számítógép összes címét jelenti. Ha csak az egyiken figyeljen, adja meg azt a címet.",
     "+{count} more": "és még {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "A -1 az alapértelmezés (5 másodperc), a 0 kikapcsolja az elemleírásokat.",
+    "-1 is the default and 0 turns the tooltips off.": "A -1 az alapértelmezés, a 0 kikapcsolja az elemleírásokat.",
     "1 clip could not be exported": "1 kivágást nem sikerült exportálni",
     "1 clip could not be imported": "1 kivágást nem sikerült importálni",
     "1 clip. This cannot be undone.": "1 kivágás. Ez nem vonható vissza.",

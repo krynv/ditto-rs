@@ -357,7 +357,7 @@
     "* and ? stand for any characters.": "* ve ? herhangi bir karakterin yerine geçer.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* bu bilgisayarın tüm adresleridir. Yalnızca birinde dinlemek için o adresi girin.",
     "+{count} more": "+{count} tane daha",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 varsayılandır (5 saniye), 0 araç ipuçlarını kapatır.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 varsayılandır, 0 araç ipuçlarını kapatır.",
     "1 clip could not be exported": "1 klip dışa aktarılamadı",
     "1 clip could not be imported": "1 klip içe aktarılamadı",
     "1 clip. This cannot be undone.": "1 klip. Bu işlem geri alınamaz.",

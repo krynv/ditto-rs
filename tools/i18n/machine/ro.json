@@ -8,7 +8,7 @@
     "* and ? stand for any characters.": "* și ? țin locul oricăror caractere.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* înseamnă toate adresele acestui calculator. Introduceți una dintre ele pentru a asculta numai la aceea.",
     "+{count} more": "și încă {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 este valoarea implicită (5 secunde), iar 0 dezactivează sfaturile.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 este valoarea implicită, iar 0 dezactivează sfaturile.",
     "1 clip could not be exported": "1 clip nu a putut fi exportat",
     "1 clip could not be imported": "1 clip nu a putut fi importat",
     "1 clip. This cannot be undone.": "1 clip. Acțiunea nu poate fi anulată.",

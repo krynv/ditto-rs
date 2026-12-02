@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* 和 ? 可代表任意字符。",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* 表示本机的所有地址。输入其中一个地址则只监听该地址。",
     "+{count} more": "另外 {count} 个",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 为默认值（5 秒），0 表示关闭工具提示。",
+    "-1 is the default and 0 turns the tooltips off.": "-1 为默认值，0 表示关闭工具提示。",
     "1 clip could not be exported": "1 个剪贴项未能导出",
     "1 clip could not be imported": "1 个剪贴项未能导入",
     "1 clip. This cannot be undone.": "1 个剪贴项。此操作无法撤销。",

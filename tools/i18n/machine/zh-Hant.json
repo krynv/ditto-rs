@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* 和 ? 可代表任意字元。",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* 表示這台電腦的所有位址。輸入其中一個位址則只在該位址接聽。",
     "+{count} more": "另外 {count} 個",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 為預設值（5 秒），0 表示關閉工具提示。",
+    "-1 is the default and 0 turns the tooltips off.": "-1 為預設值，0 表示關閉工具提示。",
     "1 clip could not be exported": "1 則剪貼無法匯出",
     "1 clip could not be imported": "1 則剪貼無法匯入",
     "1 clip. This cannot be undone.": "1 則剪貼。此動作無法復原。",

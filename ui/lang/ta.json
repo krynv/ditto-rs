@@ -265,7 +265,7 @@
     "* and ? stand for any characters.": "* மற்றும் ? எந்த எழுத்துகளையும் குறிக்கும்.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* என்பது இந்தக் கணினியின் எல்லா முகவரிகளும். ஒன்றில் மட்டும் கேட்க அந்த முகவரியை உள்ளிடவும்.",
     "+{count} more": "மேலும் {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 இயல்புநிலை (5 வினாடிகள்); 0 உதவிக்குறிப்புகளை அணைக்கும்.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 இயல்புநிலை; 0 உதவிக்குறிப்புகளை அணைக்கும்.",
     "1 clip could not be exported": "1 இடைநிலைப் பலகையை ஏற்றுமதி செய்ய முடியவில்லை",
     "1 clip could not be imported": "1 இடைநிலைப் பலகையை இறக்குமதி செய்ய முடியவில்லை",
     "1 clip. This cannot be undone.": "1 இடைநிலைப் பலகை. இதைச் செயல்தவிர்க்க முடியாது.",

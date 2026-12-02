@@ -156,7 +156,7 @@
     "* and ? stand for any characters.": "* ו-? מייצגים תווים כלשהם.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* פירושו כל הכתובות של מחשב זה. הזינו אחת מהן כדי להאזין רק בה.",
     "+{count} more": "ועוד {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "\u2066-1\u2069 הוא ברירת המחדל (5 שניות) ו-0 מכבה את חלוניות המידע.",
+    "-1 is the default and 0 turns the tooltips off.": "\u2066-1\u2069 הוא ברירת המחדל ו-0 מכבה את חלוניות המידע.",
     "1 clip could not be exported": "לא ניתן היה לייצא קליפ אחד",
     "1 clip could not be imported": "לא ניתן היה לייבא קליפ אחד",
     "1 clip. This cannot be undone.": "קליפ אחד. לא ניתן לבטל פעולה זו.",

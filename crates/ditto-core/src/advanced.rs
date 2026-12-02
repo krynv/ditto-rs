@@ -22,7 +22,8 @@ pub struct AdvancedSettings {
     /// "Display icon in system tray" (Ditto `ShowIconInSysTray` = TRUE).
     pub show_tray_icon: bool,
     /// "Tooltip display time(ms) max of 32000 (-1 default (5 seconds), 0 to turn off)": how long the
-    /// tooltip of a clip in the list stays (Ditto `ToolTipTimeout` = -1). Signed and wide, so that a
+    /// tooltip of a clip in the list stays (Ditto `ToolTipTimeout` = -1, which in fact keeps MFC's
+    /// 32767 ms rather than the 5 seconds of the label). Signed and wide, so that a
     /// number out of range in a file written by hand is brought into it instead of spoiling the file.
     pub tooltip_timeout_ms: i64,
     /// "Tooltip maximum display lines" (Ditto `MaxToolTipLines` = 30).

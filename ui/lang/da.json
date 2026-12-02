@@ -128,7 +128,7 @@
     "* and ? stand for any characters.": "* og ? står for vilkårlige tegn.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* er alle adresser på denne pc. Angiv en af dem for kun at lytte på den.",
     "+{count} more": "og {count} mere",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 er standard (5 sekunder), og 0 slår værktøjstip fra.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 er standard, og 0 slår værktøjstip fra.",
     "1 clip could not be exported": "1 klip kunne ikke eksporteres",
     "1 clip could not be imported": "1 klip kunne ikke importeres",
     "1 clip. This cannot be undone.": "1 klip. Det kan ikke fortrydes.",

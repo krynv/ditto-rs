@@ -248,7 +248,7 @@
     "* and ? stand for any characters.": "* و ? جای هر نویسه\u200cای را می\u200cگیرند.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* یعنی همهٔ نشانی\u200cهای این رایانه. برای گوش دادن فقط به یکی از آن\u200cها، همان نشانی را وارد کنید.",
     "+{count} more": "و {count} مورد دیگر",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "\u2066-1\u2069 مقدار پیش\u200cفرض است (5 ثانیه) و 0 راهنمای ابزار را خاموش می\u200cکند.",
+    "-1 is the default and 0 turns the tooltips off.": "\u2066-1\u2069 مقدار پیش\u200cفرض است و 0 راهنمای ابزار را خاموش می\u200cکند.",
     "1 clip could not be exported": "1 بریده صادر نشد",
     "1 clip could not be imported": "1 بریده وارد نشد",
     "1 clip. This cannot be undone.": "1 بریده. این کار برگشت\u200cپذیر نیست.",

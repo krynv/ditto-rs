@@ -369,7 +369,7 @@
     "* and ? stand for any characters.": "* і ? заміняють будь-які символи.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* означає всі адреси цього комп’ютера. Введіть одну з його адрес, щоб приймати з’єднання лише на ній.",
     "+{count} more": "+ ще {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 є типовим значенням (5 секунд), а 0 вимикає підказки.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 є типовим значенням, а 0 вимикає підказки.",
     "1 clip could not be exported": "1 об’єкт не вдалося експортувати",
     "1 clip could not be imported": "1 об’єкт не вдалося імпортувати",
     "1 clip. This cannot be undone.": "1 об’єкт. Цю дію не можна скасувати.",

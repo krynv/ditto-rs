@@ -287,7 +287,7 @@
     "* and ? stand for any characters.": "* e ? representam quaisquer caracteres.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* é qualquer endereço deste computador. Introduza um dos seus endereços para escutar apenas nesse.",
     "+{count} more": "+{count} outros",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 é a predefinição (5 segundos) e 0 desativa as dicas.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 é a predefinição e 0 desativa as dicas.",
     "1 clip could not be exported": "1 clipe não pôde ser exportado",
     "1 clip could not be imported": "1 clipe não pôde ser importado",
     "1 clip. This cannot be undone.": "1 clipe. Não é possível anular.",

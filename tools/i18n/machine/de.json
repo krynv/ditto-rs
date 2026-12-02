@@ -8,7 +8,7 @@
     "* and ? stand for any characters.": "* und ? stehen für beliebige Zeichen.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* steht für alle Adressen dieses Computers. Geben Sie eine seiner Adressen ein, um nur auf dieser zu lauschen.",
     "+{count} more": "+{count} weitere",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 ist der Standard (5 Sekunden), 0 schaltet die Tooltips aus.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 ist der Standard, 0 schaltet die Tooltips aus.",
     "1 clip could not be exported": "1 Clip konnte nicht exportiert werden",
     "1 clip could not be imported": "1 Clip konnte nicht importiert werden",
     "1 clip. This cannot be undone.": "1 Clip. Das kann nicht rückgängig gemacht werden.",

@@ -8,7 +8,7 @@
     "* and ? stand for any characters.": "* i ? zamjenjuju bilo koje znakove.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* znači sve adrese ovog računala. Upišite jednu od njih za slušanje samo na njoj.",
     "+{count} more": "i još {count}",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 je zadana vrijednost (5 sekundi), a 0 isključuje opise alata.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 je zadana vrijednost, a 0 isključuje opise alata.",
     "1 clip could not be exported": "1 objekt nije bilo moguće izvesti",
     "1 clip could not be imported": "1 objekt nije bilo moguće uvesti",
     "1 clip. This cannot be undone.": "1 objekt. Ovo se ne može poništiti.",

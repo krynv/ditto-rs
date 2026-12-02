@@ -133,7 +133,7 @@
     "* and ? stand for any characters.": "* och ? står för valfria tecken.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* är alla adresser på den här datorn. Ange en av dem för att bara lyssna på den.",
     "+{count} more": "och {count} till",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1 är standard (5 sekunder) och 0 stänger av verktygstipsen.",
+    "-1 is the default and 0 turns the tooltips off.": "-1 är standard och 0 stänger av verktygstipsen.",
     "1 clip could not be exported": "1 klipp kunde inte exporteras",
     "1 clip could not be imported": "1 klipp kunde inte importeras",
     "1 clip. This cannot be undone.": "1 klipp. Det går inte att ångra.",

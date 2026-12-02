@@ -7,7 +7,7 @@
     "* and ? stand for any characters.": "* 와 ? 는 임의의 문자를 나타냅니다.",
     "* is every address of this computer. Enter one of its addresses to listen on that one only.": "* 는 이 컴퓨터의 모든 주소입니다. 특정 주소에서만 수신 대기하려면 그 주소를 입력하세요.",
     "+{count} more": "외 {count}개",
-    "-1 is the default (5 seconds) and 0 turns the tooltips off.": "-1이 기본값(5초)이며 0이면 도구 설명을 끕니다.",
+    "-1 is the default and 0 turns the tooltips off.": "-1이 기본값이며 0이면 도구 설명을 끕니다.",
     "1 clip could not be exported": "클립 1개를 내보내지 못했습니다",
     "1 clip could not be imported": "클립 1개를 가져오지 못했습니다",
     "1 clip. This cannot be undone.": "클립 1개. 이 작업은 되돌릴 수 없습니다.",
