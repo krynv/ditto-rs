@@ -6,6 +6,8 @@
   'use strict';
 
   const params = new URLSearchParams(location.search);
+  // To the page that shows this one: what a window of the app's own would do there (the description).
+  const toHost = (message) => { if (window.parent !== window) window.parent.postMessage(message, location.origin); };
   // The page that embeds the demo (site.js). Same origin, so it is called directly.
   const host = (() => {
     try {
@@ -318,8 +320,19 @@
     app_info: () => ({
       version: 'demo', os: platform, data_dir: '(this browser tab)', db_path: '(this browser tab)', portable: false,
       can_paste: true, zoom_supported: false, capture_paused: capturePaused, hotkey_problems: [],
+      // The description has a window of its own where the page that shows this one draws it.
+      description_window: params.get('description') === 'window',
     }),
     text_transforms: () => TRANSFORMS.map(([id, label]) => ({ id, label })),
+    // The description window (app/src/viewer.rs), drawn by the page that shows this one.
+    viewer_show: ({ id, search, at }) => { toHost({ ditto: 'viewer-show', id, search, at }); return null; },
+    viewer_hide: () => { toHost({ ditto: 'viewer-hide' }); return null; },
+    viewer_find: ({ back }) => { toHost({ ditto: 'viewer-find', back }); return null; },
+    viewer_toggle_on_top: () => null,
+    viewer_shown: () => (params.get('viewer') ? { id: Number(params.get('viewer')), search: params.get('search') || '', on_top: false } : null),
+    viewer_ask: ({ what }) => { toHost({ ditto: 'viewer-ask', what }); return null; },
+    viewer_rtf: () => null,
+    viewer_fit: () => null,
 
     list_clips: ({ request }) => {
       let match;
@@ -656,7 +669,16 @@
   // picks it up from there a moment later, as the app's clipboard watcher does.
   document.addEventListener('copy', () => {
     const text = String(window.getSelection() || '');
-    setTimeout(() => window.DittoDemoBackend.copied(text, 'Ditto-RS'), 120);
+    // In the description window it is the list's history that has it.
+    if (params.get('viewer')) setTimeout(() => toHost({ ditto: 'copied', text }), 120);
+    else setTimeout(() => window.DittoDemoBackend.copied(text, 'Ditto-RS'), 120);
+  });
+
+  // What the page that shows this one passes on from the description window.
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.dittoEmit) emit(e.data.dittoEmit, e.data.payload);
+    if (typeof e.data.dittoCopied === 'string') window.DittoDemoBackend.copied(e.data.dittoCopied, 'Ditto-RS');
   });
 
   // In the app the hot key is global. While this window has the focus, pressing it again

@@ -28,4 +28,9 @@ if ! grep -q 'content="noindex"' "$out/demo/ui/index.html"; then
     echo "error: could not mark the demo frame as noindex" >&2
     exit 1
 fi
+# The description window, for a page that shows the demo with the description as a window of its own.
+sed -e 's#<script src="common.js"></script>#<script src="../mock.js"></script><script src="common.js"></script>#' \
+    -e 's#<meta charset="utf-8">#<meta charset="utf-8"><meta name="robots" content="noindex">#' \
+    ui/viewer.html > "$out/demo/ui/viewer.html"
+grep -q '<script src="../mock.js"></script>' "$out/demo/ui/viewer.html" || { echo "error: ui/viewer.html no longer loads common.js the way this script expects" >&2; exit 1; }
 echo "site assembled in $out"
