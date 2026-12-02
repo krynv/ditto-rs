@@ -409,6 +409,7 @@
 
   function hidePopup(focusNote) {
     closeMenus();
+    hideDescription();
     popup.hidden = true;
     if (focusNote) note.focus({ preventScroll: true });
   }
@@ -417,7 +418,7 @@
     if (frame) return showPopup();
     frame = document.createElement('iframe');
     frame.title = 'Ditto-RS quick-paste window (interactive demo)';
-    frame.src = 'demo/ui/index.html?theme=system';
+    frame.src = 'demo/ui/index.html?theme=system&description=window';
     frame.addEventListener('load', () => {
       $('demo-start-panel').hidden = true;
       $('demo-open').hidden = false;
@@ -430,6 +431,69 @@
 
   $('demo-start').addEventListener('click', startDemo);
   $('demo-open').addEventListener('click', showPopup);
+
+  // ---- the description window --------------------------------------------------------------
+
+  // As in the app (app/src/viewer.rs), F3 opens the description in a window of its own: its upper left
+  // corner at the lower left corner of the clip's row, sized for what it shows (size_for in
+  // crates/ditto-core/src/viewer.rs) and cut off at the edge of the screen, which here is the desktop.
+  const desktop = popup.parentElement;
+  let described = null;
+  const sizeFor = (w, h, picture) => {
+    const bounds = (side) => (picture ? side + 17 : side + 5 + 17 + 20);
+    return [Math.max(Math.floor(bounds(w) * 2.25), 500), Math.floor(bounds(h) * 2.25)];
+  };
+  const along = (at, long, least, from, room) => {
+    const end = from + room - 5;
+    const most = Math.min(least, long, room);
+    const start = Math.max(Math.min(at < from ? from + 5 : at, end - most), from);
+    return [start, Math.max(Math.min(long, end - start), most)];
+  };
+  const toList = (message) => { if (frame) frame.contentWindow.postMessage(message, location.origin); };
+
+  async function showDescription({ id, search, at }) {
+    // It speaks the language and wears the theme that the list does.
+    const answer = await frame.contentWindow.__TAURI__.core.invoke('get_settings').catch(() => null);
+    const settings = (answer && (answer.settings || answer)) || {};
+    const d = desktop.getBoundingClientRect();
+    const f = frame.getBoundingClientRect();
+    const [width, height] = sizeFor(at.width, at.height, at.picture);
+    const [x, w] = along(f.left - d.left + at.left, width, 260, 0, d.width);
+    const [y, h] = along(f.top - d.top + at.bottom, height, 140, 0, d.height);
+    if (!described) {
+      described = document.createElement('iframe');
+      described.className = 'demo-description';
+      described.title = 'Ditto-RS description window (interactive demo)';
+      desktop.append(described);
+    }
+    Object.assign(described.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+    const lang = settings.language ? `&lang=${encodeURIComponent(settings.language)}` : '';
+    described.src = `demo/ui/viewer.html?theme=${encodeURIComponent(settings.theme || 'system')}${lang}&viewer=${id}&search=${encodeURIComponent(search || '')}`;
+  }
+
+  function hideDescription() {
+    if (!described) return;
+    described.remove();
+    described = null;
+    toList({ dittoEmit: 'viewer-closed' });
+  }
+
+  // What the list and the description window ask of the app, which here is this page.
+  window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (e.origin !== location.origin || !m || !frame) return;
+    if (e.source === frame.contentWindow) {
+      if (m.ditto === 'viewer-show') showDescription(m);
+      else if (m.ditto === 'viewer-hide') hideDescription();
+      else if (m.ditto === 'viewer-find' && described) described.contentWindow.postMessage({ dittoEmit: 'viewer-find', payload: { back: !!m.back } }, location.origin);
+    } else if (described && e.source === described.contentWindow) {
+      if (m.ditto === 'viewer-hide') {
+        hideDescription();
+        focusPopup();
+      } else if (m.ditto === 'viewer-ask') toList({ dittoEmit: 'viewer-asked', payload: m.what });
+      else if (m.ditto === 'copied' && backend()) backend().copied(m.text, 'Ditto-RS');
+    }
+  });
 
   // The hot key, as in the app.
   document.addEventListener('keydown', (e) => {
