@@ -189,6 +189,8 @@
   function adoptApplied(draft, before, applied) {
     const adopt = (to, from, now, key) => { if (JSON.stringify(to[key]) === JSON.stringify(from[key])) to[key] = now[key]; };
     for (const key of ['max_entries', 'expire_entries']) adopt(draft, before, applied, key);
+    // The number of the next dragged file counts on by itself.
+    if (draft.clip_tools && before.clip_tools && applied.clip_tools) adopt(draft.clip_tools, before.clip_tools, applied.clip_tools, 'drag_number');
     if (!draft.viewer || !before.viewer || !applied.viewer) return;
     for (const key of ['database_path', 'position', 'size']) adopt(draft.viewer, before.viewer, applied.viewer, key);
   }

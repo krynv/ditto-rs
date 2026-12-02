@@ -1708,10 +1708,15 @@
     return dialogLayer.hidden && assigned(K.clickOf(e, click), e);
   }
 
-  /** N and P go to the next and the previous clip while a description is shown: Ditto's keys of those two commands. */
+  /** N and P go to the next and the previous clip while a description is shown, and W wraps it: Ditto's keys for that. */
   function descriptionKey(e) {
     if (!S.preview.open || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return false;
     const key = String(e.key || '').toLowerCase();
+    // W wraps its lines, or no longer (Ditto: Toggle Description Word Wrap).
+    if (key === 'w') {
+      changeViewer({ wrap_text: !D.viewer.options(S.settings).wrap_text }).catch(() => {});
+      return true;
+    }
     return (key === 'n' || key === 'p') && stepPreview(key === 'n' ? 1 : -1);
   }
 

@@ -148,14 +148,12 @@ impl Source for Dragged {
         }
         let root = clip_tools::root()?;
         let name = clip_tools::drag_name();
-        let before = state(&self.app).store().drag_number().unwrap_or(1);
+        let before = state(&self.app).settings().clip_tools.drag_number.max(1);
         let mut number = before;
         let files = self.clips.files(root, name.as_deref(), &mut number, &settings);
         let data = (!files.is_empty()).then(|| files.join("\n").into_bytes());
         if number != before {
-            if let Err(e) = state(&self.app).store().set_drag_number(number) {
-                log::warn!("could not remember the number of the next dragged file: {e}");
-            }
+            state(&self.app).update_settings(|s| s.clip_tools.drag_number = number);
         }
         data
     }

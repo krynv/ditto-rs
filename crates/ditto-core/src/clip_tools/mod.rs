@@ -24,11 +24,14 @@ pub struct ClipToolsSettings {
     /// Files of this many bytes or more are not imported (Ditto `MaxFileContentsSize` = 64000000).
     /// Not shown in the options.
     pub max_file_contents_size: u64,
+    /// The number of the next file that a drag makes of a clip (Ditto `DragId`, which is kept with
+    /// the options: it goes on counting whichever history is open).
+    pub drag_number: u32,
 }
 
 impl Default for ClipToolsSettings {
     fn default() -> Self {
-        Self { file_drop_on_drag: true, max_file_contents_size: 64_000_000 }
+        Self { file_drop_on_drag: true, max_file_contents_size: 64_000_000, drag_number: 1 }
     }
 }
 
