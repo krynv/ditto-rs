@@ -46,7 +46,7 @@
   // ---- the latest release -------------------------------------------------------------------
   // Without JavaScript, or if GitHub cannot be reached, every button leads to the releases page.
 
-  const ASSETS = { dmg: /\.dmg$/, exe: /-setup\.exe$/, msi: /\.msi$/, appimage: /\.AppImage$/, deb: /\.deb$/, rpm: /\.rpm$/ };
+  const ASSETS = { dmg: /\.dmg$/, exe: /-setup\.exe$/, msi: /\.msi$/, zip: /-portable\.zip$/, appimage: /\.AppImage$/, deb: /\.deb$/, rpm: /\.rpm$/ };
   const PRIMARY = { macos: 'dmg', windows: 'exe', linux: 'appimage' };
   const megabytes = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
 

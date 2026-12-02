@@ -221,12 +221,12 @@ More than a hundred commands take the keys you like.
 ## Download
 
 Get the latest build from the **[Releases page](https://github.com/krynv/ditto-rs/releases/latest)**.
-Ditto-RS lives in the system tray or menu bar. Launching it again opens the quick-paste window.
+Ditto-RS lives in the system tray or menu bar. Open it with its hot key or by clicking its icon.
 
 | System | File | Works with |
 |:--|:--|:--|
 | **macOS** | `Ditto-RS_<version>_universal.dmg` | 10.15 or later, Apple silicon and Intel |
-| **Windows** | `Ditto-RS_<version>_x64-setup.exe` or `.msi` | Windows 10 and 11 |
+| **Windows** | `Ditto-RS_<version>_x64-setup.exe`, `.msi` or `_x64-portable.zip` | Windows 10 and 11 |
 | **Linux** | `.AppImage`, `.deb` or `.rpm` | Needs WebKitGTK 4.1 and an AppIndicator-capable tray |
 
 <details>
@@ -296,7 +296,7 @@ properties.
 
 Data lives in `%APPDATA%\Ditto-RS`, `~/Library/Application Support/Ditto-RS` or
 `~/.local/share/Ditto-RS`. Put an empty file named `portable` next to the executable to keep it
-beside the app instead, as with Ditto's portable build.
+beside the app instead, as with Ditto's portable build. The portable zip for Windows comes with that file.
 
 <details>
 <summary><b>Command line</b></summary>
