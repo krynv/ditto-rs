@@ -122,7 +122,7 @@ test('as many characters as Ditto shows: those a description keeps or fewer, wit
 
 // ---- in the window -----------------------------------------------------------------------------------
 
-test('resting on a row shows its tooltip after half a second, for MFC\'s half a minute', async () => {
+test('resting on a row shows its tooltip after half a second, until something sends it away', async () => {
   const p = await open();
   assert.equal(p.shown(), false);
   await p.move(0, 40, 100);
@@ -134,14 +134,17 @@ test('resting on a row shows its tooltip after half a second, for MFC\'s half a 
   assert.equal(p.facts(), '\n\n\nDatabase ID: 1\nAdded: day 1000\nLast Used: day 1500');
   // Below the pointer, by about its height.
   assert.deepEqual([p.box.style.left, p.box.style.top], ['40px', '120px']);
-  await p.pass(32766);
+  // With -1 Ditto's stays: it was still there after a minute on Windows.
+  await p.pass(120000);
   assert.equal(p.shown(), true);
-  await p.pass(1);
+  p.list.fire('mouseleave', {}, false);
   assert.equal(p.shown(), false);
-  // Gone, it stays away on that row however the pointer moves there.
+  // Back on that row it comes again after the same rest.
   await p.move(0, 50, 101);
-  await p.pass(2000);
+  await p.pass(499);
   assert.equal(p.shown(), false);
+  await p.pass(1);
+  assert.equal(p.shown(), true);
   // On another row it comes again.
   await p.move(1, 50, 130);
   await p.pass(500);
@@ -237,11 +240,9 @@ test('its display time and 0 for none', async () => {
   await older.move(0);
   await older.pass(500);
   assert.deepEqual([older.shown(), older.text()], [true, 'clip 1']);
-  // MFC's display time for a tooltip that is given none: SHRT_MAX milliseconds.
-  await older.pass(32766);
+  // With Ditto's defaults it stays.
+  await older.pass(120000);
   assert.equal(older.shown(), true);
-  await older.pass(1);
-  assert.equal(older.shown(), false);
 });
 
 test('near the bottom it is above the pointer', async () => {

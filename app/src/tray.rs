@@ -176,7 +176,8 @@ static SHOWN_FOR: AtomicU64 = AtomicU64::new(0);
 /// on it is there anyway.
 pub fn show_for_a_while(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let _ = tray.set_visible(true);
+        let shown = tray.set_visible(true);
+        log::info!("tray icon shown for {} s: {shown:?}", SHOWN_AT_START.as_secs());
     }
     let this = SHOWN_FOR.fetch_add(1, Ordering::Relaxed) + 1;
     let app = app.clone();
@@ -214,7 +215,6 @@ pub fn refresh(app: &AppHandle) {
     let _ = items.startup_message.set_text(tr.t(STARTUP_MESSAGE.1));
     let _ = items.startup_message.set_checked(state(app).settings().shell.show_startup_message);
     let Some(tray) = app.tray_by_id(TRAY_ID) else { return };
-    let _ = tray.set_tooltip(Some(tooltip(&tr, paused)));
     let now = look(database::is_waiting(app), paused);
     // Not held while the icon changes: that waits for the main thread, which may be here too.
     if std::mem::replace(&mut *lock(&items.shown), now) != now {
@@ -224,6 +224,8 @@ pub fn refresh(app: &AppHandle) {
             log::warn!("could not change the tray icon: {e}");
         }
     }
+    // After the icon: on Windows a new icon can bring its old tooltip back with it.
+    let _ = tray.set_tooltip(Some(tooltip(&tr, paused)));
 }
 
 /// The language has changed: the menu and the tooltip are worded again.

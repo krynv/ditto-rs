@@ -13,11 +13,10 @@
   // A tooltip of Windows that is not told otherwise waits for as long as a double click may take
   // (500 ms) with the pointer still on a row, a fifth of that from one row to the next while one is
   // shown. With -1 Ditto gives it no display time of its own (QListCtrl::OnToolTipText sets one only
-  // above 0), so it keeps the one MFC gives its tooltips, SHRT_MAX: half a minute rather than the
-  // "5 seconds" of Ditto's label.
+  // above 0), and then it stays until the pointer or a key sends it away: on Windows it was still
+  // there after a minute, whatever the "5 seconds" of Ditto's label say.
   const INITIAL_MS = 500;
   const RESHOW_MS = 100;
-  const DEFAULT_SHOW_MS = 32767;
   // Windows shows it below the pointer, by about the pointer's height.
   const BELOW = 20;
   // What it keeps from the edges of the window.
@@ -113,7 +112,8 @@
     const options = () => optionsOf(S.settings);
     // Ditto has none with 0 or with any other time but -1 (its default) or more than 0.
     const enabled = () => { const time = options().tooltip_timeout_ms; return time === -1 || time > 0; };
-    const showFor = () => { const time = options().tooltip_timeout_ms; return time > 0 ? time : DEFAULT_SHOW_MS; };
+    /** How long it stays, or null for as long as nothing sends it away. */
+    const showFor = () => { const time = options().tooltip_timeout_ms; return time > 0 ? time : null; };
     const limits = () => ({ lines: options().tooltip_lines, chars: options().tooltip_chars, descChars: S.settings.description_chars || 500 });
     const timesOf = (item) => (item.group ? [] : [item.created_at, item.last_used_at]);
 
@@ -274,11 +274,14 @@
       shownItem = item;
       quick = true;
       clearTimeout(popTimer);
-      popTimer = setTimeout(() => {
-        hide();
-        spent = true;
-        quick = false;
-      }, showFor());
+      const time = showFor();
+      if (time !== null) {
+        popTimer = setTimeout(() => {
+          hide();
+          spent = true;
+          quick = false;
+        }, time);
+      }
     }
 
     /** The pointer has moved, onto the row `index` (-1: none). */
