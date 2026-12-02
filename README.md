@@ -19,8 +19,8 @@ A cross-platform re-creation of [Ditto](https://github.com/sabrogden/Ditto), wri
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f80ed?style=flat-square)](LICENSE)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark-07.gif">
-  <img src="docs/screenshots/hero-light-07.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from its description window and Enter pastes it into a note. Ctrl + ` brings the window back.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark-08.gif">
+  <img src="docs/screenshots/hero-light-08.gif" width="720" alt="Ditto-RS in use. Typing narrows the list of clips. A train ticket is found by the words in its picture, a line of its text is copied from its description window and Enter pastes it into a note. Ctrl + ` brings the window back.">
 </picture>
 
 </div>
