@@ -646,3 +646,15 @@ test('the list opens with the row that the options name', async () => {
   assert.deepEqual(selected(await open({ clips, advanced: { selected_index: 9 } })), [false, false, true], 'there are no more');
   assert.deepEqual(selected(await open({ clips })), [true, false, false]);
 });
+
+test('while a description is shown N and P go to the next and the previous clip, and otherwise they are typed', async () => {
+  const p = await open({ clips: [clip(1), clip(2), clip(3)] });
+  const selected = () => p.document.body.querySelectorAll('.clip').map((row) => row.classList.contains('selected'));
+  assert.equal((await p.press('n')).prevented, false, 'typed into the search');
+  p.document.getElementById('search').value = '';
+  await p.press('F3');
+  assert.equal((await p.press('n')).prevented, true);
+  assert.deepEqual(selected(), [false, true, false]);
+  await p.press('p');
+  assert.deepEqual(selected(), [true, false, false]);
+});

@@ -1697,6 +1697,13 @@
     return dialogLayer.hidden && assigned(K.clickOf(e, click), e);
   }
 
+  /** N and P go to the next and the previous clip while a description is shown: Ditto's keys of those two commands. */
+  function descriptionKey(e) {
+    if (!S.preview.open || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return false;
+    const key = String(e.key || '').toLowerCase();
+    return (key === 'n' || key === 'p') && stepPreview(key === 'n' ? 1 : -1);
+  }
+
   /** A key that can be assigned (Ditto: CAccels::OnMsg). Whether it was one and did something. */
   function shortcutKey(e) {
     const press = K.pressOf(e);
@@ -1780,7 +1787,7 @@
       return;
     }
     if (!dialogLayer.hidden) return;
-    if ((X && (X.key(e) || X.heldKey(e))) || shortcutKey(e) || fixedKey(e) || K.BROWSER_KEYS.has(K.pressOf(e))) {
+    if (descriptionKey(e) || (X && (X.key(e) || X.heldKey(e))) || shortcutKey(e) || fixedKey(e) || K.BROWSER_KEYS.has(K.pressOf(e))) {
       e.preventDefault();
       return;
     }
