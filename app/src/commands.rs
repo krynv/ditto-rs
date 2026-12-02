@@ -532,7 +532,8 @@ pub fn app_info(app: AppHandle) -> AppInfo {
         data_dir: st.paths.data_dir.display().to_string(),
         db_path: crate::database::path(&app).display().to_string(),
         database_problem: crate::database::problem(&app),
-        description_window: true,
+        // On Linux it took the keyboard and kept it (tried under WSLg): there it is shown in the list.
+        description_window: !cfg!(target_os = "linux"),
         portable: st.paths.portable,
         can_paste: input::can_send_keystrokes(false),
         zoom_supported: ditto_platform::webview_zoom_supported(),
