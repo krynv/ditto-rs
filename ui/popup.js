@@ -1194,6 +1194,17 @@
     question.hidden = true;
     box.append(actions, question);
     dialogLayer.append(box);
+    // The Tab key goes round inside the dialog, at either end.
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const all = [...box.querySelectorAll('button, input, select, textarea, [contenteditable="true"]')].filter((n) => !n.disabled && !n.hidden && !n.closest('[hidden]'));
+      if (!all.length) return;
+      const [first, last] = [all[0], all[all.length - 1]];
+      if (e.shiftKey && document.activeElement === first) last.focus();
+      else if (!e.shiftKey && document.activeElement === last) first.focus();
+      else return;
+      e.preventDefault();
+    });
     behind(true);
     dialogLayer.hidden = false;
     const close = () => {
