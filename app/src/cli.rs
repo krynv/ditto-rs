@@ -328,6 +328,7 @@ fn list(paths: &Paths, limit: usize, query: Option<&str>) -> Result<(), String> 
 /// Arguments forwarded by a second launch (single-instance plugin). The plugin calls this
 /// from a background thread, so the work is moved to the main thread.
 pub fn handle_forwarded(app: &AppHandle, argv: &[String]) {
+    log::info!("started again with {:?}", argv.get(1..).unwrap_or_default());
     let command = parse(argv.get(1..).unwrap_or_default());
     let handle = app.clone();
     let result = app.run_on_main_thread(move || {

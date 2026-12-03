@@ -178,6 +178,8 @@ pub fn show_for_a_while(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let shown = tray.set_visible(true);
         log::info!("tray icon shown for {} s: {shown:?}", SHOWN_AT_START.as_secs());
+    } else {
+        log::warn!("there is no tray icon to show");
     }
     let this = SHOWN_FOR.fetch_add(1, Ordering::Relaxed) + 1;
     let app = app.clone();
