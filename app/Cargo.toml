@@ -30,6 +30,9 @@ tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart = "2.7"
 tauri-plugin-dialog = "2.8"
 tauri-plugin-single-instance = "2.5"
+# Only for its "log" feature: what Tauri's plugins say through `tracing` (the single-instance plugin when
+# it cannot hand a second start over, for one) reaches the app's log.
+tracing = { version = "0.1", features = ["log"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The same version Tauri uses. Only for the window a drag begins at (dragging.rs).

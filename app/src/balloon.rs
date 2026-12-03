@@ -114,11 +114,14 @@ fn make(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .visible_on_all_workspaces(true)
         // The keyboard stays where it is, and the first click counts.
         .focused(false)
-        .focusable(false)
         .accept_first_mouse(true);
     // Windows shows a window without taking the keyboard only as the window is made: it is made out of
     // sight and moved into its place once it knows its size. Elsewhere it is shown then.
     let builder = if cfg!(windows) { builder.position(OUT_OF_SIGHT, OUT_OF_SIGHT) } else { builder.visible(false) };
+    // On Windows a window that can never be activated (WS_EX_NOACTIVATE) gets no hover and no clicks
+    // in its web view, so there it is only shown without being activated, which is what keeps the
+    // keyboard where it is. Elsewhere it is not one that can take the keyboard at all.
+    let builder = if cfg!(windows) { builder } else { builder.focusable(false) };
     let window = builder.build()?;
     popup::apply_zoom(&window, zoom);
     Ok(window)
