@@ -30,6 +30,9 @@ const FIT_WAIT: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(100);
 /// Where it is made on Windows, out of sight (see [`make`]).
 const OUT_OF_SIGHT: f64 = -20_000.0;
+/// How far from the upper right corner a click is one on the close button, at 100 % (it is 24 wide
+/// with the window's padding around it).
+const CLOSE_CORNER: f64 = 40.0;
 
 /// What it says.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -131,12 +134,33 @@ fn make(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn watch(app: &AppHandle) {
     let made = Instant::now();
     let time = Duration::from_millis(state(app).settings().shell.balloon_timeout_ms.into());
+    let mut hovered = false;
+    // A press from before it was there is not a click on it.
+    let _ = ditto_platform::input::main_button_pressed();
     loop {
         std::thread::sleep(TICK);
-        if app.get_webview_window(WINDOW).is_none() {
+        let Some(window) = app.get_webview_window(WINDOW) else { return };
+        let balloons = app.state::<Balloons>();
+        // The app follows the pointer itself: on Windows the page of this window gets no mouse at
+        // all, as it is never the active window. Its time stands still while the pointer is on it.
+        let on = pointer_on(&window);
+        if on.is_some() != hovered {
+            hovered = on.is_some();
+            if balloons.fitted.load(Ordering::SeqCst) {
+                *lock(&balloons.since) = if hovered { None } else { Some(Instant::now()) };
+            }
+        }
+        if let (Some(true), Some((x, y))) = (ditto_platform::input::main_button_pressed(), on) {
+            // Its close button is in the upper right corner.
+            let corner = CLOSE_CORNER * window.scale_factor().unwrap_or(1.0) * popup::zoom_factor(&state(app).settings());
+            let width = window.outer_size().map_or(0.0, |size| f64::from(size.width));
+            let number = lock(&balloons.shown).as_ref().map(|shown| shown.number).unwrap_or_default();
+            let on_close = x >= width - corner && y <= corner;
+            // On the main thread, as the page's own clicks are: from there the window it opens may come to the front.
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || if on_close { balloon_close(handle, number) } else { balloon_clicked(handle, number) });
             return;
         }
-        let balloons = app.state::<Balloons>();
         let over = if balloons.fitted.load(Ordering::SeqCst) {
             lock(&balloons.since).is_some_and(|since| since.elapsed() >= time)
         } else {
@@ -218,6 +242,15 @@ pub fn balloon_close(app: AppHandle, number: u64) {
     if app.try_state::<Balloons>().is_some_and(|balloons| is_current(&balloons, number)) {
         close(&app);
     }
+}
+
+/// Where the pointer is on the window, from its upper left corner in pixels of the screen, if it is on it.
+fn pointer_on(window: &WebviewWindow) -> Option<(f64, f64)> {
+    let cursor = window.cursor_position().ok()?;
+    let at = window.outer_position().ok()?;
+    let size = window.outer_size().ok()?;
+    let (x, y) = (cursor.x - f64::from(at.x), cursor.y - f64::from(at.y));
+    (x >= 0.0 && y >= 0.0 && x < f64::from(size.width) && y < f64::from(size.height)).then_some((x, y))
 }
 
 /// Where the tray icon is, in pixels of the screen. Not known on Linux, nor for an icon that is hidden.

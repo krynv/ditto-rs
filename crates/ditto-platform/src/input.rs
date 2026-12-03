@@ -113,6 +113,24 @@ impl HeldModifiers {
 
 /// Whether a Shift key is held down right now (Ditto: `GetKeyState(VK_SHIFT)`). Always `false`
 /// where the state of the keyboard cannot be read: under pure Wayland, for one.
+/// Whether the main mouse button is down or has been pressed since this was last asked, where that can
+/// be read: on Windows (`GetAsyncKeyState`, the right button for someone who has swapped them).
+/// Elsewhere `None`: there the pages of the windows get their clicks themselves.
+pub fn main_button_pressed() -> Option<bool> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+        // SAFETY: both only read global state.
+        let state = unsafe { GetAsyncKeyState(i32::from(if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON })) } as u16;
+        Some(state & 0x8001 != 0)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
 pub fn shift_is_down() -> bool {
     modifiers::Probe::new().shift_down()
 }
