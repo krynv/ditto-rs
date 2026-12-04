@@ -28,8 +28,6 @@ const MARGIN: f64 = 12.0;
 const FIT_WAIT: Duration = Duration::from_secs(5);
 /// How often its time is looked at.
 const TICK: Duration = Duration::from_millis(100);
-/// Where it is made on Windows, out of sight (see [`make`]).
-const OUT_OF_SIGHT: f64 = -20_000.0;
 /// How far from the upper right corner a click is one on the close button, at 100 % (it is 24 wide
 /// with the window's padding around it).
 const CLOSE_CORNER: f64 = 40.0;
@@ -118,9 +116,8 @@ fn make(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         // The keyboard stays where it is, and the first click counts.
         .focused(false)
         .accept_first_mouse(true);
-    // Windows shows a window without taking the keyboard only as the window is made: it is made out of
-    // sight and moved into its place once it knows its size. Elsewhere it is shown then.
-    let builder = if cfg!(windows) { builder.position(OUT_OF_SIGHT, OUT_OF_SIGHT) } else { builder.visible(false) };
+    // Made hidden, and shown once it has its size and its place beside the tray icon (see `balloon_fit`).
+    let builder = builder.visible(false);
     // On Windows a window that can never be activated (WS_EX_NOACTIVATE) gets no hover and no clicks
     // in its web view, so there it is only shown without being activated, which is what keeps the
     // keyboard where it is. Elsewhere it is not one that can take the keyboard at all.
@@ -207,7 +204,9 @@ pub fn balloon_fit(app: AppHandle, number: u64, height: f64) {
     let (x, y) = place(icon, screen, work, size, (MARGIN * monitor.scale_factor()).round());
     let _ = window.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32));
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
-    if !cfg!(windows) {
+    // On Windows without being activated, which keeps the keyboard where it is: a window made out of
+    // sight and moved into place was left where Windows puts new windows instead.
+    if !shown_without_activating(&window) {
         let _ = window.show();
     }
     balloons.fitted.store(true, Ordering::SeqCst);
@@ -241,6 +240,20 @@ pub fn balloon_clicked(app: AppHandle, number: u64) {
 pub fn balloon_close(app: AppHandle, number: u64) {
     if app.try_state::<Balloons>().is_some_and(|balloons| is_current(&balloons, number)) {
         close(&app);
+    }
+}
+
+/// Show it without making it the active window, where that can be done (Windows).
+fn shown_without_activating(window: &WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        // SAFETY: the HWND of a window of ours that is open.
+        window.hwnd().is_ok_and(|hwnd| unsafe { ditto_platform::show::without_activating(hwnd.0 as usize) })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        false
     }
 }
 

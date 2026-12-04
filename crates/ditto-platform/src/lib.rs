@@ -39,6 +39,7 @@ pub mod netinfo;
 pub mod ocr;
 pub mod programs;
 pub mod opacity;
+pub mod show;
 pub mod snap;
 pub mod sound;
 pub mod window_title;
